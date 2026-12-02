@@ -42,7 +42,7 @@ elif name in ('tesseract', 'zbarimg'):
     sys.stdin.read()
     if os.environ.get('DECODER_FAIL'): sys.exit(4)
     print(os.environ.get('DECODED', 'fixture decoded text'))
-elif name == 'wl-copy':
+elif name == 'tam-copy':
     if os.environ.get('COPY_FAIL'): sys.exit(3)
     pathlib.Path(os.environ['CLIPBOARD']).write_text(sys.stdin.read())
 elif name == 'gpu-screen-recorder':
@@ -79,7 +79,7 @@ class Capture(unittest.TestCase):
         self.bin = self.root / 'bin'
         self.bin.mkdir()
         names = ('hyprctl', 'slurp', 'hyprpicker', 'grim', 'tesseract', 'zbarimg',
-                 'wl-copy', 'gpu-screen-recorder', 'ffmpeg', 'ffprobe', 'mpv',
+                 'tam-copy', 'gpu-screen-recorder', 'ffmpeg', 'ffprobe', 'mpv',
                  'v4l2-ctl', 'pkill', 'pgrep', 'tam-notification-send', 'tam-shell',
                  'tam-menu-select', 'tensaku')
         for name in names:
@@ -185,7 +185,7 @@ class Capture(unittest.TestCase):
         secret = 'otpauth://fixture-secret'
         result = self.run_helper('qr', extra={'DECODED': secret})
         self.assertNotIn(secret, result.stdout + result.stderr + (self.root / 'calls').read_text())
-        self.assertEqual(self.calls('wl-copy')[-1], ['--sensitive'])
+        self.assertEqual(self.calls('tam-copy')[-1], ['--sensitive'])
         self.assertIn('-Sdisable', self.calls('zbarimg')[-1])
         self.assertIn('-Sqrcode.enable', self.calls('zbarimg')[-1])
         self.assertEqual((self.root / 'clipboard').read_text(), secret)
@@ -207,6 +207,7 @@ class Capture(unittest.TestCase):
         self.run_helper('edit', str(path))
         argv = self.calls('tensaku')[-1]
         self.assertEqual(argv[:4], ['--filename', str(path), '--output-filename', str(path)])
+        self.assertEqual(argv[argv.index("--copy-command") + 1], "tam-copy --type image/png")
         self.assertFalse((self.root / 'NEVER').exists())
 
     def test_webcam_unavailable(self):

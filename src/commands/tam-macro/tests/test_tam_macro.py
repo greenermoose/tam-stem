@@ -348,7 +348,7 @@ assert(sent == 1 and notices == 2)
                 probes.append(True)
                 address = "0x2" if focus_change and len(probes) > 1 else "0x1"
                 return SimpleNamespace(returncode=0, stdout=json.dumps({"address": address, "class": "foot" if terminal else "editor"}))
-            if cmd[0] == "wl-copy" and clipboard_error:
+            if cmd[0] == "tam-copy" and clipboard_error:
                 raise subprocess.CalledProcessError(1, cmd)
             if down_error and cmd[:2] == ["hyprctl", "dispatch"] and '"down"' in cmd[2]:
                 raise subprocess.TimeoutExpired(cmd, 5)
@@ -365,7 +365,7 @@ assert(sent == 1 and notices == 2)
         for terminal in (False, True):
             calls, error = self.injection(terminal=terminal)
             self.assertIsNone(error)
-            copied = next(c for c in calls if c[0][0] == "wl-copy")
+            copied = next(c for c in calls if c[0][0] == "tam-copy")
             self.assertEqual(copied[1]["input"], "hello\n世界".encode())
             dispatches = [c[0][2] for c in calls if c[0][:2] == ["hyprctl", "dispatch"]]
             self.assertEqual(len(dispatches), 2)

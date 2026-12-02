@@ -3,8 +3,7 @@ TAM-STEM - THE TAMLINUX WORKSTATION COMMANDS AND DESKTOP STEM
 tam-stem holds the workstation commands, standalone C utilities, session
 wiring, themes, shared assets, and non-UI helper scripts that tam-bud
 grows onto a rootstock according to the pins in tamlinux. The desktop
-bar, widgets, and menus live in tam-dock (native C17 + tam-atom; no
-Quickshell or QML).
+bar, widgets, menus, and native clipboard commands live in tam-twig.
 
 Follows the tam-idol 1.5.1 standard.
 

@@ -1,6 +1,6 @@
 [Unit]
 Description=Tamlinux native dock (bar, menu, and panels)
-Documentation=https://github.com/greenermoose/tam-dock
+Documentation=https://github.com/greenermoose/tam-twig
 After=graphical-session.target
 PartOf=graphical-session.target
 ConditionEnvironment=WAYLAND_DISPLAY

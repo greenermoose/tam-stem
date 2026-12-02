@@ -138,7 +138,7 @@ case "$PROCESSING" in
   slurp)
     run_grim "$SELECTION" "$FILEPATH" || { rm -f -- "$FILEPATH" "${FILEPATH}.part"; exit 1; }
     echo "$FILEPATH"
-    wl-copy --type image/png <"$FILEPATH" || exit 1
+    tam-copy --type image/png <"$FILEPATH" || exit 1
 
     # Best-effort: the screenshot is already saved and on the clipboard, so a
     # notification outage must not report the capture itself as failed.
@@ -150,7 +150,7 @@ case "$PROCESSING" in
     COPY_FILE=$(mktemp "${TMPDIR:-/tmp}/tamlinux-screenshot-XXXXXX.png") || exit 1
     rm -f -- "$COPY_FILE"
     run_grim "$SELECTION" "$COPY_FILE" || exit 1
-    wl-copy --type image/png <"$COPY_FILE"
+    tam-copy --type image/png <"$COPY_FILE"
     ;;
   save)
     run_grim "$SELECTION" "$FILEPATH" || { rm -f -- "$FILEPATH" "${FILEPATH}.part"; exit 1; }

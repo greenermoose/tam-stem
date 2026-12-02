@@ -1,0 +1,28 @@
+W8 ROUTE DESKTOP CLIPBOARD TO TWIG
+
+Date: 2026-12-02
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+  Fred: "We do not need to keep symlinks or redirects. Make sure
+  everything just uses the new name, tam-twig."
+
+DONE
+
+  - Route capture, annotation, picker, URL copy, macros, transcode and
+    sharing through tam-copy and tam-paste. Annotation passes image/png
+    explicitly to preserve the MIME type when Tensaku exits.
+  - Use the tam-twig repository URL in the dock unit.
+  - Capture, macro and browser native-host fixture tests passed.
+
+FAILED
+
+  - The battery test imports a missing Quickshell test helper.
+
+HANDOFF
+
+  Pin this revision alongside tam-twig 0.4.6 or newer. Full desktop
+  startup and shutdown are still managed by the existing session.

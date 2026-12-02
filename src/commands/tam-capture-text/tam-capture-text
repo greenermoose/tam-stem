@@ -78,5 +78,5 @@ fi
 
 [[ -z $TEXT ]] && exit 1
 
-printf "%s" "$TEXT" | wl-copy || exit 1
+printf "%s" "$TEXT" | tam-copy || exit 1
 tam-notification-send -g 󰴑 "Copied text from selection to clipboard" || true

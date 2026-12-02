@@ -148,7 +148,7 @@ copy_to_clipboard() {
   local uri
 
   uri="file://$(realpath -- "$output")"
-  printf '%s\n' "$uri" | wl-copy --type text/uri-list
+  printf '%s\n' "$uri" | tam-copy --type text/uri-list
 }
 
 main() {

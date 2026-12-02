@@ -200,8 +200,8 @@ class TamPaneAutomatedBatteryTest(unittest.TestCase):
         (hist / "history.json").write_text('[{"type":"text","text":"m8-clip\\n"}]', encoding="utf-8")
         stub_dir = self.tmp / "clip-stubs"
         stub_dir.mkdir()
-        (stub_dir / "wl-copy").write_text('#!/bin/sh\ncat > "$XDG_STATE_HOME/copied"\n', encoding="utf-8")
-        (stub_dir / "wl-copy").chmod(0o755)
+        (stub_dir / "tam-copy").write_text('#!/bin/sh\ncat > "$XDG_STATE_HOME/copied"\n', encoding="utf-8")
+        (stub_dir / "tam-copy").chmod(0o755)
         (stub_dir / "tam-pane").write_text(
             '#!/bin/sh\nif [ "$1" = "msg" ] && [ "$2" = "windows" ]; then\n'
             '  printf "window\\tid=11\\tapp_id=tam-last\\tfocused=1\\n"\n'

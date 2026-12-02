@@ -267,7 +267,7 @@ tp.bind("Meta+Shift+j", tp.dsp.spawn("tam-launch-journal add"), { desc = "Quick 
 tp.bind("Print", tp.dsp.spawn("tam-capture-screenshot"), { desc = "Screenshot" })
 tp.bind("Alt+Print", tp.dsp.spawn("tam-capture-screenrecording --stop-recording || tam-menu toggle trigger.capture.screenrecord"), { desc = "Screenrecording" })
 tp.bind("Meta+Print", function()
-  tp.spawn("tam-pane msg dispatch freeze on >/dev/null 2>&1; trap 'tam-pane msg dispatch freeze off >/dev/null 2>&1' EXIT; pos=$(slurp -p 2>/dev/null) || exit 0; xy=${pos%% *}; hex=$(tam-pane msg pixel \"${xy%,*}\" \"${xy#*,}\" 2>/dev/null | sed -n 's/.*hex=\\(#[0-9a-fA-F]*\\).*/\\1/p'); [ -n \"$hex\" ] && printf '%s' \"$hex\" | wl-copy && tam-notification-send 'Color copied' \"$hex\"")
+  tp.spawn("tam-pane msg dispatch freeze on >/dev/null 2>&1; trap 'tam-pane msg dispatch freeze off >/dev/null 2>&1' EXIT; pos=$(slurp -p 2>/dev/null) || exit 0; xy=${pos%% *}; hex=$(tam-pane msg pixel \"${xy%,*}\" \"${xy#*,}\" 2>/dev/null | sed -n 's/.*hex=\\(#[0-9a-fA-F]*\\).*/\\1/p'); [ -n \"$hex\" ] && printf '%s' \"$hex\" | tam-copy && tam-notification-send 'Color copied' \"$hex\"")
 end, { desc = "Color picker" })
 tp.bind("Meta+Ctrl+Print", tp.dsp.spawn("tam-capture-text"), { desc = "Extract text (OCR) from screenshot" })
 

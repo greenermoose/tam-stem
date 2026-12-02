@@ -91,5 +91,5 @@ fi
 # or putting it in the notification would leak it to the session journal and to
 # the notification history, and an unmarked copy would be retained by clipboard
 # history. Pasting still works; only the recorded copy is given up.
-printf '%s' "$RESULT" | wl-copy --sensitive || exit 1
+printf '%s' "$RESULT" | tam-copy --sensitive || exit 1
 tam-notification-send -g 󰐲 "QR code copied to clipboard" || true

@@ -419,7 +419,7 @@ def inject_text(text: str, expected_address: str | None = None) -> None:
             raise ValueError("Focus an application text field before running a macro")
         if expected_address is not None and address != expected_address:
             raise ValueError("Focus changed before the macro started; nothing pasted")
-        subprocess.run(["wl-copy", "--type", "text/plain;charset=utf-8"],
+        subprocess.run(["tam-copy", "--type", "text/plain;charset=utf-8"],
                        input=text.encode("utf-8"), check=True, timeout=3)
         if active_window().get("address") != address:
             raise ValueError("Focus changed; macro was copied but not pasted")
@@ -449,7 +449,7 @@ def inject_text(text: str, expected_address: str | None = None) -> None:
         else:
             send("up")
         # Allow clients to request the selection before another macro replaces it.
-        # Clipboard ownership stays with wl-copy; no racing restoration timer.
+        # Clipboard ownership stays with tam-copy; no racing restoration timer.
         time.sleep(0.2)
 
 

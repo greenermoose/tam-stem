@@ -2,9 +2,11 @@ WHATNOW
 
 STATE
 
-  Retire legacy providers and lock before sleep. See W7-native-provider-retirement.
+  tam-stem 0.2.3 routes desktop clipboard actions through the commands
+  supplied by tam-twig. See W8-twig-clipboard.
 
 NEXT
 
-  1. Verify the exact 0.7.11 grow and rollback.
-  2. Bind the delivery to the approved live Test target.
+  1. Move graphical session and capture portal ownership to tam-twig.
+  2. Verify the pinned source install and rollback with the native
+     clipboard, including screenshot annotation and paste.

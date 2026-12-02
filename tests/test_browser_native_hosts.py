@@ -57,7 +57,7 @@ class NativeHosts(unittest.TestCase):
     def test_copy_passes_url_as_stdin_and_stdout_stays_private(self):
         with patch.object(m.subprocess,'run',return_value=subprocess.CompletedProcess([],0)) as call:
             self.assertEqual(m.handle('copy','a;$(id)'),{'copied':True})
-        self.assertEqual(call.call_args_list[0].args[0],['wl-copy','--type','text/plain'])
+        self.assertEqual(call.call_args_list[0].args[0],['tam-copy','--type','text/plain'])
         self.assertEqual(call.call_args_list[0].kwargs['input'],b'a;$(id)')
 
     def test_download_rejects_non_web_urls_and_credentials_before_spawn(self):

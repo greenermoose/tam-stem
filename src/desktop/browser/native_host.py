@@ -49,7 +49,7 @@ def request(stream):
 
 def handle(action, url):
     if action == 'copy':
-        result = subprocess.run(['wl-copy', '--type', 'text/plain'], input=url.encode(),
+        result = subprocess.run(['tam-copy', '--type', 'text/plain'], input=url.encode(),
                                 stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=8)
         if result.returncode == 0:
             try:
