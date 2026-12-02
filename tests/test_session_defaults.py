@@ -76,10 +76,10 @@ class SessionDefaults(unittest.TestCase):
         self.assertEqual(env['XDG_CONFIG_HOME'], '/personal-config')
         self.assertEqual(env['TAMLINUX_MENU_EXTENSION'], '/personal-menu')
         self.assertEqual(env['TAMLINUX_SESSION'], '1')
-        self.assertEqual(env['XDG_CURRENT_DESKTOP'], 'Hyprland')
-        self.assertEqual(env['XDG_SESSION_DESKTOP'], 'Hyprland')
-        self.assertNotIn('TAM_PANE_SOCKET', env.get('UWSM_FINALIZE_VARNAMES', ''))
-        self.assertNotIn('TAM_PANE_SOCKET', env.get('UWSM_WAIT_VARNAMES', ''))
+        self.assertEqual(env['XDG_CURRENT_DESKTOP'], 'tam-pane')
+        self.assertEqual(env['XDG_SESSION_DESKTOP'], 'tam-pane')
+        self.assertIn('TAM_PANE_SOCKET', env.get('UWSM_FINALIZE_VARNAMES', ''))
+        self.assertIn('TAM_PANE_SOCKET', env.get('UWSM_WAIT_VARNAMES', ''))
 
     def test_uwsm_env_preserves_tam_pane_identity_and_wait_finalize_vars(self):
         result = subprocess.run(['/bin/bash', '-c', '. "$1"; /usr/bin/env', 'test',

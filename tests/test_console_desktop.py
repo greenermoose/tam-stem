@@ -87,12 +87,10 @@ class ConsoleDesktop(unittest.TestCase):
     def test_dispatch_clears_stale_graphics_and_selects_target_session(self):
         with tempfile.TemporaryDirectory(prefix="console home ") as temp:
             bin_dir = Path(temp)
-            hypr = bin_dir / "tam-hyprland-session"
             pane = bin_dir / "tam-pane-session"
-            hypr.touch(mode=0o755)
             pane.touch(mode=0o755)
             identity = self.check()
-            for args, expected in (([], pane), (["hyprland"], hypr), (["tam-pane"], pane), (["pane"], pane)):
+            for args, expected in (([], pane), (["tam-pane"], pane), (["pane"], pane)):
                 with self.subTest(args=args), \
                         patch.object(sys, "argv", ["console.py", str(bin_dir), *args]), \
                         patch.object(console.os, "ttyname", return_value="/dev/tty1"), \
@@ -113,7 +111,7 @@ class ConsoleDesktop(unittest.TestCase):
                 self.assertNotIn("TAM_PANE_SOCKET", env)
                 self.assertEqual(env["TAM_PANE_BIN"], "/home/user/.local/bin/tam-pane")
                 self.assertEqual(env["XDG_SESSION_ID"], "7")
-            for bad in (["sway"], ["pane", "extra"]):
+            for bad in (["hyprland"], ["sway"], ["pane", "extra"]):
                 with self.subTest(bad=bad), patch.object(sys, "argv", ["console.py", str(bin_dir), *bad]):
                     with self.assertRaises(ValueError):
                         console.main()
@@ -122,10 +120,10 @@ class ConsoleDesktop(unittest.TestCase):
         result = subprocess.run([sys.executable, "-I", str(SOURCE / "console.py"), "/missing", "--help"],
                                 capture_output=True, text=True)
         self.assertEqual(result.returncode, 0)
-        self.assertIn("Usage: tam-desktop [tam-pane|hyprland]", result.stdout)
+        self.assertIn("Usage: tam-desktop [tam-pane]", result.stdout)
         self.assertIn("Start the default desktop (tam-pane)", result.stdout)
         self.assertIn("tam-desktop tam-pane", result.stdout)
-        self.assertIn("tam-desktop hyprland", result.stdout)
+        self.assertNotIn("tam-desktop hyprland", result.stdout)
 
     def test_console_is_held_through_desktop_exit_and_unknown_cleanup(self):
         # Real terminal line discipline and signals: an ordinary pipe cannot
@@ -263,7 +261,7 @@ class ConsoleDesktop(unittest.TestCase):
         result = subprocess.run(["/bin/sh", str(SOURCE / "desktop"), "--help"],
                                 env={"PATH": "/nonexistent"}, capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertIn("Usage: tam-desktop [tam-pane|hyprland]", result.stdout)
+        self.assertIn("Usage: tam-desktop [tam-pane]", result.stdout)
         self.assertIn("Start the default desktop (tam-pane)", result.stdout)
         self.assertIn("tam-desktop tam-pane", result.stdout)
-        self.assertIn("tam-desktop hyprland", result.stdout)
+        self.assertNotIn("tam-desktop hyprland", result.stdout)
