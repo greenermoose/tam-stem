@@ -751,6 +751,9 @@ static int run(struct portal *portal)
 {
 	struct wl_display *wayland = capture_display_wayland(portal->display);
 	while (!done) {
+		int pending = sd_bus_process(portal->bus, NULL);
+		if (pending < 0)
+			return -1;
 		while (wl_display_prepare_read(wayland) < 0)
 			if (wl_display_dispatch_pending(wayland) < 0)
 				return -1;
@@ -769,7 +772,16 @@ static int run(struct portal *portal)
 			{pw_loop_get_fd(portal->loop), POLLIN, 0},
 			{portal->lock_fd, POLLIN, 0},
 		};
-		int ready = bus_events < 0 ? -1 : poll(fds, 4, 35);
+		int timeout = -1;
+		if (portal->request.call) {
+			uint64_t now = now_ms();
+			uint64_t remaining = portal->request.deadline > now ?
+				portal->request.deadline - now : 0;
+			timeout = remaining > INT_MAX ? INT_MAX : (int)remaining;
+			if (portal->request.child && timeout > 35)
+				timeout = 35;
+		}
+		int ready = bus_events < 0 ? -1 : poll(fds, 4, pending > 0 ? 0 : timeout);
 		if (ready > 0 && fds[0].revents & POLLIN) {
 			if (wl_display_read_events(wayland) < 0)
 				return -1;
