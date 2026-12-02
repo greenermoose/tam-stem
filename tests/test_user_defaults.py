@@ -76,6 +76,9 @@ class UserDefaultsTests(unittest.TestCase):
         hi = self.bash("-i", "-c", "alias hi")
         self.assertEqual(hi.returncode, 0, hi.stderr)
         self.assertIn("alias hi='tam hi'", hi.stdout)
+        start = self.bash("-i", "-c", "alias start")
+        self.assertEqual(start.returncode, 0, start.stderr)
+        self.assertIn("alias start='tam start'", start.stdout)
         self.assertEqual(interactive.stdout.splitlines()[-1],
                          "tam-launch-editor --inline|32768|alias ..='cd ..'")
 

@@ -3,7 +3,7 @@ PYTHON ?= python3
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
 
-NATIVE_COMMANDS := start tam-boot tam-file-select tam-hardware tam-journal tam-launch-journal tam-meter tam-monitor tam-open
+NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open
 
 .PHONY: all test clean install install-product install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
 

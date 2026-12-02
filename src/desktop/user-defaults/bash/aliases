@@ -62,5 +62,6 @@ alias gcm='git commit -m'
 alias gcam='git commit -a -m'
 alias gcad='git commit -a --amend'
 
-# Open the Tamlinux orientation from the command line.
+# Open the Tamlinux orientation and start menu from the command line.
 alias hi='tam hi'
+alias start='tam start'
