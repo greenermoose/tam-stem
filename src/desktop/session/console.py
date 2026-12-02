@@ -67,7 +67,7 @@ def session_environment(tty, uid, foreground, command=query, compositor_probe=co
         raise ValueError("a local, active text login on this console is required")
     units = json.loads(command(
         "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
-        "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service"))
+        "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*"))
     if (not isinstance(units, list)
             or any(unit["active"] not in ("inactive", "failed") for unit in units)
             or compositor_probe(uid)):
@@ -80,7 +80,7 @@ def session_environment(tty, uid, foreground, command=query, compositor_probe=co
 def desktop_busy():
     units = json.loads(query(
         "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
-        "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service"))
+        "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*"))
     if not isinstance(units, list):
         raise ValueError("invalid graphical session status")
     return (any(unit["active"] not in ("inactive", "failed") for unit in units)
@@ -133,7 +133,8 @@ def guarded_session(endpoint, env, probe=desktop_busy):
             except ProcessLookupError:
                 pass
             try:
-                subprocess.run(["/usr/bin/uwsm", "stop"], stdin=subprocess.DEVNULL,
+                subprocess.run(["/usr/bin/systemctl", "--user", "stop",
+                                "tam-pane-session.target", "tam-pane-session.scope"], stdin=subprocess.DEVNULL,
                                timeout=10, check=True)
             except (OSError, subprocess.SubprocessError) as error:
                 print(f"tam-desktop: shutdown request failed: {error}", file=sys.stderr)

@@ -53,10 +53,10 @@ if name == 'xdg-settings':
 elif name == 'xdg-mime': print('chromium.desktop')
 elif name == 'systemd-run':
     if os.environ.get('TEST_RUN_FAIL'): sys.exit(1)
-    i = args.index('uwsm-app')
+    i = args.index('tam-app')
     os.execvp(args[i], args[i:])
-elif name in ('setsid', 'uwsm-app'):
-    if name == 'uwsm-app':
+elif name in ('setsid', 'tam-app'):
+    if name == 'tam-app':
         if args[:2] == ['-t', 'service']: args = args[2:]
         assert args[0] == '--'
         args = args[1:]
@@ -66,7 +66,7 @@ elif name == 'hyprctl':
     elif os.environ.get('TEST_LUA_FAIL') and args[1].startswith('hl.'): sys.exit(1)
 elif '--help' in args and os.environ.get('TEST_FIREFOX'): print('MOZ_LOG')
 '''
-        for name in ('xdg-settings', 'xdg-mime', 'systemd-run', 'uwsm-app',
+        for name in ('xdg-settings', 'xdg-mime', 'systemd-run', 'tam-app',
                      'setsid', 'hyprctl', 'busctl', 'xdg-terminal-exec', 'chromium', 'firefox'):
             self.stub(self.bin / name)
         self.desktop('chromium.desktop', 'chromium --profile-directory="Default Profile" %U')

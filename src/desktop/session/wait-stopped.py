@@ -1,4 +1,4 @@
-"""Wait briefly for a previous uwsm session to finish; never stop it ourselves."""
+"""Wait briefly for a previous graphical session to finish; never stop it ourselves."""
 import json
 import os
 import subprocess
@@ -12,7 +12,7 @@ COMPOSITORS = ("Hyprland", "tam-pane")
 def busy():
     result = subprocess.run([
         "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
-        "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service",
+        "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*",
     ], capture_output=True, text=True, check=True, timeout=2)
     units = json.loads(result.stdout)
     if not isinstance(units, list):

@@ -28,4 +28,4 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-exec setsid uwsm-app -- nautilus --new-window
+exec setsid tam-app -- nautilus --new-window

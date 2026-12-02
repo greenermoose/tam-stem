@@ -34,8 +34,10 @@ class StemInstall(unittest.TestCase):
             root = stage / CURRENT.lstrip("/")
             self.assertFalse((stage / "etc").exists())
             self.assertFalse((stage / "home").exists())
-            for name in ("tam-menu", "tam-pane-session", "tam-desktop", "tam-protocol-shadow"):
+            for name in ("tam-menu", "tam-pane-session", "tam-desktop", "tam-app", "tam-protocol-shadow"):
                 self.assertTrue(os.access(root / "bin" / name, os.X_OK), name)
+            self.assertTrue((root / "share/systemd/user/tam-pane-session.target").is_file())
+            self.assertFalse((root / "share/tamlinux/session/uwsm-env").exists())
             self.assertTrue((root / "share/tamlinux/shell/host/dock_start.py").is_file())
             self.assertTrue((root / "share/tamlinux/shell/host/dock-layout.json").is_file())
             self.assertTrue((root / "share/tamlinux/plugins/fred.clock/fetch-events.py").is_file())

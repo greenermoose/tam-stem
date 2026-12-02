@@ -10,3 +10,5 @@ Every AI-assisted commit carries `Co-authored-by`, `AI-Tool`, and
 under `work/W<number>-<name>`, and current state lives in `work/WHATNOW`.
 Private session IDs and transcript paths are retained separately by the
 author and never committed here.
+
+The systemd session and capture portal development record is [here](work/W9-systemd-capture-portal).

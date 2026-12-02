@@ -1,5 +1,5 @@
 #!/bin/sh
-# Entry point for the tam-pane/UWSM session; honors local PATH overrides (D212/D270).
+# Entry point for the tam-pane session; honors local PATH overrides (D212/D270).
 set -eu
 bin_dir="$(dirname "$(readlink -f "$0")")"
 session_dir="$(readlink -f "$bin_dir/../share/tamlinux/session")"
@@ -19,12 +19,16 @@ if [ ! -f "$config" ]; then
   echo "Tamlinux session defaults are not installed: $config" >&2
   exit 1
 fi
-/usr/bin/python3 -I "$session_dir/wait-stopped.py" || exit $?
 commands="$bin_dir"
 [ -x "$commands/tam-theme-init" ] || commands="$HOME/.local/bin"
-"${TAMLINUX_BIN:-$commands}/tam-theme-init" || exit $?
-"${TAMLINUX_BIN:-$commands}/tam-session-init" >/dev/null || exit $?
-if ! "${TAMLINUX_BIN:-$commands}/tam-macro" sync --pane-only; then
-  echo "Tamlinux could not refresh tam-pane macros; using existing bindings." >&2
-fi
-exec /usr/bin/uwsm start -g -1 -e -D tam-pane -- "$compositor" -c "$config"
+export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"
+# These defaults are loaded for every entry path before launching the compositor.
+export TAMLINUX_SESSION=1 XDG_CURRENT_DESKTOP=tam-pane XDG_SESSION_DESKTOP=tam-pane
+export XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM='wayland;xcb' GDK_BACKEND='wayland,x11,*'
+export MOZ_ENABLE_WAYLAND=1 ELECTRON_OZONE_PLATFORM_HINT=wayland
+export TERMINAL="${TERMINAL:-xdg-terminal-exec}"
+export EDITOR="${EDITOR:-tam-launch-editor --inline}"
+export TAMLINUX_VERSION_NOTES="$session_dir/../version-notes.txt"
+export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"
+unset WAYLAND_SOCKET WAYLAND_DISPLAY DISPLAY TAM_PANE_SOCKET HYPRLAND_INSTANCE_SIGNATURE
+exec /usr/bin/python3 -I "$session_dir/session-owner.py" run "$compositor" -c "$config"

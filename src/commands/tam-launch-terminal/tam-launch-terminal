@@ -62,8 +62,8 @@ if [[ $# == 1 && $1 == --tam-last ]]; then
   shell=$(resolve_tam_bin tam-clam)
   env_shell=$(resolve_env_shell)
   terminal=$(resolve_tam_bin tam-last)
-  exec setsid uwsm-app -t service -- /usr/bin/env -C "$(tam-cmd-terminal-cwd)" \
+  exec setsid tam-app -- /usr/bin/env -C "$(tam-cmd-terminal-cwd)" \
     "SHELL=$env_shell" "$terminal" -e "$shell"
 fi
 
-exec setsid uwsm-app -t service -- xdg-terminal-exec --dir="$(tam-cmd-terminal-cwd)" "$@"
+exec setsid tam-app -- xdg-terminal-exec --dir="$(tam-cmd-terminal-cwd)" "$@"

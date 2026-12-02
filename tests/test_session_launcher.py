@@ -14,8 +14,32 @@ spec = importlib.util.spec_from_file_location("wait_stopped", SOURCE / "wait-sto
 gate = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(gate)
 
+owner_spec = importlib.util.spec_from_file_location("session_owner", SOURCE / "session-owner.py")
+owner = importlib.util.module_from_spec(owner_spec)
+owner_spec.loader.exec_module(owner)
+
 
 class SessionLauncherTests(unittest.TestCase):
+    def test_ready_exports_sockets_before_starting_services(self):
+        with patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-9",
+                                     "TAM_PANE_SOCKET": "/tmp/pane"}, clear=True), \
+                patch.object(owner.subprocess, "run") as run:
+            run.return_value.returncode = 0
+            owner.ready()
+        calls = [call.args[0] for call in run.call_args_list]
+        self.assertIn("WAYLAND_DISPLAY=wayland-9", calls[0])
+        self.assertIn("TAM_PANE_SOCKET=/tmp/pane", calls[0])
+        self.assertEqual(calls[1][2], "stop")
+        self.assertIn("org.freedesktop.impl.portal.desktop.tamlinux", calls[2])
+        self.assertEqual(calls[3], (*owner.SYSTEMCTL, "start", owner.TARGET))
+
+    def test_ready_refuses_missing_socket_without_changing_user_manager(self):
+        with patch.dict(os.environ, {"WAYLAND_DISPLAY": "wayland-9"}, clear=True), \
+                patch.object(owner.subprocess, "run") as run:
+            with self.assertRaises(ValueError):
+                owner.ready()
+        run.assert_not_called()
+
     def test_slow_stopping_session_waits_and_timeout_refuses_start(self):
         now = [0]
         def sleep(seconds): now[0] += seconds
@@ -129,20 +153,18 @@ class SessionLauncherTests(unittest.TestCase):
             local_pane = homebin / "tam-pane"
             local_pane.write_text("#!/bin/sh\nexit 0\n")
             local_pane.chmod(0o755)
-            uwsm = root / "uwsm"
-            uwsm.write_text('#!/usr/bin/python3\nimport json,sys\nprint(json.dumps(sys.argv[1:]))\n')
-            uwsm.chmod(0o755)
+            (session / "session-owner.py").write_text(
+                'import json,sys\nprint(json.dumps(sys.argv[1:]))\n')
             start = binary / "tam-pane-session"
-            start.write_text((SOURCE / "tam-pane-session").read_text().replace("/usr/bin/uwsm", '"' + str(uwsm) + '"'))
+            start.write_text((SOURCE / "tam-pane-session").read_text())
             start.chmod(0o755)
-            (session / "wait-stopped.py").write_text("pass\n")
             env = {"PATH": f"{homebin}:/usr/bin:/bin", "HOME": str(root / "home"),
                    "XDG_CONFIG_HOME": str(config.parents[2])}
             # 1. With local development build on PATH (~/.local/bin/tam-pane), selects local build (D212/D270).
             result = subprocess.run([str(start)], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout),
-                             ["start", "-g", "-1", "-e", "-D", "tam-pane", "--", str(local_pane), "-c", str(config)])
+                             ["run", str(local_pane), "-c", str(config)])
             # 2. With TAM_PANE_BIN set, selects explicit override.
             explicit_pane = root / "explicit-tam-pane"
             explicit_pane.write_text("#!/bin/sh\nexit 0\n")
@@ -151,13 +173,13 @@ class SessionLauncherTests(unittest.TestCase):
                                     capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout),
-                             ["start", "-g", "-1", "-e", "-D", "tam-pane", "--", str(explicit_pane), "-c", str(config)])
+                             ["run", str(explicit_pane), "-c", str(config)])
             # 3. After removing local override (make uninstall / tam-dev stop), falls back to packaged cultivar binary.
             local_pane.unlink()
             result = subprocess.run([str(start)], env=env, capture_output=True, text=True)
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertEqual(json.loads(result.stdout),
-                             ["start", "-g", "-1", "-e", "-D", "tam-pane", "--", str(cultivar_pane), "-c", str(config)])
+                             ["run", str(cultivar_pane), "-c", str(config)])
             # 4. If neither local nor cultivar binary is executable, fails closed.
             cultivar_pane.unlink()
             result = subprocess.run([str(start)], env=env, capture_output=True, text=True)

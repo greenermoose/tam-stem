@@ -62,12 +62,11 @@ args = sys.argv[1:]
 with open(os.environ['TEST_LOG'], 'a') as out:
     out.write(json.dumps({'name': name, 'args': args, 'cwd': os.getcwd(),
                           'gum': os.environ.get('GUM_INPUT_PROMPT_FOREGROUND')}) + '\\n')
-if name in ('setsid', 'uwsm-app'):
-    if name == 'uwsm-app':
-        if args[:2] == ['-t', 'service']: args = args[2:]
+if name in ('setsid', 'tam-app'):
+    if name == 'tam-app':
         assert args[0] == '--'
         args = args[1:]
-    if name == 'uwsm-app' and os.environ.get('TEST_RECORD_ONLY'):
+    if name == 'tam-app' and os.environ.get('TEST_RECORD_ONLY'):
         sys.exit(0)
     os.execvp(args[0], args)
 elif name == 'pgrep':
@@ -97,7 +96,7 @@ elif name == 'busctl':
 else:
     sys.exit(int(os.environ.get('TEST_COMMAND_STATUS', '0')))
 '''
-        for name in ('setsid', 'uwsm-app', 'xdg-terminal-exec', 'hyprctl', 'kitten',
+        for name in ('setsid', 'tam-app', 'xdg-terminal-exec', 'hyprctl', 'kitten',
                      'pgrep', 'readlink', 'busctl', 'clear', 'micro', 'nano', 'nvim', 'vim', 'code', 'capture-args'):
             path = self.bin / name
             path.write_text(source)
@@ -220,8 +219,8 @@ else:
                     TEST_WINDOW=window, TEST_SHELL_EXE=exe, TEST_SHELL_PID='43',
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(self.calls('uwsm-app')[0]['args'], [
-                    '-t', 'service', '--', '/usr/bin/env', '-C', str(directory),
+                self.assertEqual(self.calls('tam-app')[0]['args'], [
+                    '--', '/usr/bin/env', '-C', str(directory),
                     f'SHELL={shell}', terminal, '-e', shell,
                 ])
                 self.assertFalse(self.calls('xdg-terminal-exec'))
@@ -261,8 +260,8 @@ else:
                     TEST_WINDOW='pid: 42', TEST_SHELL_EXE=shell_exe, TEST_SHELL_PID='43',
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(self.calls('uwsm-app')[0]['args'], [
-                    '-t', 'service', '--', '/usr/bin/env', '-C', str(self.work),
+                self.assertEqual(self.calls('tam-app')[0]['args'], [
+                    '--', '/usr/bin/env', '-C', str(self.work),
                     'SHELL=/usr/bin/tamlinux/tam-clam', expected_terminal, '-e', expected_shell,
                 ])
 
@@ -281,8 +280,8 @@ else:
                     TEST_SHELL_PID='43',
                 )
                 self.assertEqual(result.returncode, 0, result.stderr)
-                self.assertEqual(self.calls('uwsm-app')[0]['args'], [
-                    '-t', 'service', '--', '/usr/bin/env', '-C', str(self.work),
+                self.assertEqual(self.calls('tam-app')[0]['args'], [
+                    '--', '/usr/bin/env', '-C', str(self.work),
                     f'SHELL={expected_env_shell}', '/usr/bin/tamlinux/tam-last',
                     '-e', '/usr/bin/tamlinux/tam-clam',
                 ])
@@ -297,8 +296,8 @@ else:
             TEST_SHELL_PID='43',
         )
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls('uwsm-app')[0]['args'], [
-            '-t', 'service', '--', '/usr/bin/env', '-C', str(self.work),
+        self.assertEqual(self.calls('tam-app')[0]['args'], [
+            '--', '/usr/bin/env', '-C', str(self.work),
             'SHELL=/usr/bin/tamlinux/tam-clam', '/usr/bin/tamlinux/tam-last',
             '-e', '/usr/bin/tamlinux/tam-clam',
         ])

@@ -232,7 +232,8 @@ class ConsoleDesktop(unittest.TestCase):
                     patch.object(console.time, "sleep"):
                 self.assertEqual(console.guarded_session(Path("/desktop"), {}, probe), 143)
             child.terminate.assert_called_once()
-            stop.assert_called_once_with(["/usr/bin/uwsm", "stop"],
+            stop.assert_called_once_with(["/usr/bin/systemctl", "--user", "stop",
+                                          "tam-pane-session.target", "tam-pane-session.scope"],
                                          stdin=subprocess.DEVNULL, timeout=10, check=True)
             self.assertEqual(probe.call_count, 2)
         finally:

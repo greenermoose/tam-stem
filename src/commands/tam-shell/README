@@ -40,7 +40,7 @@ The command package also delivers this direct desktop dependency chain:
 
   Command: tam-launch-tui
   Behavior: Launch discrete command arguments in a terminal
-  Dependencies: coreutils, util-linux, UWSM uwsm-app, xdg-terminal-exec,
+  Dependencies: coreutils, util-linux, tam-app, xdg-terminal-exec,
   selected terminal
 
 The agent launcher uses

@@ -1,0 +1,34 @@
+W9 SYSTEMD SESSION AND CAPTURE PORTAL
+
+Date: 2026-12-02
+AI harness: codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "We are preparing for the Tamlinux 0.7.14 version. Do the systemd
+  session migration, capture portal replacement, and wlroots removal."
+
+  Fred chose to stage wlroots removal after 0.7.14 and to build a
+  Tamlinux capture backend.
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Start and stop the graphical session through a named systemd user
+    scope and target. Use the shared scope launcher for desktop apps.
+  - Add a capture-only XDG portal, with compositor-granted Wayland,
+    Ta consent, screenshots and PipeWire streams.
+  - Focused launcher, session and install checks passed. The private
+    Wayland, D-Bus and PipeWire proof checked the capture grant, caller
+    authorization, PNG creation and a ScreenCast node.
+
+FAILED
+
+  - The legacy service-source suite expects retired Quickshell files.
+
+HANDOFF
+
+  - Exercise real browser sharing, consent and the physical VT lifecycle
+    before accepting the candidate.

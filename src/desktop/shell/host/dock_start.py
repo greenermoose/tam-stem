@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Start the native tam-dock bar, menu, and panels under UWSM."""
+"""Start the native tam-dock bar, menu, and panels in the graphical session."""
 
 from __future__ import annotations
 

@@ -34,7 +34,7 @@ if (($# == 0)); then
 fi
 
 WINDOW_PATTERN="$1"
-LAUNCH_COMMAND="${2:-"uwsm-app -- $WINDOW_PATTERN"}"
+LAUNCH_COMMAND="${2:-"tam-app -- $WINDOW_PATTERN"}"
 
 if [[ -n ${TAM_PANE_SOCKET:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
   matched=$(tam-pane msg windows 2>/dev/null | awk -F'\t' -v pat="$WINDOW_PATTERN" '

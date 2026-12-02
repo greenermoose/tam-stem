@@ -29,4 +29,4 @@
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 pkill -x hyprsunset
-setsid uwsm-app -- hyprsunset >/dev/null 2>&1 &
+setsid tam-app -- hyprsunset >/dev/null 2>&1 &

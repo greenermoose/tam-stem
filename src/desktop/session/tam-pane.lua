@@ -74,6 +74,7 @@ local floating_apps = {
   "^imv$",
   "^mpv$",
   "^xdg%-desktop%-portal%-gtk$",
+  "^org%.tamlinux%.capture%-picker$",
 }
 for _, pat in ipairs(floating_apps) do
   tp.rule{ match = { app_id = pat }, floating = true, size = { 875, 600 }, position = "center" }
@@ -217,8 +218,8 @@ tp.bind("Meta+Return", tp.dsp.spawn("/usr/bin/tamlinux/tam-launch-terminal --tam
 tp.bind("Meta+Shift+Return", tp.dsp.spawn("tam-launch-browser"), { desc = "Browser" })
 tp.bind("Meta+Shift+b", tp.dsp.spawn("tam-launch-browser"), { desc = "Browser" })
 tp.bind("Meta+Shift+w", tp.dsp.spawn("tam-launch-browser --private"), { desc = "Browser (private)" })
-tp.bind("Meta+f", tp.dsp.spawn("uwsm-app -- nautilus --new-window"), { desc = "File manager" })
-tp.bind("Meta+d", tp.dsp.spawn("uwsm-app -- nautilus --new-window \"$(tam-cmd-terminal-cwd)\""), { desc = "File manager (cwd)" })
+tp.bind("Meta+f", tp.dsp.spawn("tam-app -- nautilus --new-window"), { desc = "File manager" })
+tp.bind("Meta+d", tp.dsp.spawn("tam-app -- nautilus --new-window \"$(tam-cmd-terminal-cwd)\""), { desc = "File manager (cwd)" })
 tp.bind("Meta+Shift+e", tp.dsp.spawn("tam-launch-editor"), { desc = "Editor" })
 tp.bind("Meta+e", tp.dsp.spawn("tam-launch-tui micro"), { desc = "Micro" })
 tp.bind("Ctrl+F8", tp.dsp.spawn("tam-launch-terminal-tmux"), { desc = "Tmux" })
@@ -236,7 +237,7 @@ tp.bind("XF86PowerOff", tp.dsp.spawn("tam-menu toggle system"), { locked = true,
 tp.bind("Meta+k", tp.dsp.spawn("tam-menu-keybindings"), { desc = "Keybindings" })
 tp.bind("Meta+Shift+k", tp.dsp.spawn("tam-menu-tmux-keybindings"), { desc = "Tmux keybindings" })
 tp.bind("Meta+Ctrl+k", tp.dsp.spawn("tam-menu-herdr-keybindings"), { desc = "Herdr keybindings" })
-tp.bind("Meta+m", tp.dsp.spawn("uwsm-app -- tam-math"), { desc = "Calculator" })
+tp.bind("Meta+m", tp.dsp.spawn("tam-app -- tam-math"), { desc = "Calculator" })
 tp.bind("Meta+Shift+m", function()
   local win = tp.focused_window and tp.focused_window() or nil
   if not win or not win.app_id or not win.app_id:match("^tam%-math$") then
@@ -254,7 +255,7 @@ tp.bind("Meta+Shift+m", function()
     tam_math_modal = true
   end
 end, { desc = "Toggle tam-math modal/tiled" })
-tp.bind("XF86Calculator", tp.dsp.spawn("uwsm-app -- tam-math"), { desc = "Calculator" })
+tp.bind("XF86Calculator", tp.dsp.spawn("tam-app -- tam-math"), { desc = "Calculator" })
 
 tp.bind("Meta+Shift+Space", tp.dsp.spawn("tam-shell tamlinux-shell toggleBar"), { desc = "Toggle top bar" })
 tp.bind("Meta+Shift+t", tp.dsp.spawn("tam-menu toggle style"), { desc = "Style menu" })
@@ -327,9 +328,8 @@ tp.mouse_bind("Meta+mouse_down", tp.dsp.tag("back"), { desc = "Previous tag" })
 -- Session autostart (runs once after Wayland + IPC sockets are up).
 tp.on("startup", function()
   -- Export WAYLAND_DISPLAY and TAM_PANE_SOCKET to systemd/D-Bus before session services start.
-  tp.spawn("uwsm finalize TAM_PANE_SOCKET")
-  -- Grant xdg-desktop-portal-wlr an authorized WAYLAND_SOCKET for PipeWire ScreenCast/Screenshot.
-  tp.capture{"/usr/lib/xdg-desktop-portal-wlr"}
+  tp.capture{"/usr/lib/tamlinux/current/bin/xdg-desktop-portal-tamlinux"}
+  tp.spawn("/usr/bin/python3 -I /usr/lib/tamlinux/current/share/tamlinux/session/session-owner.py ready")
   tp.spawn("tam-powerprofiles-set autodetect")
 end)
 

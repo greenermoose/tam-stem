@@ -91,7 +91,7 @@ def install(
     # Historical provider sources stay available in the checkout.
     for relative in (
         "session/hypr", "session/Hyprland", "session/entry.lua",
-        "session/start", "session/providers.json", "session/origins.json",
+        "session/start", "session/uwsm-env", "session/providers.json", "session/origins.json",
         "shell/host/session_start.py", "shell/host/surface_owner.py",
         "native/providers/display",
         "native/integration/50-tamlinux-hyprland-pause.hook",
@@ -113,6 +113,7 @@ def install(
     for src, name in (
         ("src/desktop/session/tam-pane-session", "tam-pane-session"),
         ("src/desktop/session/desktop", "tam-desktop"),
+        ("src/desktop/session/tam-app", "tam-app"),
         ("src/desktop/menu/tam-menu", "tam-menu"),
         ("src/desktop/protocol-shadow", "tam-protocol-shadow"),
     ):

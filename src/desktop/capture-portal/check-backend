@@ -1,0 +1,34 @@
+#!/bin/sh
+set -eu
+runtime=$(mktemp -d)
+backend=$runtime/xdg-desktop-portal-tamlinux
+cp "$2" "$backend"
+printf '#!/bin/sh\nprintf "0\\n"\n' > "$runtime/tam-capture-portal-picker"
+chmod +x "$runtime/tam-capture-portal-picker"
+export XDG_RUNTIME_DIR="$runtime" PIPEWIRE_RUNTIME_DIR="$runtime" WLR_BACKENDS=headless WLR_RENDERER=pixman
+unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY TAM_PANE_SOCKET PIPEWIRE_REMOTE
+cat > "$runtime/test.lua" <<LUA
+tp.on("startup", function()
+  tp.capture{"$backend"}
+end)
+LUA
+pipewire >"$runtime/pipewire.log" 2>&1 &
+pw=$!
+"$1" -c "$runtime/test.lua" >"$runtime/pane.log" 2>&1 &
+pane=$!
+cleanup() {
+  kill "$pw" "$pane" 2>/dev/null || :
+  wait "$pw" "$pane" 2>/dev/null || :
+  rm -r -- "$runtime"
+}
+trap cleanup EXIT
+for attempt in $(seq 1 80); do
+  if [ -S "$runtime/pipewire-0" ] && busctl --user status org.freedesktop.impl.portal.desktop.tamlinux >/dev/null 2>&1; then
+    timeout 15 "$3"
+    file "$runtime"/tam-portal-*/picture-*
+    exit
+  fi
+  sleep 0.1
+done
+cat "$runtime/pane.log" "$runtime/pipewire.log" >&2
+exit 1

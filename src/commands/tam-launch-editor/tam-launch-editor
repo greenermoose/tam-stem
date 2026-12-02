@@ -70,6 +70,6 @@ nvim | vim | nano | micro | tam-edit | hx | helix | fresh)
   fi
   ;;
 *)
-  exec setsid uwsm-app -t service -- "$editor" "$@"
+  exec setsid tam-app -- "$editor" "$@"
   ;;
 esac

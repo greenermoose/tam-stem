@@ -116,12 +116,12 @@ elif name == 'ls' and args == ['/usr/lib/lv2/lsp-plugins.lv2/limiter_stereo.ttl'
     sys.exit(int(os.environ.get('TEST_LV2_STATUS', '0')))
 elif name == 'sleep': pass
 elif name == 'setsid': os.execvp(args[0], args)
-elif name == 'uwsm-app':
+elif name == 'tam-app':
     if args[:2] == ['-t', 'service']: args = args[2:]
     assert args[0] == '--'
     os.execvp(args[1], args[1:])
 '''
-        for program in ('qs', 'tam-dock', 'timedatectl', 'busctl', 'setsid', 'uwsm-app',
+        for program in ('qs', 'tam-dock', 'timedatectl', 'busctl', 'setsid', 'tam-app',
                         'xdg-terminal-exec', 'codex', 'mise', 'wpctl', 'pactl', 'pgrep', 'match-machine'):
             path = self.bin / program
             path.write_text(source)

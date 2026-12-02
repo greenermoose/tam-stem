@@ -201,11 +201,11 @@ class SessionDefaults(unittest.TestCase):
             self.assertEqual(result.returncode, 0, result.stderr)
             self.assertIn('CONFIG\t/usr/bin/tamlinux/tam-launch-terminal --tam-last\tAdwaita', result.stdout)
             self.assertIn('BIND\tMeta+Return=spawn:/usr/bin/tamlinux/tam-launch-terminal --tam-last', result.stdout)
-            self.assertIn('SPAWN\tuwsm finalize TAM_PANE_SOCKET', result.stdout)
-            self.assertIn('CAPTURE\t/usr/lib/xdg-desktop-portal-wlr', result.stdout)
+            self.assertIn('SPAWN\t/usr/bin/python3 -I /usr/lib/tamlinux/current/share/tamlinux/session/session-owner.py ready', result.stdout)
+            self.assertIn('CAPTURE\t/usr/lib/tamlinux/current/bin/xdg-desktop-portal-tamlinux', result.stdout)
             self.assertLess(
-                result.stdout.index('SPAWN\tuwsm finalize TAM_PANE_SOCKET'),
-                result.stdout.index('CAPTURE\t/usr/lib/xdg-desktop-portal-wlr'),
+                result.stdout.index('CAPTURE\t/usr/lib/tamlinux/current/bin/xdg-desktop-portal-tamlinux'),
+                result.stdout.index('SPAWN\t/usr/bin/python3 -I /usr/lib/tamlinux/current/share/tamlinux/session/session-owner.py ready'),
             )
 
 
