@@ -1,0 +1,215 @@
+#!/bin/bash
+
+# tam-shell — send an IPC call to the running Tamlinux shell
+# (tamlinux/desktop/shell). It does not start the host.
+#
+#   tam-shell [-q] <target> <method> [args...]
+#   tam-shell notifications dismissOne
+#
+# -q: quiet best-effort mode; succeed even when the host, target, or method
+# is missing.
+#
+# Derived from Omarchy 4.0.4 (historical source attribution).
+# Implementation and integration are maintained by Tamlinux.
+#
+# Copyright (c) David Heinemeier Hansson
+#
+# Permission is hereby granted, free of charge, to any person obtaining
+# a copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+QUIET=0
+if [[ ${1:-} == "-q" ]]; then
+  QUIET=1
+  shift
+fi
+
+fail() {
+  (( QUIET )) && exit 0
+  echo "$1" >&2
+  exit 1
+}
+
+if [[ ${1:-} == "-h" || ${1:-} == "--help" ]]; then
+  echo "Usage: tam-shell [-q] <target> <method> [args...]"
+  echo "Development live routing: v1"
+  exit 0
+fi
+(( $# >= 2 )) || fail "Usage: tam-shell [-q] <target> <method> [args...]"
+
+# Recover WAYLAND_DISPLAY for callers outside the session (ssh, TTY) before
+# dispatching to either tam-dock or Quickshell.
+if [[ -z ${WAYLAND_DISPLAY:-} ]]; then
+  socket=$(ls -t "${XDG_RUNTIME_DIR:-/run/user/$UID}"/wayland-[0-9]* 2>/dev/null | grep -v '\.lock$' | head -n1)
+  [[ -n $socket ]] && export WAYLAND_DISPLAY=${socket##*/}
+fi
+
+resolve_surface_owner() {
+  local raw="" line="" candidate=""
+  if [[ -n ${TAMLINUX_SURFACE_OWNER:-} ]]; then
+    raw=${TAMLINUX_SURFACE_OWNER}
+    raw=${raw#"${raw%%[![:space:]]*}"}
+    raw=${raw%"${raw##*[![:space:]]}"}
+    if [[ -n $raw ]]; then
+      candidate=${raw,,}
+      if [[ $candidate == "quickshell" || $candidate == "tam-dock" ]]; then
+        printf '%s' "$candidate"
+      else
+        printf '%s' "quickshell"
+      fi
+      return
+    fi
+  fi
+  local cfg_home=${XDG_CONFIG_HOME:-$HOME/.config}
+  local owner_file="$cfg_home/tamlinux/shell/owner"
+  if [[ -f $owner_file && -r $owner_file ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+      line=${line#"${line%%[![:space:]]*}"}
+      line=${line%"${line##*[![:space:]]}"}
+      [[ -z $line || $line == \#* ]] && continue
+      candidate=${line,,}
+      if [[ $candidate == "quickshell" || $candidate == "tam-dock" ]]; then
+        printf '%s' "$candidate"
+      else
+        printf '%s' "quickshell"
+      fi
+      return
+    done < "$owner_file"
+  fi
+  printf '%s' "quickshell"
+}
+
+call_dock() {
+  local dock_bin=${TAMLINUX_DOCK:-tam-dock}
+  if [[ $dock_bin == */* ]]; then
+    [[ -x $dock_bin ]] || fail "Tamlinux dock not found: $dock_bin"
+  else
+    command -v "$dock_bin" >/dev/null 2>&1 || fail "Tamlinux dock not found: $dock_bin"
+  fi
+  local output="" dock_status=0
+  output=$(timeout --kill-after=1s "${TAMLINUX_SHELL_IPC_TIMEOUT:-2s}" "$dock_bin" "$@" 2>/dev/null)
+  dock_status=$?
+  if (( dock_status == 124 || dock_status == 137 )); then
+    fail "Tamlinux dock is not responding"
+  elif (( dock_status != 0 )); then
+    fail "Tamlinux dock is not running"
+  fi
+  if (( !QUIET )) && [[ -n $output ]]; then
+    echo "$output"
+  fi
+  exit 0
+}
+
+if [[ $(resolve_surface_owner) == "tam-dock" ]]; then
+  case "$1" in
+    menu)
+      case "$2" in
+        toggle | summon)
+          call_dock menu "$2" "${3:-root}"
+          ;;
+        open)
+          (( $# >= 3 )) || fail "Too few arguments provided"
+          call_dock menu open "$3"
+          ;;
+        close | refresh | ping | status)
+          call_dock menu "$2"
+          ;;
+        *)
+          fail "Function not found."
+          ;;
+      esac
+      ;;
+    tamlinux.panels)
+      case "$2" in
+        summon | hide | toggle)
+          (( $# >= 3 )) || fail "Too few arguments provided"
+          call_dock shell "$2" "$3"
+          ;;
+        *)
+          fail "Function not found."
+          ;;
+      esac
+      ;;
+    tamlinux-shell)
+      case "$2" in
+        toggle | summon | hide | call | togglePanelAt | toggleBar | setBar | setBarPosition | toggleBarTransparency | refreshIndicators)
+          call_dock shell "${@:2}"
+          ;;
+      esac
+      ;;
+  esac
+fi
+
+dev_state=${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/development
+live_shell=""
+if [[ -z ${TAMLINUX_SHELL_DIR:-} && -f $dev_state/live.json ]]; then
+  live_shell=$(python3 -I - "$dev_state/live.json" "$dev_state" <<'PYLIVE'
+import json, os, sys
+from pathlib import Path
+try:
+    record=json.loads(Path(sys.argv[1]).read_text())
+    pid=int(record['pid'])
+    fields=Path(f'/proc/{pid}/stat').read_text().split(') ',1)[1].split()
+    shell=Path(record['shell']).resolve()
+    root=(Path(sys.argv[2])/'builds').resolve()
+    if (record.get('schema')==1 and fields[0] not in ('Z','X')
+            and fields[19]==record['processId']
+            and record['boot']==Path('/proc/sys/kernel/random/boot_id').read_text().strip()
+            and shell.is_relative_to(root) and (shell/'shell.qml').is_file()):
+        print(shell)
+except (OSError,ValueError,KeyError,TypeError,IndexError):
+    pass
+PYLIVE
+  )
+fi
+installed_shell=$(dirname "$(readlink -f -- "$0")")/../share/tamlinux/shell
+[[ -f $installed_shell/shell.qml ]] || installed_shell=${XDG_DATA_HOME:-$HOME/.local/share}/tamlinux/shell
+shell_dir=${TAMLINUX_SHELL_DIR:-${live_shell:-$installed_shell}}
+[[ -f $shell_dir/shell.qml ]] || fail "Tamlinux shell config not found: $shell_dir/shell.qml"
+# session_start.py resolves the immutable tree before starting Quickshell.
+# Quickshell keys IPC instances by the literal config path, not its symlink.
+shell_dir=$(readlink -f -- "$shell_dir") || fail "Cannot resolve Tamlinux shell config"
+
+# The -- keeps function names that shadow qs subcommands (e.g. show) as
+# positionals. qs reports connection failures with a nonzero exit, but
+# IPC-level failures (unknown target or function) go to stdout with exit 0.
+ipc=${TAMLINUX_QUICKSHELL_IPC:-qs}
+output=$(timeout --kill-after=1s "${TAMLINUX_SHELL_IPC_TIMEOUT:-2s}" "$ipc" ipc -n -p "$shell_dir" call -- "$@" 2>/dev/null)
+ipc_status=$?
+
+if (( ipc_status == 124 || ipc_status == 137 )); then
+  fail "Tamlinux shell is not responding"
+elif (( ipc_status != 0 )); then
+  fail "Tamlinux shell is not running"
+fi
+
+case $output in
+  "Target not found." | "Function not found." | "Too few arguments provided"* | "Too many arguments provided"*)
+    fail "$output"
+    ;;
+  # A starting shell answers on stdout and exits 0, so a ping reads it as up
+  # and the next call's answer as a result. It is as unreachable as none.
+  "Not ready to accept queries yet"*)
+    fail "Tamlinux shell is not ready"
+    ;;
+esac
+
+if (( !QUIET )) && [[ -n $output ]]; then
+  echo "$output"
+fi
+exit 0

@@ -1,0 +1,24 @@
+# Roadmap
+
+- **Current version:** `0.1.0`
+
+## Phase summary
+
+| Phase | Goal | Status | Plan |
+| --- | --- | --- | --- |
+| PH01 | Extract workstation commands, desktop shell, plugins, and tamlinux-tools into tam-stem | Done | [P01](plans/P01-stem-extraction.md) |
+
+## Phases and milestones
+
+### Phase PH01: Stem extraction ([P01](plans/P01-stem-extraction.md))
+
+| Milestone | Scope | Status |
+| --- | --- | --- |
+| M1 | Move workstation commands, desktop shell, plugins, themes, sessions, and share data out of `tamlinux` | Done |
+| M2 | Absorb `tam-file-select` and `tam-journal` from retired `tamlinux-tools` | Done |
+| M3 | Decouple cultivar version/name injection so `tam-bud` stamps cultivar identity from `tamlinux` | Done |
+
+## How a milestone is done
+
+A milestone is done when its code and tests are committed on `dev`, `make test`
+and `tam-idol/tools/idol-check` pass, and the work is recorded in `work/`.

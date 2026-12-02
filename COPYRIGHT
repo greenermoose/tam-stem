@@ -1,0 +1,20 @@
+tam-stem copyright and license notices
+
+The portions of tam-stem written by a human are Copyright (C) 2026 Fred
+Horch.
+
+tam-stem is free software: you can redistribute it and/or modify it under
+the terms of the GNU General Public License as published by the Free
+Software Foundation, either version 3 of the License, or (at your option)
+any later version. See LICENSE for the full text.
+
+tam-stem is distributed in the hope that it will be useful, but WITHOUT
+ANY WARRANTY; without even the implied warranty of MERCHANTABILITY or
+FITNESS FOR A PARTICULAR PURPOSE.
+
+
+CODE TAKEN FROM OTHER PROJECTS
+
+Ported commands, assets, and bash defaults carry their original MIT/GPL
+notices inline in src/commands/ and src/desktop/ (see UPSTREAM.md and
+src/desktop/assets/LICENSE-omarchy, src/desktop/user-defaults/LICENSE-bash).

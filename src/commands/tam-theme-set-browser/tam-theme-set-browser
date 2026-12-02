@@ -1,0 +1,33 @@
+#!/bin/bash
+# Maintained browser tint client. GPL-3.0-or-later.
+set -euo pipefail
+browsers=()
+for command in chromium google-chrome-stable google-chrome microsoft-edge-stable brave brave-origin; do
+  if command -v "$command" >/dev/null 2>&1; then browsers+=("$command"); fi
+done
+(( ${#browsers[@]} > 0 )) || exit 0
+theme_file="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/current/theme/chromium.theme"
+color="#1c2027"
+if [[ -f $theme_file ]]; then
+  color=$(python3 -c 'import sys; from pathlib import Path; rgb=[int(x.strip()) for x in Path(sys.argv[1]).read_text().strip().split(",")]; assert len(rgb)==3 and all(0<=x<=255 for x in rgb); print("#"+"".join(f"{x:02x}" for x in rgb))' "$theme_file")
+fi
+[[ $color =~ ^#[0-9a-f]{6}$ ]] || exit 1
+adapter=/usr/lib/tamlinux/browser-policy-exec
+if [[ ! -x $adapter ]]; then
+  echo "Required native browser policy adapter is unavailable: $adapter" >&2
+  exit 1
+fi
+# Avoid an authorization prompt for known conflicts. The privileged apply
+# repeats the check because policy files can change between the two calls.
+if ! "$adapter" --check; then
+  echo "Browser policy preflight failed; inspect conflicts or update the native provider." >&2
+  exit 1
+fi
+pkexec "$adapter" "${color#\#}" || exit $?
+# A policy refresh with --no-startup-window still starts a background browser
+# when its default profile is closed. Refresh only an existing local singleton,
+# and bound the invocation if that browser exits during the check.
+base=$(dirname "$(readlink -f "$0")")
+refresh="$base/refresh.py"
+[[ -f $refresh ]] || refresh="$base/../share/tamlinux/browser-refresh.py"
+python3 "$refresh" "${browsers[@]}"

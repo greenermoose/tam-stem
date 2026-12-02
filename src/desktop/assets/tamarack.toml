@@ -1,0 +1,20 @@
+# Tamarack's shared colour tokens. Both variants feed all generated adapters.
+[dark]
+background = "#0f1410"
+surface = "#18201a"
+foreground = "#e4e6d8"
+muted = "#9aa391"
+primary = "#86b86a"
+accent = "#e2b44a"
+danger = "#e07a5f"
+info = "#7fb3c2"
+
+[light]
+background = "#dfd8c7"
+surface = "#d2c9b6"
+foreground = "#18231b"
+muted = "#394e3d"
+primary = "#295326"
+accent = "#614400"
+danger = "#882d23"
+info = "#204c5b"

@@ -1,0 +1,67 @@
+#!/bin/bash
+
+# tam-launch-browser — open the default browser, optionally private, and
+# focus it when a URL was given (Meta + SHIFT + B, $BROWSER in Bash).
+#
+#   tam-launch-browser [--private] [url...]
+#
+# Derived from Omarchy 4.0.4 (historical source attribution).
+# Implementation and integration are maintained by Tamlinux.
+#
+# Copyright (c) David Heinemeier Hansson
+#
+# Permission is hereby granted, free of charge, to any person obtaining
+# a copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+default_browser=$(env -u BROWSER xdg-settings get default-web-browser)
+if [[ -z $default_browser ]]; then
+  default_browser=$(xdg-mime query default x-scheme-handler/https)
+fi
+browser_json=$(tam-browser-command "$default_browser") || exit 1
+mapfile -d '' -t browser_command < <(printf '%s' "$browser_json" | jq -j '.[] | . + "\u0000"')
+((${#browser_command[@]})) || exit 1
+browser_exec=${browser_command[0]}
+
+if "${browser_command[@]}" --help 2>/dev/null | grep -q MOZ_LOG; then
+  private_flag="--private-window"
+elif [[ $browser_exec =~ edge ]]; then
+  private_flag="--inprivate"
+else
+  private_flag="--incognito"
+fi
+arguments=()
+url=""
+for argument in "$@"; do
+  if [[ $argument == --private ]]; then
+    arguments+=("$private_flag")
+  else
+    arguments+=("$argument")
+    [[ -n $url ]] || url=$argument
+  fi
+done
+
+systemd-run --user --quiet --collect --unit="tamlinux-browser-$(date +%s%N)" \
+  --property=StandardOutput=null --property=StandardError=null \
+  uwsm-app -- "${browser_command[@]}" "${arguments[@]}" || exit 1
+
+if [[ -n $url && -n ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
+  tam-hyprland-focus-app "^$(basename "$browser_exec" -stable).*$" || true
+elif [[ -n $url && -n ${TAM_PANE_SOCKET:-} ]]; then
+  tam-pane msg dispatch focus_app "$(basename "$browser_exec" -stable)" >/dev/null 2>&1 || true
+fi

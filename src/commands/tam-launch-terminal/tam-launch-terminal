@@ -1,0 +1,69 @@
+#!/bin/bash
+
+# tam-launch-terminal — open the default terminal in the focused terminal's
+# directory (Meta + RETURN).
+#
+#   tam-launch-terminal [command...]
+#
+# Derived from Omarchy 4.0.4 (historical source attribution).
+# Implementation and integration are maintained by Tamlinux.
+#
+# Copyright (c) David Heinemeier Hansson
+#
+# Permission is hereby granted, free of charge, to any person obtaining
+# a copy of this software and associated documentation files (the
+# "Software"), to deal in the Software without restriction, including
+# without limitation the rights to use, copy, modify, merge, publish,
+# distribute, sublicense, and/or sell copies of the Software, and to
+# permit persons to whom the Software is furnished to do so, subject to
+# the following conditions:
+#
+# The above copyright notice and this permission notice shall be
+# included in all copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+# EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+# MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+# NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE
+# LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION
+# OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
+# WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+resolve_tam_bin() {
+  local name=$1
+  local local_bin=""
+  if [[ -n ${HOME:-} ]]; then
+    local_bin="$HOME/.local/bin/$name"
+    if [[ -f $local_bin && -x $local_bin ]]; then
+      printf '%s\n' "$local_bin"
+      return 0
+    fi
+  fi
+  printf '/usr/bin/tamlinux/%s\n' "$name"
+}
+
+shell_listed() {
+  local candidate=$1 shells_file=${TAM_SHELLS_FILE:-/etc/shells}
+  [[ -n $candidate && -r $shells_file ]] && grep -Fqsx "$candidate" "$shells_file"
+}
+
+resolve_env_shell() {
+  local packaged="/usr/bin/tamlinux/tam-clam"
+  if shell_listed "$packaged"; then
+    printf '%s\n' "$packaged"
+  elif shell_listed "${SHELL:-}"; then
+    printf '%s\n' "$SHELL"
+  else
+    printf '/usr/bin/bash\n'
+  fi
+}
+
+if [[ $# == 1 && $1 == --tam-last ]]; then
+  shell=$(resolve_tam_bin tam-clam)
+  env_shell=$(resolve_env_shell)
+  terminal=$(resolve_tam_bin tam-last)
+  exec setsid uwsm-app -t service -- /usr/bin/env -C "$(tam-cmd-terminal-cwd)" \
+    "SHELL=$env_shell" "$terminal" -e "$shell"
+fi
+
+exec setsid uwsm-app -t service -- xdg-terminal-exec --dir="$(tam-cmd-terminal-cwd)" "$@"

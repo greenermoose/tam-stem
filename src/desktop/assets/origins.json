@@ -1,0 +1,1366 @@
+{
+  "schema": 1,
+  "origin": "Omarchy 4.0.4 (MIT); historical input copied for maintained Tamlinux implementation",
+  "files": [
+    {
+      "source": "bin/omarchy-theme-color",
+      "destination": "commands/tam-theme-color/tam-theme-color",
+      "sha256": "a429ed1b18114ff3e784fc4479c6b829e9effb64c0f9d22d3b15eda4c62d86b5"
+    },
+    {
+      "source": "bin/omarchy-theme-colors-from-alacritty",
+      "destination": "commands/tam-theme-colors-from-alacritty/tam-theme-colors-from-alacritty",
+      "sha256": "b7fef9bcf13ae32fc82e366fa17191a68181b8e96a21fd4cf3cb418492fd4e9e"
+    },
+    {
+      "source": "bin/omarchy-theme-set-templates",
+      "destination": "commands/tam-theme-set-templates/tam-theme-set-templates",
+      "sha256": "add9154d012c12b5628128d71efcf216ed62024cef2370e3c5c470378c06d45f"
+    },
+    {
+      "source": "bin/omarchy-theme-osc",
+      "destination": "commands/tam-theme-osc/tam-theme-osc",
+      "sha256": "38be968fef972a63e594b1f9322b604a02a711b03020d00048a05da0ae5c8a34"
+    },
+    {
+      "source": "bin/omarchy-theme-set-foot",
+      "destination": "commands/tam-theme-set-foot/tam-theme-set-foot",
+      "sha256": "6d1a182565330580c3bb584ea05a49c29cc9cb81a805627b2b22fab9e6a3e461"
+    },
+    {
+      "source": "bin/omarchy-theme-set-tmux",
+      "destination": "commands/tam-theme-set-tmux/tam-theme-set-tmux",
+      "sha256": "960d3e11a891df1878d5a4f94b262b82e11c94440a5441ef2442aa5ebb04df34"
+    },
+    {
+      "source": "bin/omarchy-theme-set-gnome",
+      "destination": "commands/tam-theme-set-gnome/tam-theme-set-gnome",
+      "sha256": "942bb8fd260387a39ef664c3b172d1fe1baff265a2592a26d8efe118f35a19aa"
+    },
+    {
+      "source": "bin/omarchy-theme-set-pi",
+      "destination": "commands/tam-theme-set-pi/tam-theme-set-pi",
+      "sha256": "cbee4837e2f329bf91f1e269a5b3a7b6f4db08afa432d48130c2c8351d40635a"
+    },
+    {
+      "source": "bin/omarchy-theme-set-claude",
+      "destination": "commands/tam-theme-set-claude/tam-theme-set-claude",
+      "sha256": "29b11141cff82f06249d72f986958fc04567752f17a7eed7db023a6745933b18"
+    },
+    {
+      "source": "bin/omarchy-theme-set-t3code",
+      "destination": "commands/tam-theme-set-t3code/tam-theme-set-t3code",
+      "sha256": "f2f056094a64a3ffaac538430e61f5b54d52455c153db81b85dce94e866e7efd"
+    },
+    {
+      "source": "bin/omarchy-theme-set-vscode",
+      "destination": "commands/tam-theme-set-vscode/tam-theme-set-vscode",
+      "sha256": "8a59aab3cd06f498be18434c442ddd7ea0be05ce2b24c1101dc961e14637fa26"
+    },
+    {
+      "source": "bin/omarchy-theme-set-obsidian",
+      "destination": "commands/tam-theme-set-obsidian/tam-theme-set-obsidian",
+      "sha256": "049ab79abab5cf3918c611fb9290a39e89600fb3fd0e2c30b5111a7dec4092e0"
+    },
+    {
+      "source": "bin/omarchy-theme-set-keyboard",
+      "destination": "commands/tam-theme-set-keyboard/tam-theme-set-keyboard",
+      "sha256": "e8b2196f8b8e81fe9a97364ab7327e66ce30442ca4914d3430fe799cefef6b41"
+    },
+    {
+      "source": "bin/omarchy-theme-set-keyboard-asus-rog",
+      "destination": "commands/tam-theme-set-keyboard-asus-rog/tam-theme-set-keyboard-asus-rog",
+      "sha256": "7c0124a379ec3c93b711bd777f71e34068f2900bf1ed5774f2bae8b929c3f33d"
+    },
+    {
+      "source": "bin/omarchy-theme-set-keyboard-f16",
+      "destination": "commands/tam-theme-set-keyboard-f16/tam-theme-set-keyboard-f16",
+      "sha256": "25cec98a9a5f8a354190b461999c0a1ab3b8c4b57d568c9de34135f543188f20"
+    },
+    {
+      "source": "bin/omarchy-restart-terminal",
+      "destination": "commands/tam-restart-terminal/tam-restart-terminal",
+      "sha256": "3fbf0a2a898bec57662bb544e11d3c2c9194347e1dc9edc24376b94c29690efb"
+    },
+    {
+      "source": "bin/omarchy-restart-hyprctl",
+      "destination": "commands/tam-restart-hyprctl/tam-restart-hyprctl",
+      "sha256": "fc0484cd85aa4d3a8c84685022f4b33ccfd86cfdf9fa27e0013fc8ca99994d64"
+    },
+    {
+      "source": "bin/omarchy-restart-btop",
+      "destination": "commands/tam-restart-btop/tam-restart-btop",
+      "sha256": "8acc7c77bcd2ac4e269eef01ac88260871d0c4418ef5a381bb7100f53008fd81"
+    },
+    {
+      "source": "bin/omarchy-restart-opencode",
+      "destination": "commands/tam-restart-opencode/tam-restart-opencode",
+      "sha256": "5dd92885ee2a5170397b6bcc67f4ecbdda772cb80236ac1ca80eaf9c74085d41"
+    },
+    {
+      "source": "bin/omarchy-restart-helix",
+      "destination": "commands/tam-restart-helix/tam-restart-helix",
+      "sha256": "3834a1bb91d6443514e0981b773d4517c519d925873ebebcb9f6adc6a07794cd"
+    },
+    {
+      "source": "bin/omarchy-hook",
+      "destination": "commands/tam-hook/tam-hook",
+      "sha256": "c64ea844feb1849375e7cd43dde98933293b0e0f0f522e1ba2c6572d86386c7b"
+    },
+    {
+      "source": "bin/omarchy-transcode-ascii",
+      "destination": "commands/tam-transcode-ascii/tam-transcode-ascii",
+      "sha256": "702d81c3207658bf4aac7a0a1a6a750d1b4cc3977296a8d5bfa4a39eb6f5b976"
+    },
+    {
+      "source": "bin/omarchy-launch-about",
+      "destination": "commands/tam-launch-about/tam-launch-about",
+      "sha256": "2b6e6902737ef43bd731e5c7dd026d96b72d52b6e20904323c3092d509ed3fca"
+    },
+    {
+      "source": "tam-menu-images",
+      "destination": "commands/tam-menu-images/tam-menu-images",
+      "sha256": "feae222fb8abf36da768bd223c7766e98fe09b18cfc20158580ca9e21ee5af72"
+    },
+    {
+      "source": "tam-font-current",
+      "destination": "commands/tam-font-current/tam-font-current",
+      "sha256": "d6e7d1ecb49cd3d5046b1b465c802e5697c1b7d1a95a5f5896b915c697f8c07a"
+    },
+    {
+      "source": "tam-font-list",
+      "destination": "commands/tam-font-list/tam-font-list",
+      "sha256": "0ffabe3084fe5819ceb097b841e7ec353031d27e48a04748cde36d6d4204f719"
+    },
+    {
+      "source": "tam-install-font",
+      "destination": "commands/tam-install-font/tam-install-font",
+      "sha256": "f507d6501fa48f44b5b7cc2e482048e236b02161efd9421b868ba33951321fc1"
+    },
+    {
+      "source": "themes/catppuccin/colors.toml",
+      "destination": "desktop/assets/themes/catppuccin/colors.toml",
+      "sha256": "a7eddcf3342ee0bee5df5ed7aad71c0e8c07ba5549bba7e040064fc5abc09eea"
+    },
+    {
+      "source": "themes/catppuccin/icons.theme",
+      "destination": "desktop/assets/themes/catppuccin/icons.theme",
+      "sha256": "fabce71aa1d6dff7a151d3ac1ce842c22ee11399e0279b311f97cfcfca30f7ad"
+    },
+    {
+      "source": "themes/catppuccin/neovim.lua",
+      "destination": "desktop/assets/themes/catppuccin/neovim.lua",
+      "sha256": "ab0f74ce2dec9b71ddbbc47c322af2fb073c9549231f4036cce81915030c74ea"
+    },
+    {
+      "source": "themes/catppuccin/preview-unlock.png",
+      "destination": "desktop/assets/themes/catppuccin/preview-unlock.png",
+      "sha256": "56f15b95a596622edbee1401ef06c539891ee74b44e79ac6146e35a7e80f908b"
+    },
+    {
+      "source": "themes/catppuccin/preview.png",
+      "destination": "desktop/assets/themes/catppuccin/preview.png",
+      "sha256": "0ee9898c900f40ef83ac785afdb9997e893be22dcd1b70595c77316ee5275792"
+    },
+    {
+      "source": "themes/catppuccin/unlock.png",
+      "destination": "desktop/assets/themes/catppuccin/unlock.png",
+      "sha256": "cbfa11cbb5f9028099087e942e8e80648eaf6edf24b733aaf07ba01d1c69162e"
+    },
+    {
+      "source": "themes/catppuccin/vscode.json",
+      "destination": "desktop/assets/themes/catppuccin/vscode.json",
+      "sha256": "7618ba0f071991effc4a2a923e4e241e661821968fc078d4fe188b9fa18e82fc"
+    },
+    {
+      "source": "themes/catppuccin-latte/colors.toml",
+      "destination": "desktop/assets/themes/catppuccin-latte/colors.toml",
+      "sha256": "071e27fe9b0dd7ee0063c7a3a55288648dcc6ac05a6cf7702caeb51c9ca4398e"
+    },
+    {
+      "source": "themes/catppuccin-latte/icons.theme",
+      "destination": "desktop/assets/themes/catppuccin-latte/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209"
+    },
+    {
+      "source": "themes/catppuccin-latte/neovim.lua",
+      "destination": "desktop/assets/themes/catppuccin-latte/neovim.lua",
+      "sha256": "5f2c59a34e3219aecf7a164be47a2095f234d678198f6b68d9dc56a8f62d6feb"
+    },
+    {
+      "source": "themes/catppuccin-latte/preview-unlock.png",
+      "destination": "desktop/assets/themes/catppuccin-latte/preview-unlock.png",
+      "sha256": "a8c127138391c9aa24fdd8ab921472c56134b275d44fa17fbe64ad8844038a92"
+    },
+    {
+      "source": "themes/catppuccin-latte/preview.png",
+      "destination": "desktop/assets/themes/catppuccin-latte/preview.png",
+      "sha256": "82bd7506b370214407cdfef1f324555b122d290249a03e80462dda0d7ca69360"
+    },
+    {
+      "source": "themes/catppuccin-latte/unlock.png",
+      "destination": "desktop/assets/themes/catppuccin-latte/unlock.png",
+      "sha256": "a1dd165e51caa847473d49070d798ad4d7db76ee2c7a40bf1496a1e352d4dcfa"
+    },
+    {
+      "source": "themes/catppuccin-latte/vscode.json",
+      "destination": "desktop/assets/themes/catppuccin-latte/vscode.json",
+      "sha256": "da729941402bd5373758031444373c9470e34e1ee5acac4228de40e33eb430bf"
+    },
+    {
+      "source": "themes/ethereal/colors.toml",
+      "destination": "desktop/assets/themes/ethereal/colors.toml",
+      "sha256": "411a9316828a0251d960e4a449ed7253251ac83f4589e6833a8db0458d5b733a"
+    },
+    {
+      "source": "themes/ethereal/icons.theme",
+      "destination": "desktop/assets/themes/ethereal/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209"
+    },
+    {
+      "source": "themes/ethereal/preview-unlock.png",
+      "destination": "desktop/assets/themes/ethereal/preview-unlock.png",
+      "sha256": "98e119cba9d572f40a459175366c8447c13947a7bc9f4c86a9f656af48b5724b"
+    },
+    {
+      "source": "themes/ethereal/preview.png",
+      "destination": "desktop/assets/themes/ethereal/preview.png",
+      "sha256": "06c469dbc8fb15211c4e0af85bf69c438dfdf664033a496c0a0c0c5898f49d44"
+    },
+    {
+      "source": "themes/ethereal/unlock.png",
+      "destination": "desktop/assets/themes/ethereal/unlock.png",
+      "sha256": "89f4919b6bb281288ce842299c9c791d8b33024a32cd347c10f4c6a972802db4"
+    },
+    {
+      "source": "themes/everforest/colors.toml",
+      "destination": "desktop/assets/themes/everforest/colors.toml",
+      "sha256": "1adc95c8b6ee34d71106bacf23079f14667b82ec7d8f0b7a478ce3f8d57d1c09"
+    },
+    {
+      "source": "themes/everforest/icons.theme",
+      "destination": "desktop/assets/themes/everforest/icons.theme",
+      "sha256": "b14b7a19287d12877cb46cc70a715fd25aae7ba475d3d1120392e7adadd23649"
+    },
+    {
+      "source": "themes/everforest/neovim.lua",
+      "destination": "desktop/assets/themes/everforest/neovim.lua",
+      "sha256": "ec8605e04ae83d307cc5c41f754f1c809adf46c93bead2fdc08b0c14154fb83b"
+    },
+    {
+      "source": "themes/everforest/preview-unlock.png",
+      "destination": "desktop/assets/themes/everforest/preview-unlock.png",
+      "sha256": "1534b214c9ba2cc5c3632ecc192af90dbb3d843f023ca6aa66580989bb3a5894"
+    },
+    {
+      "source": "themes/everforest/preview.png",
+      "destination": "desktop/assets/themes/everforest/preview.png",
+      "sha256": "0615f332bbe8ed7d058b0660e939608e13d6ee9ccd78a7b0c09f9f8effffb726"
+    },
+    {
+      "source": "themes/everforest/unlock.png",
+      "destination": "desktop/assets/themes/everforest/unlock.png",
+      "sha256": "79700fe23ed4d8aadf2eef6ae636bc8ee2067bbb4f095a885f2a195876b440ea"
+    },
+    {
+      "source": "themes/everforest/vscode.json",
+      "destination": "desktop/assets/themes/everforest/vscode.json",
+      "sha256": "8a2922ac09e58124e29b1b14a36351f3f9ef5b78405366ba7dc46c7788a1de73"
+    },
+    {
+      "source": "themes/flexoki-light/chromium.theme",
+      "destination": "desktop/assets/themes/flexoki-light/chromium.theme",
+      "sha256": "9824f9ed9b5ffe8f6466152638205ce9b0d027e47260b502ee8dbd65932d7e1a"
+    },
+    {
+      "source": "themes/flexoki-light/colors.toml",
+      "destination": "desktop/assets/themes/flexoki-light/colors.toml",
+      "sha256": "bb3b5c43fc247f7e2f874c2b5b8e1c32f102245e55addb63bb0a2e7df9351ec7"
+    },
+    {
+      "source": "themes/flexoki-light/icons.theme",
+      "destination": "desktop/assets/themes/flexoki-light/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209"
+    },
+    {
+      "source": "themes/flexoki-light/neovim.lua",
+      "destination": "desktop/assets/themes/flexoki-light/neovim.lua",
+      "sha256": "460b997c62f626c1ae24003403eb88e8ef198e84c5078490c6df0fc7a71311a6"
+    },
+    {
+      "source": "themes/flexoki-light/preview-unlock.png",
+      "destination": "desktop/assets/themes/flexoki-light/preview-unlock.png",
+      "sha256": "e19546829cbc26ac7682fbe7f143617df3d68373f5fe0dc95c132215c09465c6"
+    },
+    {
+      "source": "themes/flexoki-light/preview.png",
+      "destination": "desktop/assets/themes/flexoki-light/preview.png",
+      "sha256": "5067a9aee8eaf058f73333302436624485eabd1ee1e6e15c0b9a200c2677b796"
+    },
+    {
+      "source": "themes/flexoki-light/unlock.png",
+      "destination": "desktop/assets/themes/flexoki-light/unlock.png",
+      "sha256": "d6e3c96a15c77b61ef0a63af2c64e3fb520c0f51a3a8bb70242c044a80b01066"
+    },
+    {
+      "source": "themes/flexoki-light/vscode.json",
+      "destination": "desktop/assets/themes/flexoki-light/vscode.json",
+      "sha256": "f2ef3755d867f90281236d2a1e15cc0a9e27602b5c703e5a3b6609da38f39357"
+    },
+    {
+      "source": "themes/gruvbox/colors.toml",
+      "destination": "desktop/assets/themes/gruvbox/colors.toml",
+      "sha256": "dc30923fe0f19220ff8087f7830c3e7aa5760829b7f2d2f9a10cadc17e02abe0"
+    },
+    {
+      "source": "themes/gruvbox/icons.theme",
+      "destination": "desktop/assets/themes/gruvbox/icons.theme",
+      "sha256": "db03d23dd42fcc39900733c4324f884ec731ab6de6d0fdb85496a62c230a2554"
+    },
+    {
+      "source": "themes/gruvbox/neovim.lua",
+      "destination": "desktop/assets/themes/gruvbox/neovim.lua",
+      "sha256": "61054eec415fd0de8633dd30d7d6d583aa5be5f68f1ed341f5d3a57d677a9140"
+    },
+    {
+      "source": "themes/gruvbox/preview-unlock.png",
+      "destination": "desktop/assets/themes/gruvbox/preview-unlock.png",
+      "sha256": "e7da1e5735f5c8be9a3b7db3ed93794f80b321ddd28a3b08b29db1611d8cef42"
+    },
+    {
+      "source": "themes/gruvbox/preview.png",
+      "destination": "desktop/assets/themes/gruvbox/preview.png",
+      "sha256": "1e11c8d3aa7252446c0afb5174cf253ec0595860297c8882fc7dffcb743818ac"
+    },
+    {
+      "source": "themes/gruvbox/unlock.png",
+      "destination": "desktop/assets/themes/gruvbox/unlock.png",
+      "sha256": "2f011ffa71ae553491b616edbe0f7cbab912b178645479a1e90177ba473a0a70"
+    },
+    {
+      "source": "themes/gruvbox/vscode.json",
+      "destination": "desktop/assets/themes/gruvbox/vscode.json",
+      "sha256": "7efb92b5319cbb1e2933b58a64eb784eeb4014a8a5b6b113d05cbf4700d0bd5a"
+    },
+    {
+      "source": "themes/hackerman/colors.toml",
+      "destination": "desktop/assets/themes/hackerman/colors.toml",
+      "sha256": "cf921c499dc64223631fc3a9a1e7826465bf5cbad2c09526ca4d430b56233a3d"
+    },
+    {
+      "source": "themes/hackerman/icons.theme",
+      "destination": "desktop/assets/themes/hackerman/icons.theme",
+      "sha256": "ab5b6354ede8448f66d224525748fc97d89771cf48ae355b1eab9dd9b30b810a"
+    },
+    {
+      "source": "themes/hackerman/neovim.lua",
+      "destination": "desktop/assets/themes/hackerman/neovim.lua",
+      "sha256": "4e967d0f16cc303d0e368d9b655732fb4873a8fa8e78ff26d7ff48c2a1d51efc"
+    },
+    {
+      "source": "themes/hackerman/preview-unlock.png",
+      "destination": "desktop/assets/themes/hackerman/preview-unlock.png",
+      "sha256": "b345e9d2ce8c4409f4ad6e663e41eea21827b4aa5e2db13ed216f7c4fb00ba21"
+    },
+    {
+      "source": "themes/hackerman/preview.png",
+      "destination": "desktop/assets/themes/hackerman/preview.png",
+      "sha256": "a74430c1a3440426a7cc04462eb14356018189a683e2122d4ea07a3fe07c04ed"
+    },
+    {
+      "source": "themes/hackerman/unlock.png",
+      "destination": "desktop/assets/themes/hackerman/unlock.png",
+      "sha256": "c13694ea57e697ec38012f2be3bf13585dd1a5a7edc01d5e6084eb24fab01870"
+    },
+    {
+      "source": "themes/hackerman/vscode.json",
+      "destination": "desktop/assets/themes/hackerman/vscode.json",
+      "sha256": "bed18226caa415a1091666a527a85e9bc2a86405c68b98554ffff2da2e8298db"
+    },
+    {
+      "source": "themes/kanagawa/colors.toml",
+      "destination": "desktop/assets/themes/kanagawa/colors.toml",
+      "sha256": "93c0ad7187196f39350b940b7e0f100305ab0c72aba19a621d696df715edb953"
+    },
+    {
+      "source": "themes/kanagawa/hyprland.lua",
+      "destination": "desktop/assets/themes/kanagawa/hyprland.lua",
+      "sha256": "af725ad768a9e058667c29d296913f3831af56af13d4a814e0e176fe5a560f21"
+    },
+    {
+      "source": "themes/kanagawa/icons.theme",
+      "destination": "desktop/assets/themes/kanagawa/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209"
+    },
+    {
+      "source": "themes/kanagawa/neovim.lua",
+      "destination": "desktop/assets/themes/kanagawa/neovim.lua",
+      "sha256": "cd080c5d06bbd1748efbcfc34936f0ec34d4f14eed98cbb8b9a7449d20951ea4"
+    },
+    {
+      "source": "themes/kanagawa/preview-unlock.png",
+      "destination": "desktop/assets/themes/kanagawa/preview-unlock.png",
+      "sha256": "80d57392c4fb43a5ff09791b615c84667bf2186d277b6f19f0e8f23346ab6eae"
+    },
+    {
+      "source": "themes/kanagawa/preview.png",
+      "destination": "desktop/assets/themes/kanagawa/preview.png",
+      "sha256": "58477b800d82e5cd3cc6f2bc00ea6c59923e4c84f847abb1dad41a7ea577035e"
+    },
+    {
+      "source": "themes/kanagawa/unlock.png",
+      "destination": "desktop/assets/themes/kanagawa/unlock.png",
+      "sha256": "e328ecaf5e1247b10cc680dded4c7af1a246095615937f624d6703ef0a7ecc70"
+    },
+    {
+      "source": "themes/kanagawa/vscode.json",
+      "destination": "desktop/assets/themes/kanagawa/vscode.json",
+      "sha256": "0b0b83e9f794660d1b5bc9a4b20096211a124e3d2b0246589d9fc83d223b8bd5"
+    },
+    {
+      "source": "themes/last-horizon/btop.theme",
+      "destination": "desktop/assets/themes/last-horizon/btop.theme",
+      "sha256": "b1396a01fc50eae877365cbefe941c542942ac64044adccfcc362777bb4621f3"
+    },
+    {
+      "source": "themes/last-horizon/chromium.theme",
+      "destination": "desktop/assets/themes/last-horizon/chromium.theme",
+      "sha256": "bb13734f8fe8d831af27463172d00aeed96fed4a0841b4b0ef964064296fc964"
+    },
+    {
+      "source": "themes/last-horizon/colors.toml",
+      "destination": "desktop/assets/themes/last-horizon/colors.toml",
+      "sha256": "2e03df6d3283409061b959851f0e5cb2bb4e6acc56628fd5debad37741a9751b"
+    },
+    {
+      "source": "themes/last-horizon/hyprland.lua",
+      "destination": "desktop/assets/themes/last-horizon/hyprland.lua",
+      "sha256": "bd2b86bf7c935565b62e44cd99f7768a3cf09aa05fd1be39008ace7a206269f2"
+    },
+    {
+      "source": "themes/last-horizon/icons.theme",
+      "destination": "desktop/assets/themes/last-horizon/icons.theme",
+      "sha256": "fabce71aa1d6dff7a151d3ac1ce842c22ee11399e0279b311f97cfcfca30f7ad"
+    },
+    {
+      "source": "themes/last-horizon/preview-unlock.png",
+      "destination": "desktop/assets/themes/last-horizon/preview-unlock.png",
+      "sha256": "2e48f9bc61790744b1c62948625a56b710bd15008930e207d772c7ba1f298ff8"
+    },
+    {
+      "source": "themes/last-horizon/preview.png",
+      "destination": "desktop/assets/themes/last-horizon/preview.png",
+      "sha256": "12fd9a345378f9deb402b355cb65481ea1c3855e38765c13a408afd7fbdc709e"
+    },
+    {
+      "source": "themes/last-horizon/unlock.png",
+      "destination": "desktop/assets/themes/last-horizon/unlock.png",
+      "sha256": "c28945611e222a94cf8e23e6624f8a12314364e75133ae2d982eec3ad04560d4"
+    },
+    {
+      "source": "themes/last-horizon/vscode.json",
+      "destination": "desktop/assets/themes/last-horizon/vscode.json",
+      "sha256": "5a9a97fc3e18317e886dbe94269a1c958ff3413fa7373902a15d6344eeb17f1e"
+    },
+    {
+      "source": "themes/lumon/btop.theme",
+      "destination": "desktop/assets/themes/lumon/btop.theme",
+      "sha256": "737f37556784ad4ba744f07b634acbead1764804d511ca3f44e9d036b3770838"
+    },
+    {
+      "source": "themes/lumon/chromium.theme",
+      "destination": "desktop/assets/themes/lumon/chromium.theme",
+      "sha256": "46f4ab433059089e17d95fdf0ad007e1c28edb9560a933424167fded80901482"
+    },
+    {
+      "source": "themes/lumon/colors.toml",
+      "destination": "desktop/assets/themes/lumon/colors.toml",
+      "sha256": "bafd2347d54e8e44774ffb3243895482e9ed23fe45aba269200855f75cc2925c"
+    },
+    {
+      "source": "themes/lumon/hyprland.lua",
+      "destination": "desktop/assets/themes/lumon/hyprland.lua",
+      "sha256": "0cc6f05964f3f3fc81842355d7afda3bb20c8ffdfab81eb4a4564158ffae2dd4"
+    },
+    {
+      "source": "themes/lumon/icons.theme",
+      "destination": "desktop/assets/themes/lumon/icons.theme",
+      "sha256": "ab5b6354ede8448f66d224525748fc97d89771cf48ae355b1eab9dd9b30b810a"
+    },
+    {
+      "source": "themes/lumon/neovim.lua",
+      "destination": "desktop/assets/themes/lumon/neovim.lua",
+      "sha256": "11ae487b7928016f0b3ce6829f9e1a8ea0f0c8ddf848e2da360744a4473c1087"
+    },
+    {
+      "source": "themes/lumon/preview-unlock.png",
+      "destination": "desktop/assets/themes/lumon/preview-unlock.png",
+      "sha256": "33977fc03499549df4413624841a801737886edc5bf300215fc56550fbc5c2c7"
+    },
+    {
+      "source": "themes/lumon/preview.png",
+      "destination": "desktop/assets/themes/lumon/preview.png",
+      "sha256": "66868821443d1aecb5b0c22a377e05639b342572e46268a4cc42ec885218c439"
+    },
+    {
+      "source": "themes/lumon/unlock.png",
+      "destination": "desktop/assets/themes/lumon/unlock.png",
+      "sha256": "8396f618d783ea72b67c2df728c7087648628bb15324c44146f88c4f807ebce3"
+    },
+    {
+      "source": "themes/lumon/vscode.json",
+      "destination": "desktop/assets/themes/lumon/vscode.json",
+      "sha256": "dc8e219ad024cc57291f32ff51952e1f9cfb1af84034a3ba9195f52f783512f9"
+    },
+    {
+      "source": "themes/lupine/colors.toml",
+      "destination": "desktop/assets/themes/lupine/colors.toml",
+      "sha256": "c3ffc08fe854a1488dc47eddca43dc43aaada2e89c2a747afb72fed4519120bd"
+    },
+    {
+      "source": "themes/lupine/icons.theme",
+      "destination": "desktop/assets/themes/lupine/icons.theme",
+      "sha256": "728576827a78988f65fa0505a6cee59efe8382123e79879f0f78a604c97343b8"
+    },
+    {
+      "source": "themes/lupine/preview-unlock.png",
+      "destination": "desktop/assets/themes/lupine/preview-unlock.png",
+      "sha256": "4d6abb2b959ef31b23be13c38dde81c4dde6dd1127d49d51c22d930e789dc17d"
+    },
+    {
+      "source": "themes/lupine/preview.png",
+      "destination": "desktop/assets/themes/lupine/preview.png",
+      "sha256": "372f7975c2c23cf8d40775185860ca59cfce2741e77738dca7dc945ee36b34ab"
+    },
+    {
+      "source": "themes/lupine/unlock.png",
+      "destination": "desktop/assets/themes/lupine/unlock.png",
+      "sha256": "f96c837aae16e318c41bb291c4113636cb4bf0d7bf284c9b5cc36b6a314e7a00"
+    },
+    {
+      "source": "themes/matte-black/colors.toml",
+      "destination": "desktop/assets/themes/matte-black/colors.toml",
+      "sha256": "71437ba25539371740722baa01de9ffde2dd2d5f35d448a7432ab51adb248c5a"
+    },
+    {
+      "source": "themes/matte-black/icons.theme",
+      "destination": "desktop/assets/themes/matte-black/icons.theme",
+      "sha256": "1c2342215182a8e2880028e03e679fad194dbdfa5155b55daf8386390526cfbc"
+    },
+    {
+      "source": "themes/matte-black/neovim.lua",
+      "destination": "desktop/assets/themes/matte-black/neovim.lua",
+      "sha256": "ec7df5fb1d3b7fc644fa0f69cd959ebc43fad8ebdb4aedfd01a5b1e387cd9778"
+    },
+    {
+      "source": "themes/matte-black/preview-unlock.png",
+      "destination": "desktop/assets/themes/matte-black/preview-unlock.png",
+      "sha256": "00ae994f78564d06c08b17eff733073217400b2bfa2f18405ae10e4b34afe212"
+    },
+    {
+      "source": "themes/matte-black/preview.png",
+      "destination": "desktop/assets/themes/matte-black/preview.png",
+      "sha256": "02bf70793f2617710885cc8e389d3d00186b46e1a5a3fe5ffebe776b4ae5ae18"
+    },
+    {
+      "source": "themes/matte-black/unlock.png",
+      "destination": "desktop/assets/themes/matte-black/unlock.png",
+      "sha256": "ac806f14a214140f33e6c222879633ea24b194f59a86c59847e67bb379680c2d"
+    },
+    {
+      "source": "themes/matte-black/vscode.json",
+      "destination": "desktop/assets/themes/matte-black/vscode.json",
+      "sha256": "18171ea89a57d4639b935d80a6b271c19a23e4ebe682cc0703144bb77474b83c"
+    },
+    {
+      "source": "themes/miasma/colors.toml",
+      "destination": "desktop/assets/themes/miasma/colors.toml",
+      "sha256": "ea38c4fb07b93938a4f3a1ec3970b99270a3ad0a4e648d1065185b1deff5acfa"
+    },
+    {
+      "source": "themes/miasma/icons.theme",
+      "destination": "desktop/assets/themes/miasma/icons.theme",
+      "sha256": "cf151cd8d81ccf125f78423c9339be3e0824863e1472d03747e84db17999c98c"
+    },
+    {
+      "source": "themes/miasma/preview-unlock.png",
+      "destination": "desktop/assets/themes/miasma/preview-unlock.png",
+      "sha256": "c15f8863314cc3c2c5c73dc03a4b20841b45cd409177580c7770e49717b0d873"
+    },
+    {
+      "source": "themes/miasma/preview.png",
+      "destination": "desktop/assets/themes/miasma/preview.png",
+      "sha256": "92f7a015bf0843c2a2ec2de925c147b2cd9876d55d1ce4eca10a00c8ff083ea3"
+    },
+    {
+      "source": "themes/miasma/unlock.png",
+      "destination": "desktop/assets/themes/miasma/unlock.png",
+      "sha256": "aeea4139aecfb27c547c000e91311ed9e2dc585d03b021f7a5766b3753dbc3e9"
+    },
+    {
+      "source": "themes/nord/colors.toml",
+      "destination": "desktop/assets/themes/nord/colors.toml",
+      "sha256": "62d1739a488db2a66b88f2f054579bdfd08c4ec771d2acf5659b9f9d976c57e2"
+    },
+    {
+      "source": "themes/nord/icons.theme",
+      "destination": "desktop/assets/themes/nord/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209"
+    },
+    {
+      "source": "themes/nord/neovim.lua",
+      "destination": "desktop/assets/themes/nord/neovim.lua",
+      "sha256": "deecc99cbb8d4401e20f914a2154e913127644d36e9f20b2fba51fd099d937c6"
+    },
+    {
+      "source": "themes/nord/preview-unlock.png",
+      "destination": "desktop/assets/themes/nord/preview-unlock.png",
+      "sha256": "4e32399f7c49f1c1423c956979d68834b64dae72de1baf925e262d77c2469d33"
+    },
+    {
+      "source": "themes/nord/preview.png",
+      "destination": "desktop/assets/themes/nord/preview.png",
+      "sha256": "089c7c8762370172f19b1774fb8091a8b256045e3a2cde587bed632481bb31c7"
+    },
+    {
+      "source": "themes/nord/unlock.png",
+      "destination": "desktop/assets/themes/nord/unlock.png",
+      "sha256": "9f0acf0230c6eb9400c21b74b2952316d1143e167ffca39ba4c1ba350a7462a4"
+    },
+    {
+      "source": "themes/nord/vscode.json",
+      "destination": "desktop/assets/themes/nord/vscode.json",
+      "sha256": "f43ac216ea4bfbb673231b0d4251c70d452af504f402359e7c445eb15d041c8f"
+    },
+    {
+      "source": "themes/osaka-jade/colors.toml",
+      "destination": "desktop/assets/themes/osaka-jade/colors.toml",
+      "sha256": "4e6b6f1c49e38dfad7a248a9a0e456f4bfb84752837bc0dcd79c7e88ae2aaa7c"
+    },
+    {
+      "source": "themes/osaka-jade/icons.theme",
+      "destination": "desktop/assets/themes/osaka-jade/icons.theme",
+      "sha256": "b14b7a19287d12877cb46cc70a715fd25aae7ba475d3d1120392e7adadd23649"
+    },
+    {
+      "source": "themes/osaka-jade/neovim.lua",
+      "destination": "desktop/assets/themes/osaka-jade/neovim.lua",
+      "sha256": "5bf7b6559105ee92603dd3db7d48bbf9e442f61667fefbe247d7924564f56bed"
+    },
+    {
+      "source": "themes/osaka-jade/preview-unlock.png",
+      "destination": "desktop/assets/themes/osaka-jade/preview-unlock.png",
+      "sha256": "3e2dbe92cd977ca7a471334d5f6af8e3984b5bf05e33d8b64b795fd1037558b4"
+    },
+    {
+      "source": "themes/osaka-jade/preview.png",
+      "destination": "desktop/assets/themes/osaka-jade/preview.png",
+      "sha256": "63be938c570a624d56a7bd4efc1b431186f9987c7219dea588d23730bd8e99c8"
+    },
+    {
+      "source": "themes/osaka-jade/unlock.png",
+      "destination": "desktop/assets/themes/osaka-jade/unlock.png",
+      "sha256": "4ad1af89db2ae757744b6c3fa01de6abb46ed1308a8f45636b4a7b612d87fa54"
+    },
+    {
+      "source": "themes/osaka-jade/vscode.json",
+      "destination": "desktop/assets/themes/osaka-jade/vscode.json",
+      "sha256": "c919b6d27e278fedebaf2028e9a199b191734dc8ceb650bec02519bffe086309"
+    },
+    {
+      "source": "themes/retro-82/btop.theme",
+      "destination": "desktop/assets/themes/retro-82/btop.theme",
+      "sha256": "3286ab296ed94b03b2b2739cbdf184ca5aaf18d8fe4eb506b93342dc4852f9e1"
+    },
+    {
+      "source": "themes/retro-82/chromium.theme",
+      "destination": "desktop/assets/themes/retro-82/chromium.theme",
+      "sha256": "3847b3632a2e28591cc46c44230247e54c89462d3dedecb1ea6bed9a44adf623"
+    },
+    {
+      "source": "themes/retro-82/colors.toml",
+      "destination": "desktop/assets/themes/retro-82/colors.toml",
+      "sha256": "00a3ddc589250e02a331000f62b245d48dbc51211295289b94090a305ba8310b"
+    },
+    {
+      "source": "themes/retro-82/hyprland.lua",
+      "destination": "desktop/assets/themes/retro-82/hyprland.lua",
+      "sha256": "e5622998767624e6a1c1ad827cca63d09a6f02d9932e5b6c22ab656506308b7b"
+    },
+    {
+      "source": "themes/retro-82/icons.theme",
+      "destination": "desktop/assets/themes/retro-82/icons.theme",
+      "sha256": "ca63484665b94ba8a2b9fa5bb33f287d8fbe61f4c1ffd651672b5093f650d4cd"
+    },
+    {
+      "source": "themes/retro-82/neovim.lua",
+      "destination": "desktop/assets/themes/retro-82/neovim.lua",
+      "sha256": "2e85c41fe00bca85893037313c250b4190dbd251dfb65f08880aa976b7d6310d"
+    },
+    {
+      "source": "themes/retro-82/preview-unlock.png",
+      "destination": "desktop/assets/themes/retro-82/preview-unlock.png",
+      "sha256": "5897f9ad82bf7859868973ce95fd691a288e01cfaaf537927b4b9a072817d175"
+    },
+    {
+      "source": "themes/retro-82/preview.png",
+      "destination": "desktop/assets/themes/retro-82/preview.png",
+      "sha256": "93910a4c72b06c2328f1690f130e9e715510b4db59bfd5f56e94ca95c5a01d75"
+    },
+    {
+      "source": "themes/retro-82/unlock.png",
+      "destination": "desktop/assets/themes/retro-82/unlock.png",
+      "sha256": "d25cfa7b731416e9a5dd16e5b336b478170e5e9b4694db2a3243e1714157f383"
+    },
+    {
+      "source": "themes/retro-82/vscode.json",
+      "destination": "desktop/assets/themes/retro-82/vscode.json",
+      "sha256": "891d2309636b904028086a2015f47b1eb77602cad5f5a2026105955a39a0683b"
+    },
+    {
+      "source": "themes/ristretto/colors.toml",
+      "destination": "desktop/assets/themes/ristretto/colors.toml",
+      "sha256": "a256444c82c41ceb7203280414a6bd7540e7044d1e54943a3557733a50a287d4"
+    },
+    {
+      "source": "themes/ristretto/icons.theme",
+      "destination": "desktop/assets/themes/ristretto/icons.theme",
+      "sha256": "d529b37939044127f4edee9cc55d459d560f4d0af8e664c49fe183620bfed8c9"
+    },
+    {
+      "source": "themes/ristretto/preview-unlock.png",
+      "destination": "desktop/assets/themes/ristretto/preview-unlock.png",
+      "sha256": "eff9c4f0b1ed10332db5f07d476131a252f7639aca60526e7172482c010dc9e8"
+    },
+    {
+      "source": "themes/ristretto/preview.png",
+      "destination": "desktop/assets/themes/ristretto/preview.png",
+      "sha256": "f68dbe4c35c73bc37fe91efd8075c60df3fd0d98fabc2bc61291bd16b77aa458"
+    },
+    {
+      "source": "themes/ristretto/unlock.png",
+      "destination": "desktop/assets/themes/ristretto/unlock.png",
+      "sha256": "f75783c4f338920ccfcc270a4b64da368d94b704142a251ebba0214886f0aaf9"
+    },
+    {
+      "source": "themes/rose-pine/chromium.theme",
+      "destination": "desktop/assets/themes/rose-pine/chromium.theme",
+      "sha256": "0d7b8f79194116ce9e9bc39dc442c8acc8a5ad6d9536efb26ec9cfbe01c9b334"
+    },
+    {
+      "source": "themes/rose-pine/colors.toml",
+      "destination": "desktop/assets/themes/rose-pine/colors.toml",
+      "sha256": "c9d45f2434edc45520d9a05765b88d42d3053796b6531b4be3d6cc34d2839ae1"
+    },
+    {
+      "source": "themes/rose-pine/icons.theme",
+      "destination": "desktop/assets/themes/rose-pine/icons.theme",
+      "sha256": "75be55b00f24a3cfc708db729e9bca23765e8ef0991d6889fbb2fd4d29581209"
+    },
+    {
+      "source": "themes/rose-pine/neovim.lua",
+      "destination": "desktop/assets/themes/rose-pine/neovim.lua",
+      "sha256": "d91a78465cfc7304bf9e833243dfbe7445e07f289e2af30dfcfb41f76e5c934b"
+    },
+    {
+      "source": "themes/rose-pine/preview-unlock.png",
+      "destination": "desktop/assets/themes/rose-pine/preview-unlock.png",
+      "sha256": "d4192bf4a82c25f9ee6a436d5a3763c83192f799a6082531f342a7300d91135e"
+    },
+    {
+      "source": "themes/rose-pine/preview.png",
+      "destination": "desktop/assets/themes/rose-pine/preview.png",
+      "sha256": "28991c3c7eb38433787bbc0cba85cbf769f2411de809692cf2f271d6753779a1"
+    },
+    {
+      "source": "themes/rose-pine/unlock.png",
+      "destination": "desktop/assets/themes/rose-pine/unlock.png",
+      "sha256": "87c6728159e851dfcbf0a4d8d403c9e50c3204955e15d961a597d1d3000edd10"
+    },
+    {
+      "source": "themes/rose-pine/vscode.json",
+      "destination": "desktop/assets/themes/rose-pine/vscode.json",
+      "sha256": "e9a94ed7e24c51adf5e84e13d855615c067647a1107ed5d21460e5ead906d915"
+    },
+    {
+      "source": "themes/solitude/btop.theme",
+      "destination": "desktop/assets/themes/solitude/btop.theme",
+      "sha256": "dae5fb3c8dd9d030e38882c3f330b4f5900409ca7981eacc0b38069087e93fee"
+    },
+    {
+      "source": "themes/solitude/colors.toml",
+      "destination": "desktop/assets/themes/solitude/colors.toml",
+      "sha256": "7307db1d52dfc396f6d185c5447517b7a66cea20db9f39158eb56a2a1f2c3ef4"
+    },
+    {
+      "source": "themes/solitude/hyprland.lua",
+      "destination": "desktop/assets/themes/solitude/hyprland.lua",
+      "sha256": "42c9a448b17f3ee0c562d154cf96317420675b9e8fc792c9938039e4d940414a"
+    },
+    {
+      "source": "themes/solitude/icons.theme",
+      "destination": "desktop/assets/themes/solitude/icons.theme",
+      "sha256": "84d781a14b502a6430500d7c137db6a96663f2b4e772d4777243ed46bf15b87c"
+    },
+    {
+      "source": "themes/solitude/neovim.lua",
+      "destination": "desktop/assets/themes/solitude/neovim.lua",
+      "sha256": "a9af4931afe5cd95719b4a34caa8605aec9ac02dcc9b87712965b04e5f7212d4"
+    },
+    {
+      "source": "themes/solitude/preview-unlock.png",
+      "destination": "desktop/assets/themes/solitude/preview-unlock.png",
+      "sha256": "24147cb41c7c2ba2b55323d034b908b1c98fed3a590573125b569d97e57e3e44"
+    },
+    {
+      "source": "themes/solitude/preview.png",
+      "destination": "desktop/assets/themes/solitude/preview.png",
+      "sha256": "b4c824badfd03899d9c290cdeaa8457c4887284f8b70f77ff47cb7e60e163fda"
+    },
+    {
+      "source": "themes/solitude/unlock.png",
+      "destination": "desktop/assets/themes/solitude/unlock.png",
+      "sha256": "8be22698662aa007a419061ba60fe7f4529210001a69ed7edba87ba85a25f456"
+    },
+    {
+      "source": "themes/solitude/vscode.json",
+      "destination": "desktop/assets/themes/solitude/vscode.json",
+      "sha256": "585337841a232da95ea22dd7652c2c12cfcf4bdf34637e37ea192d16a49ab07c"
+    },
+    {
+      "source": "themes/tokyo-night/colors.toml",
+      "destination": "desktop/assets/themes/tokyo-night/colors.toml",
+      "sha256": "8b5f53ba35b9305aafa72776dd56ea2029faaf29015e2e42db5e19ef698a8e0e"
+    },
+    {
+      "source": "themes/tokyo-night/icons.theme",
+      "destination": "desktop/assets/themes/tokyo-night/icons.theme",
+      "sha256": "328fd2519268a09cbcb45b3e8393f6abcc1739b9816bdc87bd4761d9d240f026"
+    },
+    {
+      "source": "themes/tokyo-night/keyboard.rgb",
+      "destination": "desktop/assets/themes/tokyo-night/keyboard.rgb",
+      "sha256": "5647898e5842fab36ce9e6cac72266580095f0cea286fa683146da351b0a2c10"
+    },
+    {
+      "source": "themes/tokyo-night/neovim.lua",
+      "destination": "desktop/assets/themes/tokyo-night/neovim.lua",
+      "sha256": "4df3e20a042bb05ff3d9ed86ae9cac1ea8b068a0dd6922898c831f7d099315c0"
+    },
+    {
+      "source": "themes/tokyo-night/preview-unlock.png",
+      "destination": "desktop/assets/themes/tokyo-night/preview-unlock.png",
+      "sha256": "54bd2c266a40440147cf54ab56b32c399db6decd44abb0bab68eb9e9379a6cd6"
+    },
+    {
+      "source": "themes/tokyo-night/preview.png",
+      "destination": "desktop/assets/themes/tokyo-night/preview.png",
+      "sha256": "1e2a87a2d948af1d195b0d2f03bd743d5ae72671ae8ad38825fd4c494e82d8fb"
+    },
+    {
+      "source": "themes/tokyo-night/shell.lock.toml",
+      "destination": "desktop/assets/themes/tokyo-night/shell.lock.toml",
+      "sha256": "046820cc740007b8f34db4aa9f402d6c0be46fa1040c2b07ab0aa12587283a50"
+    },
+    {
+      "source": "themes/tokyo-night/unlock.png",
+      "destination": "desktop/assets/themes/tokyo-night/unlock.png",
+      "sha256": "31f7e20f9e692ca9273e132d9242db618cec64e69eb9bdc9f8955211910bef47"
+    },
+    {
+      "source": "themes/tokyo-night/vscode.json",
+      "destination": "desktop/assets/themes/tokyo-night/vscode.json",
+      "sha256": "94a75f315b092f72ac684647ad20b72789b5d25a9f14885be7b87b374fb4160a"
+    },
+    {
+      "source": "themes/vantablack/colors.toml",
+      "destination": "desktop/assets/themes/vantablack/colors.toml",
+      "sha256": "8a9272c46b4eeeb0376026e81586d636b6ff6e4916aadf5a0aa99980567efe33"
+    },
+    {
+      "source": "themes/vantablack/icons.theme",
+      "destination": "desktop/assets/themes/vantablack/icons.theme",
+      "sha256": "78b00b2193cd39f00a54ebbffc86afa4cbd548c2c9c69d30b33ad666b108c002"
+    },
+    {
+      "source": "themes/vantablack/preview-unlock.png",
+      "destination": "desktop/assets/themes/vantablack/preview-unlock.png",
+      "sha256": "7dee3b4ec56eb5691ff9b4238be381b61a42ad311ea51410b13a40df72ec8334"
+    },
+    {
+      "source": "themes/vantablack/preview.png",
+      "destination": "desktop/assets/themes/vantablack/preview.png",
+      "sha256": "77b9b138647bfeb2e87fb9f2414e5125293d117bca92b503e5450944ad4388fd"
+    },
+    {
+      "source": "themes/vantablack/unlock.png",
+      "destination": "desktop/assets/themes/vantablack/unlock.png",
+      "sha256": "73b65b90f32334a6cfd51db12af80f95c21a5df088659ea3b5c5ee7bdb0b0d65"
+    },
+    {
+      "source": "themes/white/colors.toml",
+      "destination": "desktop/assets/themes/white/colors.toml",
+      "sha256": "fd1ed111b8fb919bee5f497416b810405927a7c3c1992571513956b1a53795b3"
+    },
+    {
+      "source": "themes/white/icons.theme",
+      "destination": "desktop/assets/themes/white/icons.theme",
+      "sha256": "b1e0fdba853ab5a04976e69fa0c2332ab590772ebaa73ca2034cdf352499035b"
+    },
+    {
+      "source": "themes/white/preview-unlock.png",
+      "destination": "desktop/assets/themes/white/preview-unlock.png",
+      "sha256": "0ed22316d38f69efee2e57f7684d0749742f2f92952d2a7e72a0a463a877b016"
+    },
+    {
+      "source": "themes/white/preview.png",
+      "destination": "desktop/assets/themes/white/preview.png",
+      "sha256": "6cf9f6710091366f9db74ba95a91ecc836aa9c19139568a1d91f2ceb66e7b5ec"
+    },
+    {
+      "source": "themes/white/unlock.png",
+      "destination": "desktop/assets/themes/white/unlock.png",
+      "sha256": "73b65b90f32334a6cfd51db12af80f95c21a5df088659ea3b5c5ee7bdb0b0d65"
+    },
+    {
+      "source": "themes/white/backgrounds/1-white.jpg",
+      "destination": "desktop/assets/themes/white/backgrounds/1-white.jpg",
+      "sha256": "2d854b0138b63373b37925f5ded8494bc819f123965b18825fb87b2153ffb23a"
+    },
+    {
+      "source": "themes/white/backgrounds/2-white.jpg",
+      "destination": "desktop/assets/themes/white/backgrounds/2-white.jpg",
+      "sha256": "a261b0adb32e200534b581a3db4264ea8241365a786dce3946e2006dceed4eff"
+    },
+    {
+      "source": "themes/white/backgrounds/3-white.jpg",
+      "destination": "desktop/assets/themes/white/backgrounds/3-white.jpg",
+      "sha256": "6c4825e415ffa5c8eea96d186a9478bd2105b647679e9c75c2ae7953b0db9d89"
+    },
+    {
+      "source": "themes/vantablack/backgrounds/0-dot-hands.jpg",
+      "destination": "desktop/assets/themes/vantablack/backgrounds/0-dot-hands.jpg",
+      "sha256": "e8d73aa65be29bf9d0bec62f64add450485ca52367701ff683e0f2bd66f0791a"
+    },
+    {
+      "source": "themes/vantablack/backgrounds/1-twisted-stairs.jpg",
+      "destination": "desktop/assets/themes/vantablack/backgrounds/1-twisted-stairs.jpg",
+      "sha256": "03eaacfb2c4970ec47514c7d25960840a0b765bea79f0a3900f5045dd550a108"
+    },
+    {
+      "source": "themes/vantablack/backgrounds/2-layers-deep.jpg",
+      "destination": "desktop/assets/themes/vantablack/backgrounds/2-layers-deep.jpg",
+      "sha256": "dca7a284b93e7221216bcb01452114bfd80591a606a00cf885ab7cc3c86f6fa6"
+    },
+    {
+      "source": "themes/vantablack/backgrounds/3-layers-stacked.jpg",
+      "destination": "desktop/assets/themes/vantablack/backgrounds/3-layers-stacked.jpg",
+      "sha256": "7e30d584ba2a2dd810b94fce78a5115c36727f8c2015d8e11504ab1d355deea0"
+    },
+    {
+      "source": "themes/tokyo-night/backgrounds/0-winding-road.jpg",
+      "destination": "desktop/assets/themes/tokyo-night/backgrounds/0-winding-road.jpg",
+      "sha256": "37746404ae9a4357442e520c34ea105780232ac3d08a9f289f00156e49f37c4e"
+    },
+    {
+      "source": "themes/tokyo-night/backgrounds/1-quattro.jpg",
+      "destination": "desktop/assets/themes/tokyo-night/backgrounds/1-quattro.jpg",
+      "sha256": "ffd65594b6d5e7094fc706d9b7b91e5a94713345d264a7d62302b64589be3c8f"
+    },
+    {
+      "source": "themes/tokyo-night/backgrounds/2-swirl-buck.jpg",
+      "destination": "desktop/assets/themes/tokyo-night/backgrounds/2-swirl-buck.jpg",
+      "sha256": "4a4ce5ba6c228771c89439710bfa81005791d3c4f76a62481e4d00939b702e3c"
+    },
+    {
+      "source": "themes/tokyo-night/backgrounds/3-sunset-lake.png",
+      "destination": "desktop/assets/themes/tokyo-night/backgrounds/3-sunset-lake.png",
+      "sha256": "06dfb9fce029ec35adb40ea3939296777c2b140d1232b5a1697b15052d575362"
+    },
+    {
+      "source": "themes/tokyo-night/backgrounds/4-omakub.jpg",
+      "destination": "desktop/assets/themes/tokyo-night/backgrounds/4-omakub.jpg",
+      "sha256": "c04a61df9928f1c1b078050078648bd9d717326e5cc19fc9de6228989af01f24"
+    },
+    {
+      "source": "themes/solitude/backgrounds/1-on-pole.jpg",
+      "destination": "desktop/assets/themes/solitude/backgrounds/1-on-pole.jpg",
+      "sha256": "988aa9e2e1d1ec5af1e9fcf69f8571fe1c53c31cd1f8053cafa1def6700505ad"
+    },
+    {
+      "source": "themes/solitude/backgrounds/2-wreakage.jpg",
+      "destination": "desktop/assets/themes/solitude/backgrounds/2-wreakage.jpg",
+      "sha256": "b10814d6233f5ec9266d4a7cc9345f7844e62bece8d9508b773d1abcb7aedcf3"
+    },
+    {
+      "source": "themes/solitude/backgrounds/3-climb.jpg",
+      "destination": "desktop/assets/themes/solitude/backgrounds/3-climb.jpg",
+      "sha256": "aa7a31ba7f87b6b0a88ff3c9e57241672a71f862251e9ba5659ffa004cda66b7"
+    },
+    {
+      "source": "themes/solitude/backgrounds/4-ether.jpg",
+      "destination": "desktop/assets/themes/solitude/backgrounds/4-ether.jpg",
+      "sha256": "bc267be456b844fa63f2348757238a665f1c362356392ef3c591ed3c2cf5ec3e"
+    },
+    {
+      "source": "themes/solitude/backgrounds/5-eyed.jpg",
+      "destination": "desktop/assets/themes/solitude/backgrounds/5-eyed.jpg",
+      "sha256": "eb88ed0233f58f4427ea96879469393751126ac115ed06f2bc1aaa1f9b6f22c6"
+    },
+    {
+      "source": "themes/rose-pine/backgrounds/1-funky-shapes.jpg",
+      "destination": "desktop/assets/themes/rose-pine/backgrounds/1-funky-shapes.jpg",
+      "sha256": "6f5a9ea3dc223fbe910467cc73967ba6dd9f7e80a7d806bc15e985563d15fe03"
+    },
+    {
+      "source": "themes/rose-pine/backgrounds/2-dot-map.png",
+      "destination": "desktop/assets/themes/rose-pine/backgrounds/2-dot-map.png",
+      "sha256": "5677cd61e3472270bbdac862df5574e47e8109a0e47e4d78c0dcb386165bd7f6"
+    },
+    {
+      "source": "themes/ristretto/backgrounds/0-launch.png",
+      "destination": "desktop/assets/themes/ristretto/backgrounds/0-launch.png",
+      "sha256": "674dbf0e13583e43fcfcc0029b012fb04636af58c6464c18a13dbeff073254bf"
+    },
+    {
+      "source": "themes/ristretto/backgrounds/1-color-curves.jpg",
+      "destination": "desktop/assets/themes/ristretto/backgrounds/1-color-curves.jpg",
+      "sha256": "9cbb0937c4413dbffb418742972dd952286205fdc08656578537d0d48e22879d"
+    },
+    {
+      "source": "themes/ristretto/backgrounds/2-coffee-beans.jpg",
+      "destination": "desktop/assets/themes/ristretto/backgrounds/2-coffee-beans.jpg",
+      "sha256": "1f691430c72083f547871019c8c3f3632af1962f882ce54a45fcf07eaf2a330a"
+    },
+    {
+      "source": "themes/ristretto/backgrounds/3-industrial-moon.jpg",
+      "destination": "desktop/assets/themes/ristretto/backgrounds/3-industrial-moon.jpg",
+      "sha256": "7c769ace17a62fff2f4a8efdac121b21c8c78a8a2b0fb528a766c4e8ff641bdc"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/1-in-the-groove.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/1-in-the-groove.jpg",
+      "sha256": "170dfcacaf888bf7154f471925dbccb3500c23ee7db6545fd62acf52f7016381"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/2-dusk-guardian.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/2-dusk-guardian.jpg",
+      "sha256": "d1fa5d4ef5284cc37237c1656a1ff362e29ba38c94f2ab6a0dbf8a3ef3bb753f"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/3-glassy-lines.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/3-glassy-lines.jpg",
+      "sha256": "c484f7be35fd1891b428ce64b1082545d16fe46c84b5f8f01a7a541c5e27ab8f"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/4-gateway.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/4-gateway.jpg",
+      "sha256": "f12eea4dd417abac7387a4d080eea9f9f227b1a6894d63afbdcf780f43a55997"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/5-zen-boat.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/5-zen-boat.jpg",
+      "sha256": "29e9207f0035264ebe3c42fb03f8a80e7f21319874913ff5d28e5a6d73c95fbc"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/6-abstract-pyramids.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/6-abstract-pyramids.jpg",
+      "sha256": "5e06e3e417761ff3aa45d5464cc6ce12d3167d86a671292f35424217568175f7"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/7-the-journey.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/7-the-journey.jpg",
+      "sha256": "9cbbaa1f5b868bcb9bcb4b511664c93f938bebc78bae7965c8f366da037db6ab"
+    },
+    {
+      "source": "themes/retro-82/backgrounds/8-glitter-glass.jpg",
+      "destination": "desktop/assets/themes/retro-82/backgrounds/8-glitter-glass.jpg",
+      "sha256": "4a6f3453b1fdf14b05085b813da43c05cfca066ed1561d0382fe13be3275155f"
+    },
+    {
+      "source": "themes/osaka-jade/backgrounds/1-glowing-city.jpg",
+      "destination": "desktop/assets/themes/osaka-jade/backgrounds/1-glowing-city.jpg",
+      "sha256": "1a4ed77cdcd943833027e2caf805819773bbadcabe868b58ea2ee67c6016d8a8"
+    },
+    {
+      "source": "themes/osaka-jade/backgrounds/2-shaded-entrance.jpg",
+      "destination": "desktop/assets/themes/osaka-jade/backgrounds/2-shaded-entrance.jpg",
+      "sha256": "5b1053819b9f62c6b54e81443a40245f426e256cd4831b795ae41fc595c26c52"
+    },
+    {
+      "source": "themes/osaka-jade/backgrounds/3-mountain-moon.jpg",
+      "destination": "desktop/assets/themes/osaka-jade/backgrounds/3-mountain-moon.jpg",
+      "sha256": "145adf0ba2ebd42dabaf89f12709a7321674f627668e4e2c33fc8f8a192914c7"
+    },
+    {
+      "source": "themes/nord/backgrounds/0-black-moon.jpg",
+      "destination": "desktop/assets/themes/nord/backgrounds/0-black-moon.jpg",
+      "sha256": "6873fbf7d4cbb9a39604094dd8d804eb6d231e63ecf56e5c297aae90358eff81"
+    },
+    {
+      "source": "themes/nord/backgrounds/1-city-view.png",
+      "destination": "desktop/assets/themes/nord/backgrounds/1-city-view.png",
+      "sha256": "b1186fa7ee4e9d90087b86934c4de31a867daa4a23c401885181b07ba12fff75"
+    },
+    {
+      "source": "themes/nord/backgrounds/2-night-hawks.png",
+      "destination": "desktop/assets/themes/nord/backgrounds/2-night-hawks.png",
+      "sha256": "61a4bc49c13711121de87f5f7f2407ff8235051cd17f9cded7e20e15b19d5692"
+    },
+    {
+      "source": "themes/miasma/backgrounds/01-nature-of-fear.jpg",
+      "destination": "desktop/assets/themes/miasma/backgrounds/01-nature-of-fear.jpg",
+      "sha256": "f89242eded77e3e3994680d73dd273945056b50c758cc1e828981f58d20dbce1"
+    },
+    {
+      "source": "themes/miasma/backgrounds/02-crowned.jpg",
+      "destination": "desktop/assets/themes/miasma/backgrounds/02-crowned.jpg",
+      "sha256": "39847a832c747bbd5b6b2cf561cf808a6dcee0fb4b468f1f0095ca9900c4b50f"
+    },
+    {
+      "source": "themes/matte-black/backgrounds/0-ship-at-sea.jpg",
+      "destination": "desktop/assets/themes/matte-black/backgrounds/0-ship-at-sea.jpg",
+      "sha256": "55fa691adfd3fb8a9102b826a28d8de679938f04879799da499b8ace2fe039ac"
+    },
+    {
+      "source": "themes/matte-black/backgrounds/1-dark-waters.jpg",
+      "destination": "desktop/assets/themes/matte-black/backgrounds/1-dark-waters.jpg",
+      "sha256": "98f0c2b65a2587d114949e8125c22f891c993e0305ca36537bd9b7a9869e8a93"
+    },
+    {
+      "source": "themes/matte-black/backgrounds/2-dot-hands.jpg",
+      "destination": "desktop/assets/themes/matte-black/backgrounds/2-dot-hands.jpg",
+      "sha256": "e8d73aa65be29bf9d0bec62f64add450485ca52367701ff683e0f2bd66f0791a"
+    },
+    {
+      "source": "themes/lupine/backgrounds/01-cherry-blossom-bokeh.jpg",
+      "destination": "desktop/assets/themes/lupine/backgrounds/01-cherry-blossom-bokeh.jpg",
+      "sha256": "f9a6966daa88c821d31bf8630b2a1d98804f929aa6bb5facb3f44f0e0b356071"
+    },
+    {
+      "source": "themes/lupine/backgrounds/02-cherry-blossom-white.jpg",
+      "destination": "desktop/assets/themes/lupine/backgrounds/02-cherry-blossom-white.jpg",
+      "sha256": "f4553841b1d78d3d6655deb68f162694d11a18fbf975689e5c94ff928ab1fb7d"
+    },
+    {
+      "source": "themes/lupine/backgrounds/03-pastel-clouds.jpg",
+      "destination": "desktop/assets/themes/lupine/backgrounds/03-pastel-clouds.jpg",
+      "sha256": "d125cc3c25e6f4bd655956ec2220a2ca993571090e2ef350bbb32a91acbd0089"
+    },
+    {
+      "source": "themes/lupine/backgrounds/04-elegant-blue-wave.jpg",
+      "destination": "desktop/assets/themes/lupine/backgrounds/04-elegant-blue-wave.jpg",
+      "sha256": "aa592cf40a1be6de7e8b19a56f6dcc6dce7a843f0042d196e2a0bc195f959ae1"
+    },
+    {
+      "source": "themes/lupine/backgrounds/05-abstract-wave.jpg",
+      "destination": "desktop/assets/themes/lupine/backgrounds/05-abstract-wave.jpg",
+      "sha256": "ea91d0dc8682b90d6875755ee06730c2ac82f8cff255ec5a1e5952b65a77669b"
+    },
+    {
+      "source": "themes/lumon/backgrounds/01-united-in-severance.jpg",
+      "destination": "desktop/assets/themes/lumon/backgrounds/01-united-in-severance.jpg",
+      "sha256": "c172bb5c438baabd6836139bb85e9b011b64c4f0fecc8bc2c3dfc5b864141c55"
+    },
+    {
+      "source": "themes/last-horizon/backgrounds/1-eyes-wide.jpg",
+      "destination": "desktop/assets/themes/last-horizon/backgrounds/1-eyes-wide.jpg",
+      "sha256": "f0d11e6c6a8f2f2749ac9f67d9bc51e6c7f5885587b0d38a241dc5da807eedcf"
+    },
+    {
+      "source": "themes/last-horizon/backgrounds/2-blink.jpg",
+      "destination": "desktop/assets/themes/last-horizon/backgrounds/2-blink.jpg",
+      "sha256": "9225adfa3205d857d314cbf932c33e51c2dc358d41cf92630efc06cf79bdf5b5"
+    },
+    {
+      "source": "themes/last-horizon/backgrounds/3-bokeh.jpg",
+      "destination": "desktop/assets/themes/last-horizon/backgrounds/3-bokeh.jpg",
+      "sha256": "4b392e8b56bea0b96cfa5439f36dbaf8ac15ee63f8817c55c0bbbf35b4b77782"
+    },
+    {
+      "source": "themes/last-horizon/backgrounds/4-new-horizons.jpg",
+      "destination": "desktop/assets/themes/last-horizon/backgrounds/4-new-horizons.jpg",
+      "sha256": "6b13ec842e3617d7c9c113612664f56b8ffec5fb76d0613bb1c84914f12feb5f"
+    },
+    {
+      "source": "themes/kanagawa/backgrounds/1-kanagawa.jpg",
+      "destination": "desktop/assets/themes/kanagawa/backgrounds/1-kanagawa.jpg",
+      "sha256": "9b817d717688539f0db87603b661992839c3cbb5d4918a02a4efc05c9f88b27d"
+    },
+    {
+      "source": "themes/hackerman/backgrounds/1-synth-scape.jpg",
+      "destination": "desktop/assets/themes/hackerman/backgrounds/1-synth-scape.jpg",
+      "sha256": "c7d2594935f204e0df1b43dfe7a12389ea1c1d3fd8e57a92a9f08497f27a377e"
+    },
+    {
+      "source": "themes/hackerman/backgrounds/2-geometric.jpg",
+      "destination": "desktop/assets/themes/hackerman/backgrounds/2-geometric.jpg",
+      "sha256": "8f2c2aaf95cb2fa83620f54b854642e14369e24981ff540357e46b31bc978de0"
+    },
+    {
+      "source": "themes/gruvbox/backgrounds/1-the-backwater.jpg",
+      "destination": "desktop/assets/themes/gruvbox/backgrounds/1-the-backwater.jpg",
+      "sha256": "13cfc6ae370af984c08a820ff81b56a0febb0fbfe9712a6db128b94d14ecaac6"
+    },
+    {
+      "source": "themes/gruvbox/backgrounds/2-flower-basket.jpg",
+      "destination": "desktop/assets/themes/gruvbox/backgrounds/2-flower-basket.jpg",
+      "sha256": "e6188fc509b3336f1f22e097328c29bde604e76c965092de69a5861fa3587598"
+    },
+    {
+      "source": "themes/gruvbox/backgrounds/3-village-square.jpg",
+      "destination": "desktop/assets/themes/gruvbox/backgrounds/3-village-square.jpg",
+      "sha256": "9ac4d52dbef06876a838e9cf9f97813dd86e99d2b977d9d11c5f389be6451cdc"
+    },
+    {
+      "source": "themes/gruvbox/backgrounds/4-idyllic-procession.jpg",
+      "destination": "desktop/assets/themes/gruvbox/backgrounds/4-idyllic-procession.jpg",
+      "sha256": "be0ae73263a5eb69416fb13547826a60806859aa31bb031053afc73de60a55c5"
+    },
+    {
+      "source": "themes/gruvbox/backgrounds/5-leaves.jpg",
+      "destination": "desktop/assets/themes/gruvbox/backgrounds/5-leaves.jpg",
+      "sha256": "cdbd3cd7b34a2c8e7e74818af5101a8531786878b0a3afcb8f6985b27394f66d"
+    },
+    {
+      "source": "themes/flexoki-light/backgrounds/1-orb.png",
+      "destination": "desktop/assets/themes/flexoki-light/backgrounds/1-orb.png",
+      "sha256": "5fec32ec9b7270c4afe5f36ac2885a8f37bff1a5a8ae4edb3b01b7d262628456"
+    },
+    {
+      "source": "themes/everforest/backgrounds/1-tree-tops.jpg",
+      "destination": "desktop/assets/themes/everforest/backgrounds/1-tree-tops.jpg",
+      "sha256": "0f00a5e2d0f78d5e75c7a2f48101f6dee69179c6d94e9f4ebc6fb7c0f39462bf"
+    },
+    {
+      "source": "themes/ethereal/backgrounds/1-cosmic.jpg",
+      "destination": "desktop/assets/themes/ethereal/backgrounds/1-cosmic.jpg",
+      "sha256": "0db02097c8ddd3a8c029d18b18e4594ad28928b2fa64ebde7934997ad77f9bd0"
+    },
+    {
+      "source": "themes/ethereal/backgrounds/2-meadow.jpg",
+      "destination": "desktop/assets/themes/ethereal/backgrounds/2-meadow.jpg",
+      "sha256": "16a74c7d60dc878c629f5565efc9b890b859c3c1e23966d915a678c7a5287a73"
+    },
+    {
+      "source": "themes/catppuccin-latte/backgrounds/1-color-fade.png",
+      "destination": "desktop/assets/themes/catppuccin-latte/backgrounds/1-color-fade.png",
+      "sha256": "7f0ea4054c817e6535cfd1a01133bc9e414cc11459bb9ced2ce37aa03b0dcab7"
+    },
+    {
+      "source": "themes/catppuccin/backgrounds/1-totoro.png",
+      "destination": "desktop/assets/themes/catppuccin/backgrounds/1-totoro.png",
+      "sha256": "3bcfab14e8e7b041307cb77d700c6959160fe7f6d5de631b15bd02de0cf8d9ff"
+    },
+    {
+      "source": "themes/catppuccin/backgrounds/2-waves.png",
+      "destination": "desktop/assets/themes/catppuccin/backgrounds/2-waves.png",
+      "sha256": "563190df9589beb2d5117d40db02c649232ab6bc3c3f2eb6d97a9fb3585a0cfd"
+    },
+    {
+      "source": "themes/catppuccin/backgrounds/3-blue-eye.png",
+      "destination": "desktop/assets/themes/catppuccin/backgrounds/3-blue-eye.png",
+      "sha256": "a95044dde4dee46b50816f130387530dcf23b3bd425eaa929dd321ce63f5f07c"
+    },
+    {
+      "source": "default/themed/alacritty.toml.tpl",
+      "destination": "desktop/assets/templates/alacritty.toml.tpl",
+      "sha256": "02489f97737108e8a19d4c04d8251c8f3ee0bc896dbf0660b6ecaded91a61ade"
+    },
+    {
+      "source": "default/themed/btop.theme.tpl",
+      "destination": "desktop/assets/templates/btop.theme.tpl",
+      "sha256": "88b5057821b674caa8d89a27a6ac912681633b22619927486a76f6ad8a3183a0"
+    },
+    {
+      "source": "default/themed/chromium.theme.tpl",
+      "destination": "desktop/assets/templates/chromium.theme.tpl",
+      "sha256": "69ce7344bb3e9b98b589e2a5afe9ed678a5829b95214e49ca89784629e06d672"
+    },
+    {
+      "source": "default/themed/claude.json.tpl",
+      "destination": "desktop/assets/templates/claude.json.tpl",
+      "sha256": "ed4da8adb897511b349466fec31910de744e1ca5927ab11fdba3cfcbb4827e94"
+    },
+    {
+      "source": "default/themed/foot.ini.tpl",
+      "destination": "desktop/assets/templates/foot.ini.tpl",
+      "sha256": "0c719c4efc4e640bc4cb776fc704510f2c0087b45becba083b8eac5b8a43de74"
+    },
+    {
+      "source": "default/themed/ghostty.conf.tpl",
+      "destination": "desktop/assets/templates/ghostty.conf.tpl",
+      "sha256": "8f56c275227a6075f65dafc3040d2f2829b8fb413451c709a9f29f32a795e1b0"
+    },
+    {
+      "source": "default/themed/gum_env.lua.tpl",
+      "destination": "desktop/assets/templates/gum_env.lua.tpl",
+      "sha256": "c6b1ed256357cd0a9bb4ec9937306deb936116781967c828a67ef63069754dc8"
+    },
+    {
+      "source": "default/themed/helix.toml.tpl",
+      "destination": "desktop/assets/templates/helix.toml.tpl",
+      "sha256": "232ec1e0f753631d82f87c3b424c2e2092c2afefaf845c1566cd0ff97a1370d6"
+    },
+    {
+      "source": "default/themed/hyprland-preview-share-picker.css.tpl",
+      "destination": "desktop/assets/templates/hyprland-preview-share-picker.css.tpl",
+      "sha256": "a478f96f9e6b2504aa44c61349e8fc7941a2943616fb53c61cba8e2986c6ee58"
+    },
+    {
+      "source": "default/themed/hyprland.lua.tpl",
+      "destination": "desktop/assets/templates/hyprland.lua.tpl",
+      "sha256": "dbe746fa74cfdc9a136806852fcb0bb66189426f8f5400b7e8324fbef3887deb"
+    },
+    {
+      "source": "default/themed/keyboard.rgb.tpl",
+      "destination": "desktop/assets/templates/keyboard.rgb.tpl",
+      "sha256": "bdb8c6d3fe4df7498bd3e1888347383f490612ba05402d20e0546933fe58f4fd"
+    },
+    {
+      "source": "default/themed/kitty.conf.tpl",
+      "destination": "desktop/assets/templates/kitty.conf.tpl",
+      "sha256": "0570fcafb47cb81b9265bf3faaef028acd0b9aa8b50fc24e3d1b48127fab82a2"
+    },
+    {
+      "source": "default/themed/neovim.lua.tpl",
+      "destination": "desktop/assets/templates/neovim.lua.tpl",
+      "sha256": "5391f827d5acd079658a19e2225d8c2a8509bc487cbdaec8b18cd0c5547bfe70"
+    },
+    {
+      "source": "default/themed/obsidian.css.tpl",
+      "destination": "desktop/assets/templates/obsidian.css.tpl",
+      "sha256": "bd5813990f3dbbacd27800a0d69a512cebd28b26c98cf07c6ad3ea08a20322c2"
+    },
+    {
+      "source": "default/themed/pi.json.tpl",
+      "destination": "desktop/assets/templates/pi.json.tpl",
+      "sha256": "1f1aaf1334c29190a3f9bf6ec345e67795b80ba2826f435f09be8dd8d5484c86"
+    },
+    {
+      "source": "default/themed/shell.toml.tpl",
+      "destination": "desktop/assets/templates/shell.toml.tpl",
+      "sha256": "bdc8e76a5a9a700adaca0d2fa44a2a340584892fd507e3fcbd4f9a4843765242"
+    },
+    {
+      "source": "default/themed/t3code.json.tpl",
+      "destination": "desktop/assets/templates/t3code.json.tpl",
+      "sha256": "c68316b0a3d59c8285d51e1420133d935a3aad87becc81e9dfc27bc5dfee0938"
+    },
+    {
+      "source": "default/themed/vscode-theme.json.tpl",
+      "destination": "desktop/assets/templates/vscode-theme.json.tpl",
+      "sha256": "08bac7f0ecc003bc7950dc3b85ec1828188d46a0cf7c6bfc6fae8035ec616124"
+    },
+    {
+      "source": "default/fonts/omarchy/omarchy.ttf",
+      "destination": "desktop/assets/fonts/source.ttf",
+      "sha256": "de860dce13dda83739a32eea787c422cb81e8a30f1b0bdc2cfc8829ee944e0ff"
+    },
+    {
+      "source": "/usr/share/icons/hicolor/256x256/apps/omarchy-discord.png (omarchy-settings 4.0.4-1)",
+      "destination": "desktop/assets/icons/tamlinux-discord.png",
+      "sha256": "c12aa58ec86d534adb011bc4c0e16c48e40a06598d1345b862fd56e588309f68"
+    }
+  ]
+}

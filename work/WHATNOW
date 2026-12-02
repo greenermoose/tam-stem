@@ -1,0 +1,20 @@
+WHATNOW
+
+What tam-stem is doing now and what comes next. Read this first; revise
+it at the end of every session (work/README-work).
+
+Updated: 2026-12-01, with W1
+
+
+STATE
+
+  Initial extraction complete on dev at 0.1.0 (W1). tam-stem now owns
+  all workstation commands, the Quickshell desktop shell, the nine
+  fred.* plugins, session/theme/menu assets, and tam-file-select and
+  tam-journal migrated from tamlinux and tamlinux-tools.
+
+
+NEXT
+
+  1. Pin tam-stem in tamlinux/components.lock and verify full scion
+     growth through tam-bud.

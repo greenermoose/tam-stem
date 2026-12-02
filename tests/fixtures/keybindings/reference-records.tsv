@@ -1,0 +1,249 @@
+Meta Ctrl + T                       → Activity	exec	tam-launch-tui 'btop'
+Meta Shift Ctrl + A                 → Agent	exec	tam-agent --pick
+Meta Alt + SPACE                    → Apps menu	exec	tam-menu toggle apps
+Meta Ctrl + A                       → Audio	exec	omarchy-shell shell toggle omarchy.audio
+Meta Ctrl + SPACE                   → Background switcher	exec	tam-menu toggle background
+Meta Ctrl + 1                       → Bar panel 1	exec	omarchy-shell -q shell togglePanelAt right 1
+Meta Ctrl + 2                       → Bar panel 2	exec	omarchy-shell -q shell togglePanelAt right 2
+Meta Ctrl + 3                       → Bar panel 3	exec	omarchy-shell -q shell togglePanelAt right 3
+Meta Ctrl + 4                       → Bar panel 4	exec	omarchy-shell -q shell togglePanelAt right 4
+Meta Ctrl + 5                       → Bar panel 5	exec	omarchy-shell -q shell togglePanelAt right 5
+Meta Ctrl + 6                       → Bar panel 6	exec	omarchy-shell -q shell togglePanelAt right 6
+Meta Ctrl + 7                       → Bar panel 7	exec	omarchy-shell -q shell togglePanelAt right 7
+Meta Ctrl + 8                       → Bar panel 8	exec	omarchy-shell -q shell togglePanelAt right 8
+Meta Ctrl + 9                       → Bar panel 9	exec	omarchy-shell -q shell togglePanelAt right 9
+Meta Ctrl + B                       → Bluetooth	exec	omarchy-shell shell toggle omarchy.bluetooth
+XF86MonBrightnessDown               → Brightness down	exec	tam-brightness-display 5%-
+ALT + XF86MonBrightnessDown         → Brightness down precise	exec	tam-brightness-display 1%-
+SHIFT + XF86MonBrightnessUp         → Brightness maximum	exec	tam-brightness-display 100%
+SHIFT + XF86MonBrightnessDown       → Brightness minimum	exec	tam-brightness-display 1%
+XF86MonBrightnessUp                 → Brightness up	exec	tam-brightness-display +5%
+ALT + XF86MonBrightnessUp           → Brightness up precise	exec	tam-brightness-display +1%
+Meta Shift + B                      → Browser	exec	tam-launch-browser
+Meta Shift + RETURN                 → Browser	exec	tam-launch-browser
+Meta Shift Alt + B                  → Browser (private)	exec	tam-launch-browser --private
+Meta Ctrl + Q                       → Calculator	exec	omacalc
+XF86Calculator                      → Calculator	exec	omacalc
+Meta Ctrl Alt + D                   → Calendar	exec	omarchy-shell shell toggle omarchy.clock
+Meta Ctrl + C                       → Capture menu	exec	tam-menu toggle capture
+Meta Shift + A                      → ChatGPT	exec	tam-launch-webapp 'https://chatgpt.com'
+Meta Shift Ctrl + R                 → Clear reminders	exec	tam-reminder clear
+Meta Ctrl + V                       → Clipboard manager	exec	tam-shell clipboard toggle
+CTRL ALT + DELETE                   → Close all windows	exec	tam-hyprland-window-close-all
+Meta + W                            → Close window	lua	hl.dsp.window.close()
+Meta + PRINT                        → Color picker	exec	pkill hyprpicker || hyprpicker -a
+SHIFT ALT + L                       → Copy URL from Web App	sendshortcut	SHIFT ALT,L,
+XF86TouchpadOff                     → Disable touchpad	exec	tam-toggle-input-device touchpad off
+Meta Shift + COMMA                  → Dismiss all notifications	exec	tam-shell notifications dismissAll
+Meta + COMMA                        → Dismiss last notification	exec	tam-shell notifications dismissOne
+Meta Ctrl + D                       → Display	exec	omarchy-shell shell toggle omarchy.monitor
+Meta Shift + D                      → Docker	exec	tam-launch-tui 'tam-launch-docker-tui'
+SHIFT ALT + D                       → Download Video from Web App	sendshortcut	SHIFT ALT,D,
+Meta Shift + N                      → Editor	exec	tam-launch-editor
+XF86Eject                           → Eject media	exec	eject
+Meta Ctrl + E                       → Emojis	exec	tam-shell emojis toggle
+XF86TouchpadOn                      → Enable touchpad	exec	tam-toggle-input-device touchpad on
+Meta + less                         → Expand window left	lua	hl.dsp.window.resize({ relative = true, x = -100, y = 0 })
+Meta Alt + less                     → Expand window left a little	lua	hl.dsp.window.resize({ relative = true, x = -25, y = 0 })
+Meta Ctrl + less                    → Expand window left a lot	lua	hl.dsp.window.resize({ relative = true, x = -300, y = 0 })
+Meta Ctrl + PRINT                   → Extract text (OCR) from screenshot	exec	tam-capture-text
+Meta Shift + F                      → File manager	exec	tam-launch-nautilus
+Meta Shift Alt + F                  → File manager (cwd)	exec	tam-launch-nautilus-cwd
+Meta + UP                           → Focus on above window	lua	hl.dsp.focus({ direction = "u" })
+Meta + DOWN                         → Focus on below window	lua	hl.dsp.focus({ direction = "d" })
+Meta + LEFT                         → Focus on left window	lua	hl.dsp.focus({ direction = "l" })
+CTRL ALT + TAB                      → Focus on next monitor	lua	hl.dsp.focus({ monitor = "+1" })
+ALT + TAB                           → Focus on next window	lua	hl.dsp.window.cycle_next()
+SHIFT CTRL ALT + TAB                → Focus on previous monitor	lua	hl.dsp.focus({ monitor = "-1" })
+SHIFT ALT + TAB                     → Focus on previous window	lua	hl.dsp.window.cycle_next({ next = false })
+Meta + RIGHT                        → Focus on right window	lua	hl.dsp.focus({ direction = "r" })
+Meta Ctrl + TAB                     → Former workspace	lua	hl.dsp.focus({ workspace = "previous" })
+Meta + F                            → Full screen	lua	hl.dsp.window.fullscreen({ mode = "fullscreen" })
+Meta Alt + F                        → Full width	lua	hl.dsp.window.fullscreen({ mode = "maximized" })
+Meta Shift + S                      → Google Maps	exec	tam-launch-or-focus-webapp 'Google Maps' 'https://maps.google.com/'
+Meta Shift Ctrl + G                 → Google Messages	exec	tam-launch-or-focus-webapp 'Google Messages' 'https://messages.google.com/web/conversations'
+Meta Shift + P                      → Google Photos	exec	tam-launch-or-focus-webapp 'Google Photos' 'https://photos.google.com/'
+Meta Shift Alt + A                  → Grok	exec	tam-launch-webapp 'https://grok.com'
+Meta Ctrl + H                       → Hardware menu	exec	tam-menu toggle hardware
+Meta Ctrl + RETURN                  → Herdr	exec	tam-launch-terminal-herdr
+Meta Ctrl + K                       → Herdr keybindings	exec	tam-menu-herdr-keybindings
+Meta Alt + COMMA                    → Invoke last notification	exec	tam-shell notifications invokeLast
+Meta + K                            → Keybindings	exec	omarchy-menu-keybindings
+XF86KbdLightOnOff                   → Keyboard backlight cycle	exec	tam-brightness-keyboard cycle
+XF86KbdBrightnessDown               → Keyboard brightness down	exec	tam-brightness-keyboard down
+XF86KbdBrightnessUp                 → Keyboard brightness up	exec	tam-brightness-keyboard up
+Meta Ctrl + L                       → Lock system	exec	tam-system-lock
+Meta Alt + BRACKETRIGHT             → Make webcam overlay larger	exec	tam-capture-webcam-resize larger
+Meta Alt + BRACKETLEFT              → Make webcam overlay smaller	exec	tam-capture-webcam-resize smaller
+Meta Shift + W                      → Micro	exec	tam-launch-tui 'micro'
+Meta Alt + SLASH                    → Monitor scaling down	exec	tam-hyprland-monitor-scaling down
+Meta + SLASH                        → Monitor scaling up	exec	tam-hyprland-monitor-scaling up
+Meta Alt + G                        → Move active window out of group	lua	hl.dsp.window.move({ out_of_group = true })
+Meta Ctrl + LEFT                    → Move grouped window focus left	lua	hl.dsp.group.prev()
+Meta Ctrl + RIGHT                   → Move grouped window focus right	lua	hl.dsp.group.next()
+Meta + LEFT MOUSE BUTTON            → Move window	lua	hl.dsp.window.drag()
+Meta Shift Alt + 1                  → Move window silently to desktop 1	exec	tam-desktop-mode move-silent 1
+Meta Shift Alt + KP_END             → Move window silently to desktop 1	exec	tam-desktop-mode move-silent 1
+Meta Shift Alt + 2                  → Move window silently to desktop 2	exec	tam-desktop-mode move-silent 2
+Meta Shift Alt + KP_DOWN            → Move window silently to desktop 2	exec	tam-desktop-mode move-silent 2
+Meta Shift Alt + 3                  → Move window silently to desktop 3	exec	tam-desktop-mode move-silent 3
+Meta Shift Alt + KP_NEXT            → Move window silently to desktop 3	exec	tam-desktop-mode move-silent 3
+Meta Shift Alt + 4                  → Move window silently to desktop 4	exec	tam-desktop-mode move-silent 4
+Meta Shift Alt + KP_LEFT            → Move window silently to desktop 4	exec	tam-desktop-mode move-silent 4
+Meta Shift Alt + 5                  → Move window silently to desktop 5	exec	tam-desktop-mode move-silent 5
+Meta Shift Alt + KP_BEGIN           → Move window silently to desktop 5	exec	tam-desktop-mode move-silent 5
+Meta Shift Alt + 6                  → Move window silently to desktop 6	exec	tam-desktop-mode move-silent 6
+Meta Shift Alt + KP_RIGHT           → Move window silently to desktop 6	exec	tam-desktop-mode move-silent 6
+Meta Shift Alt + 7                  → Move window silently to desktop 7	exec	tam-desktop-mode move-silent 7
+Meta Shift Alt + KP_HOME            → Move window silently to desktop 7	exec	tam-desktop-mode move-silent 7
+Meta Shift Alt + 8                  → Move window silently to desktop 8	exec	tam-desktop-mode move-silent 8
+Meta Shift Alt + KP_UP              → Move window silently to desktop 8	exec	tam-desktop-mode move-silent 8
+Meta Shift Alt + 9                  → Move window silently to desktop 9	exec	tam-desktop-mode move-silent 9
+Meta Shift Alt + KP_PRIOR           → Move window silently to desktop 9	exec	tam-desktop-mode move-silent 9
+Meta Shift Alt + 0                  → Move window silently to desktop 10	exec	tam-desktop-mode move-silent 10
+Meta Shift Alt + KP_INSERT          → Move window silently to desktop 10	exec	tam-desktop-mode move-silent 10
+Meta Shift + 1                      → Move window to desktop 1	exec	tam-desktop-mode move 1
+Meta Shift + KP_END                 → Move window to desktop 1	exec	tam-desktop-mode move 1
+Meta Shift + 2                      → Move window to desktop 2	exec	tam-desktop-mode move 2
+Meta Shift + KP_DOWN                → Move window to desktop 2	exec	tam-desktop-mode move 2
+Meta Shift + 3                      → Move window to desktop 3	exec	tam-desktop-mode move 3
+Meta Shift + KP_NEXT                → Move window to desktop 3	exec	tam-desktop-mode move 3
+Meta Shift + 4                      → Move window to desktop 4	exec	tam-desktop-mode move 4
+Meta Shift + KP_LEFT                → Move window to desktop 4	exec	tam-desktop-mode move 4
+Meta Shift + 5                      → Move window to desktop 5	exec	tam-desktop-mode move 5
+Meta Shift + KP_BEGIN               → Move window to desktop 5	exec	tam-desktop-mode move 5
+Meta Shift + 6                      → Move window to desktop 6	exec	tam-desktop-mode move 6
+Meta Shift + KP_RIGHT               → Move window to desktop 6	exec	tam-desktop-mode move 6
+Meta Shift + 7                      → Move window to desktop 7	exec	tam-desktop-mode move 7
+Meta Shift + KP_HOME                → Move window to desktop 7	exec	tam-desktop-mode move 7
+Meta Shift + 8                      → Move window to desktop 8	exec	tam-desktop-mode move 8
+Meta Shift + KP_UP                  → Move window to desktop 8	exec	tam-desktop-mode move 8
+Meta Shift + 9                      → Move window to desktop 9	exec	tam-desktop-mode move 9
+Meta Shift + KP_PRIOR               → Move window to desktop 9	exec	tam-desktop-mode move 9
+Meta Shift + 0                      → Move window to desktop 10	exec	tam-desktop-mode move 10
+Meta Shift + KP_INSERT              → Move window to desktop 10	exec	tam-desktop-mode move 10
+Meta Alt + DOWN                     → Move window to group on bottom	lua	hl.dsp.window.move({ into_group = "d" })
+Meta Alt + LEFT                     → Move window to group on left	lua	hl.dsp.window.move({ into_group = "l" })
+Meta Alt + RIGHT                    → Move window to group on right	lua	hl.dsp.window.move({ into_group = "r" })
+Meta Alt + UP                       → Move window to group on top	lua	hl.dsp.window.move({ into_group = "u" })
+Meta Alt + S                        → Move window to scratchpad	lua	hl.dsp.window.move({ follow = false, workspace = "special:scratchpad" })
+Meta Shift Alt + DOWN               → Move workspace to down monitor	lua	hl.dsp.workspace.move({ monitor = "d" })
+Meta Shift Alt + LEFT               → Move workspace to left monitor	lua	hl.dsp.workspace.move({ monitor = "l" })
+Meta Shift Alt + RIGHT              → Move workspace to right monitor	lua	hl.dsp.workspace.move({ monitor = "r" })
+Meta Shift Alt + UP                 → Move workspace to up monitor	lua	hl.dsp.workspace.move({ monitor = "u" })
+Meta Shift + M                      → Music	exec	tam-launch-spotify
+Meta Shift Alt + M                  → Music TUI	exec	tam-launch-or-focus-tui 'cliamp'
+XF86AudioMute                       → Mute	exec	tam-audio-output-volume mute-toggle
+XF86AudioMicMute                    → Mute microphone	exec	tam-audio-input-mute
+Meta Ctrl + W                       → Network	exec	omarchy-shell shell toggle omarchy.network
+ALT + XF86AudioPlay                 → Next track	exec	tam-shell media next
+XF86AudioNext                       → Next track	exec	tam-shell media next
+Meta Alt + mouse_down               → Next window in group	lua	hl.dsp.group.next()
+Meta Alt + TAB                      → Next window in group	lua	hl.dsp.group.next()
+Meta + TAB                          → Next workspace	lua	hl.dsp.focus({ workspace = "e+1" })
+Meta Shift + O                      → Obsidian	exec	tam-launch-or-focus '^obsidian$' 'uwsm-app -- obsidian'
+Meta + SPACE                        → Omarchy menu	exec	tam-menu toggle
+Meta Shift Alt + COMMA              → Open notification history	exec	tam-shell notifications showHistory
+Meta Shift + SLASH                  → Passwords	exec	tam-launch-1password
+XF86AudioPause                      → Pause	exec	tam-shell media playPause
+XF86AudioPlay                       → Play	exec	tam-shell media playPause
+Meta + O                            → Pop window out (float & pin)	exec	tam-hyprland-window-pop
+Meta Ctrl + P                       → Power	exec	omarchy-shell shell toggle omarchy.power
+XF86PowerOff                        → Power menu	exec	tam-menu toggle system
+SHIFT ALT + XF86AudioPlay           → Previous track	exec	tam-shell media previous
+XF86AudioPrev                       → Previous track	exec	tam-shell media previous
+Meta Alt + mouse_up                 → Previous window in group	lua	hl.dsp.group.prev()
+Meta Shift Alt + TAB                → Previous window in group	lua	hl.dsp.group.prev()
+Meta Shift + TAB                    → Previous workspace	lua	hl.dsp.focus({ workspace = "e-1" })
+Meta + P                            → Pseudo window	lua	hl.dsp.window.pseudo()
+Meta + RIGHT MOUSE BUTTON           → Quick Launch menu	exec	tam-menu toggle quicklaunch
+Meta Ctrl Alt + Z                   → Reset zoom		
+Meta + RIGHT MOUSE BUTTON           → Resize window	lua	hl.dsp.window.resize()
+Meta + Home                         → Restore window width	exec	tam-hyprland-window-width restore
+Meta Shift Ctrl + D                 → Retrain MSI display link	exec	msi-mp161-resume-workaround --manual
+ALT + TAB                           → Reveal active window on top	lua	hl.dsp.window.bring_to_top()
+SHIFT ALT + TAB                     → Reveal active window on top	lua	hl.dsp.window.bring_to_top()
+Meta Alt + Home                     → Save window width	exec	tam-hyprland-window-width save
+ALT + PRINT                         → Screenrecording	exec	tam-capture-screenrecording --stop-recording || tam-menu toggle trigger.capture.screenrecord
+PRINT                               → Screenshot	exec	tam-capture-screenshot
+Meta + mouse_up                     → Scroll active workspace backward	lua	hl.dsp.focus({ workspace = "e-1" })
+Meta + mouse_down                   → Scroll active workspace forward	lua	hl.dsp.focus({ workspace = "e+1" })
+Meta Ctrl + R                       → Set reminder	exec	tam-reminder -i
+Meta Ctrl + S                       → Share	exec	tam-menu toggle share
+Meta Ctrl Alt + B                   → Show battery remaining	exec	tam-notification-battery
+Meta Ctrl Alt + R                   → Show reminders	exec	tam-reminder show
+Meta Ctrl Alt + T                   → Show time	exec	tam-notification-time
+Meta Shift + less                   → Shrink window up	lua	hl.dsp.window.resize({ relative = true, x = 0, y = -100 })
+Meta Shift Alt + less               → Shrink window up a little	lua	hl.dsp.window.resize({ relative = true, x = 0, y = -25 })
+Meta Shift Ctrl + less              → Shrink window up a lot	lua	hl.dsp.window.resize({ relative = true, x = 0, y = -300 })
+Meta Shift + G                      → Signal	exec	tam-launch-signal
+XF86AudioStop                       → Stop	exec	tam-shell media stop
+Meta Shift + DOWN                   → Swap window down	lua	hl.dsp.window.swap({ direction = "d" })
+Meta Shift + LEFT                   → Swap window to the left	lua	hl.dsp.window.swap({ direction = "l" })
+Meta Shift + RIGHT                  → Swap window to the right	lua	hl.dsp.window.swap({ direction = "r" })
+Meta Shift + UP                     → Swap window up	lua	hl.dsp.window.swap({ direction = "u" })
+SHIFT + XF86AudioMute               → Switch audio output	exec	tam-audio-output-switch
+Meta + 1                            → Switch desktop 1	exec	tam-desktop-mode switch 1
+Meta + KP_END                       → Switch desktop 1	exec	tam-desktop-mode switch 1
+Meta + 2                            → Switch desktop 2	exec	tam-desktop-mode switch 2
+Meta + KP_DOWN                      → Switch desktop 2	exec	tam-desktop-mode switch 2
+Meta + 3                            → Switch desktop 3	exec	tam-desktop-mode switch 3
+Meta + KP_NEXT                      → Switch desktop 3	exec	tam-desktop-mode switch 3
+Meta + 4                            → Switch desktop 4	exec	tam-desktop-mode switch 4
+Meta + KP_LEFT                      → Switch desktop 4	exec	tam-desktop-mode switch 4
+Meta + 5                            → Switch desktop 5	exec	tam-desktop-mode switch 5
+Meta + KP_BEGIN                     → Switch desktop 5	exec	tam-desktop-mode switch 5
+Meta + 6                            → Switch desktop 6	exec	tam-desktop-mode switch 6
+Meta + KP_RIGHT                     → Switch desktop 6	exec	tam-desktop-mode switch 6
+Meta + 7                            → Switch desktop 7	exec	tam-desktop-mode switch 7
+Meta + KP_HOME                      → Switch desktop 7	exec	tam-desktop-mode switch 7
+Meta + 8                            → Switch desktop 8	exec	tam-desktop-mode switch 8
+Meta + KP_UP                        → Switch desktop 8	exec	tam-desktop-mode switch 8
+Meta + 9                            → Switch desktop 9	exec	tam-desktop-mode switch 9
+Meta + KP_PRIOR                     → Switch desktop 9	exec	tam-desktop-mode switch 9
+Meta + 0                            → Switch desktop 10	exec	tam-desktop-mode switch 10
+Meta + KP_INSERT                    → Switch desktop 10	exec	tam-desktop-mode switch 10
+SHIFT + XF86AudioPause              → Switch media source	exec	tam-audio-source-switch
+SHIFT + XF86AudioPlay               → Switch media source	exec	tam-audio-source-switch
+Meta Alt + 1                        → Switch to group window 1	lua	hl.dsp.group.active({ index = 1 })
+Meta Alt + 2                        → Switch to group window 2	lua	hl.dsp.group.active({ index = 2 })
+Meta Alt + 3                        → Switch to group window 3	lua	hl.dsp.group.active({ index = 3 })
+Meta Alt + 4                        → Switch to group window 4	lua	hl.dsp.group.active({ index = 4 })
+Meta Alt + 5                        → Switch to group window 5	lua	hl.dsp.group.active({ index = 5 })
+Meta + ESCAPE                       → System menu	exec	tam-menu toggle system
+Meta + RETURN                       → Terminal	exec	tam-launch-terminal
+Meta Shift Ctrl + SPACE             → Theme menu	exec	tam-menu toggle theme
+Meta Ctrl + F                       → Tiled full screen	exec	tam-hyprland-window-tiled-fullscreen-toggle
+Meta Alt + RETURN                   → Tmux	exec	tam-launch-terminal-tmux
+Meta Alt + K                        → Tmux keybindings	exec	tam-menu-tmux-keybindings
+Meta Ctrl + Delete                  → Toggle laptop display	exec	tam-hyprland-monitor-internal toggle
+Meta Ctrl Alt + Delete              → Toggle laptop display mirroring	exec	tam-hyprland-monitor-internal-mirror toggle
+Meta Ctrl + I                       → Toggle locking on idle	exec	tam-toggle-idle
+Meta Ctrl + M                       → Toggle Mac/Windows desktop mode	exec	tam-desktop-mode toggle
+Meta Ctrl + O                       → Toggle menu	exec	tam-menu toggle toggle
+Meta Ctrl + N                       → Toggle nightlight	exec	omarchy-toggle-nightlight
+Meta + S                            → Toggle scratchpad	lua	hl.dsp.workspace.toggle_special("scratchpad")
+Meta Ctrl + COMMA                   → Toggle silencing notifications	exec	tam-toggle-notification-silencing
+Meta Ctrl + BACKSPACE               → Toggle single-window square aspect	exec	tam-hyprland-window-single-square-aspect-toggle
+Meta Shift + SPACE                  → Toggle top bar	exec	omarchy-toggle-bar
+XF86TouchpadToggle                  → Toggle touchpad	exec	tam-toggle-input-device touchpad
+Meta Ctrl Alt + W                   → Toggle weather	exec	omarchy-notification-weather
+Meta + T                            → Toggle window floating/tiling	lua	hl.dsp.window.float({ action = "toggle" })
+Meta Shift + BACKSPACE              → Toggle window gaps	exec	tam-hyprland-window-gaps-toggle
+Meta + G                            → Toggle window grouping	lua	hl.dsp.group.toggle()
+Meta + J                            → Toggle window split	lua	hl.dsp.layout("togglesplit")
+Meta + BACKSPACE                    → Toggle window transparency	exec	tam-hyprland-window-transparency-toggle
+Meta + L                            → Toggle workspace layout	exec	tam-hyprland-workspace-layout-toggle
+Meta Ctrl + PERIOD                  → Transcode	exec	tam-transcode
+Meta + C                            → Universal copy		
+Meta + X                            → Universal cut		
+Meta + V                            → Universal paste		
+XF86AudioLowerVolume                → Volume down	exec	tam-audio-output-volume lower
+ALT + XF86AudioLowerVolume          → Volume down precise	exec	tam-audio-output-volume -1
+XF86AudioRaiseVolume                → Volume up	exec	tam-audio-output-volume raise
+ALT + XF86AudioRaiseVolume          → Volume up precise	exec	tam-audio-output-volume +1
+Meta Shift Alt + G                  → WhatsApp	exec	tam-launch-or-focus-webapp 'WhatsApp' 'https://web.whatsapp.com/'
+Meta Shift + X                      → X	exec	tam-launch-webapp 'https://x.com/'
+Meta Shift Alt + X                  → X Post	exec	tam-launch-webapp 'https://x.com/compose/post'
+Meta Shift + Y                      → YouTube	exec	tam-launch-webapp 'https://youtube.com/'
+Meta Ctrl + Z                       → Zoom in		

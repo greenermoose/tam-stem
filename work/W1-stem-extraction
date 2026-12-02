@@ -1,0 +1,33 @@
+W1 STEM EXTRACTION
+
+Date: 2026-12-01
+AI harness: agy 1.5.21
+AI model: gemini-4-neon-medium
+Commits: initial extraction commit
+
+GUIDANCE
+
+  Fred: "Migrate everything from the tamlinux-packages and
+  tamlinux-tools repos to another repo. And make the tamlinux repo be
+  responsible solely for pinning cultivar versions. All the programs
+  and code that actually does something should be in another repo."
+
+DONE
+
+  - Initialized tam-stem on dev following tam-idol 1.5.1.
+  - Migrated src/commands, src/desktop (excluding source-install and
+    install-cultivar-layout), src/share, tests, and playpen from
+    tamlinux.
+  - Migrated tam-file-select, tam-journal, tam-journal.1, and tests
+    from tamlinux-tools.
+  - Migrated desktop/QML audit tools from tamlinux-packages.
+  - Decoupled cultivar version/name injection in install-stem.py.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Pin tam-stem in tamlinux/components.lock and verify build through
+    tam-bud.

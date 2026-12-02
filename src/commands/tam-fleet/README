@@ -1,0 +1,54 @@
+TAM-FLEET
+
+Register and reconcile a small fleet using explicit host profiles and Git.
+Requires Python 3.11+, Git, and (for capture) Arch's pacman. No service runs
+in the background. Private values stay in the consumer's private checkouts.
+
+Set TAMLINUX_CONFIG_REPO to the fleet configuration checkout and
+TAMLINUX_FLEET_REGISTRY to its companion fleet/systems directory (defaults to
+<config>/fleet/systems when present), or pass
+--config PATH --registry PATH before the subcommand.
+
+    tam-fleet register laptop --username user --role laptop \
+      --hardware-profile hardware/laptop.md --capability desktop-common
+    tam-fleet status
+    tam-fleet index
+    tam-fleet check
+    tam-fleet root-files laptop
+    tam-fleet capture laptop
+    tam-fleet reconcile laptop
+    tam-fleet reconcile laptop --commit
+
+Registration creates a planned dossier, fleet/hosts/<hostname>/host.json and
+an empty root manifest. It never copies another machine's files. The hardware
+page must already exist. The configuration repository declares its supported
+capabilities in fleet/capabilities.json, a JSON array of unique capability names.
+
+check validates identity, capabilities, hardware/local links, root sources and
+index freshness. check --live HOST additionally checks the running hostname,
+account, installed host metadata, root-file contents/modes and the active
+Tamlinux source installation record. Source validation alone says nothing about
+boot, login or physical hardware.
+
+root-files previews the union of shared and local manifests, including
+selected fleet/hosts/<host>/system/capabilities/<capability>/MANIFEST fragments. It
+refuses duplicate targets and escaping sources. It never installs files as
+root.
+
+Capture writes only fleet/hosts/<local-hostname>/state/: package lists, BOM, local
+recipe hashes and root-file hashes. It does not heal symlinks, execute package
+recipes, copy root contents, or write to a public registry. A different
+hostname or dirty destination stops it before writes. Writers share one lock;
+symlinked destination paths are refused. Checkouts are trusted local inputs.
+
+Reconciliation runs all checks before and after capture. Only success updates
+last_reconciled, creates a success receipt and refreshes the index. The
+default leaves a diff to review. --commit makes one exact-path commit in each
+owning repository; Git cannot commit two repositories atomically, so a failure
+in the second is reported and leaves the first commit visible. A staged change
+or merge conflict stops it. It never pushes or resolves conflicts.
+
+Review and commit observations before another reconciliation. Each machine has
+its own GitHub SSH key; never put keys, tokens, serials, IP or MAC addresses
+in the registry. Reconcile before retiring a machine and revoke its key
+separately.

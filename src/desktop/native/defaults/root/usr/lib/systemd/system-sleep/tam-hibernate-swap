@@ -1,0 +1,244 @@
+#!/bin/bash
+
+# Hibernation copies every page it saves within RAM before writing the image,
+# so the image can never be larger than about half of memory. zram swap is
+# memory too: what was swapped there earlier (tmpfs files, idle programs) and
+# what reclaim pushes there while the image is prepared both stay in RAM.
+# Because zram outranks disk swap, a large zram store can leave no room for
+# the image; the kernel then logs "Image allocation is N pages short" and
+# systemd falls back to suspend.
+#
+# Just before the hibernate leg, turn zram swap off. Its contents return to
+# memory or move to disk swap; later reclaim can use only disk swap. Afterwards
+# turn it back on at its previous priority. Daily use keeps zram; the drain
+# happens only when the machine is about to hibernate.
+#
+# The hook skips the drain when disk swap could not take zram's contents with
+# a fifth of it to spare (systemd-oomd's swap kill acts at 90% used). Deployment
+# must also check headroom for the hibernation image on the resume device;
+# this guard budgets the ordinary swapped pages only. The drain stops well
+# inside systemd's limit for sleep hooks; the kernel then keeps zram on with
+# what is left in it, and what already moved stays out.
+
+set -u
+
+swaps="${TAMLINUX_SWAPS_PATH:-/proc/swaps}"
+state="${TAMLINUX_RUN_PATH:-/run}/tamlinux-hibernate-swap"
+sys_block="${TAMLINUX_SYS_BLOCK_PATH:-/sys/block}"
+readonly drain_limit_s=60
+readonly settle_limit_s=10
+readonly restore_limit_s=30
+readonly tag=tamlinux-hibernate-swap
+
+log() { logger -t "$tag" -- "$*"; }
+
+# /proc/swaps columns: Filename Type Size Used Priority; sizes in KiB.
+zram_swaps() { awk 'NR > 1 && $1 ~ /^\/dev\/zram/ { print $1, $4, $5 }' "$swaps"; }
+disk_swap_kib() { awk 'NR > 1 && $1 !~ /^\/dev\/zram/ { size += $3; used += $4 } END { print size + 0, used + 0 }' "$swaps"; }
+swap_present() { awk -v dev="$1" 'NR > 1 && $1 == dev { found = 1 } END { exit !found }' "$swaps"; }
+used_kib() { awk -v dev="$1" 'NR > 1 && $1 == dev { print $4; found = 1 } END { exit !found }' "$swaps"; }
+gib() { awk -v kib="$1" 'BEGIN { printf "%.1f GiB", kib / 1048576 }'; }
+
+swap_unit_fragment() {
+  local unit=$1 deadline=$2 left
+  left=$((deadline - SECONDS))
+  ((left > 0)) || return 1
+  timeout --kill-after=2 "$left" systemctl show --property=FragmentPath --value "$unit"
+}
+
+settle_teardown() {
+  local dev=$1 name unit setup_unit deadline fragment load_state left
+  [[ $dev =~ ^/dev/zram[0-9]+$ ]] || return 0
+  name=${dev#/dev/}
+  unit="dev-${name}.swap"
+  setup_unit="systemd-zram-setup@${name}.service"
+  deadline=$((SECONDS + settle_limit_s))
+  if ! fragment=$(swap_unit_fragment "$unit" "$deadline"); then
+    log "could not query $unit before hibernate; continuing anyway"
+    return 0
+  fi
+  [[ -n $fragment ]] || return 0
+  left=$((deadline - SECONDS))
+  if ((left <= 0)) || ! load_state=$(timeout --kill-after=2 "$left" systemctl show --property=LoadState --value "$setup_unit"); then
+    log "could not query $setup_unit before hibernate; continuing anyway"
+    return 0
+  fi
+  [[ $load_state == loaded ]] || return 0
+  # Wait for zram-generator's BindsTo= ExecStop (--reset-device) to finish
+  # before hibernation freezes userspace; otherwise DefaultTimeoutStopSec can
+  # kill it at thaw and leave initstate=1, wedging subsequent setup with EBUSY.
+  left=$((deadline - SECONDS))
+  if ((left <= 0)) || ! timeout --kill-after=2 "$left" systemctl stop "$unit" "$setup_unit" < /dev/null; then
+    log "could not finish stopping $setup_unit for $dev before hibernate; continuing anyway"
+  fi
+}
+
+drain() {
+  # A state file means another copy of this hook already drained for this
+  # sleep; its post leg restores. Never drain twice within one hook budget.
+  [[ -e $state ]] && return 0
+
+  local zram dev used prio total=0
+  zram=$(zram_swaps)
+  [[ -n $zram ]] || return 0
+  while read -r dev used prio; do
+    total=$((total + used))
+  done <<< "$zram"
+
+  local size disk_used
+  read -r size disk_used < <(disk_swap_kib)
+  if ((size == 0)); then
+    log "no disk swap is active; leaving zram on"
+    return 0
+  fi
+  if ((disk_used + total > size * 4 / 5)); then
+    log "left zram on: moving its $(gib "$total") would fill disk swap past 80% ($(gib "$disk_used") of $(gib "$size") used)"
+    return 0
+  fi
+
+  : > "$state"
+  local start=$SECONDS dev_start left
+  while read -r dev used prio; do
+    left=$((drain_limit_s - (SECONDS - start)))
+    if ((left <= 0)); then
+      log "time limit reached; leaving $dev on"
+      break
+    fi
+    # Record before turning it off, so post restores it whatever happens.
+    printf '%s %s\n' "$dev" "$prio" >> "$state"
+    dev_start=$SECONDS
+    if timeout --kill-after=5 "$left" swapoff "$dev" < /dev/null; then
+      read -r size disk_used < <(disk_swap_kib)
+      log "drained $(gib "$used") from $dev in $((SECONDS - dev_start)) s; disk swap now holds $(gib "$disk_used")"
+      settle_teardown "$dev"
+    else
+      log "stopped draining $dev after $((SECONDS - dev_start)) s with $(gib "$(used_kib "$dev" || echo 0)") still in it; hibernating anyway"
+    fi
+  done <<< "$zram"
+}
+
+restored() {
+  # Explicit priorities must match. Kernel-assigned negative priorities can
+  # change when a device is enabled again, so only require a negative value.
+  awk -v dev="$1" -v prio="$2" '
+    NR > 1 && $1 == dev && ($5 == prio || (prio < 0 && $5 < 0)) { found = 1 }
+    END { exit !found }
+  ' "$swaps"
+}
+
+unit_idle() {
+  local unit=$1 deadline=$2 left out k v active="" job="" pid=""
+  left=$((deadline - SECONDS))
+  ((left > 0)) || return 1
+  out=$(timeout --kill-after=2 "$left" systemctl show \
+    --property=ActiveState --property=Job --property=ControlPID "$unit") || return 1
+  while IFS='=' read -r k v; do
+    case $k in
+      ActiveState) active=$v ;;
+      Job) job=$v ;;
+      ControlPID) pid=$v ;;
+    esac
+  done <<< "$out"
+  [[ $active == inactive || $active == failed ]] || return 1
+  [[ -z $job || $job == 0 ]] || return 1
+  [[ -z $pid || $pid == 0 ]] || return 1
+  return 0
+}
+
+reset_stuck_zram() {
+  local dev=$1 unit=$2 setup_unit=$3 deadline=$4 name initstate_path left
+  name=${dev#/dev/}
+  initstate_path="$sys_block/$name/initstate"
+  # Never reset an active swap device, an uninitialized device, or one with an
+  # in-flight systemd job.
+  swap_present "$dev" && return 1
+  [[ -r $initstate_path && $(<"$initstate_path") == 1 ]] || return 1
+  unit_idle "$unit" "$deadline" || return 1
+  unit_idle "$setup_unit" "$deadline" || return 1
+  left=$((deadline - SECONDS))
+  ((left > 0)) || return 1
+  timeout --kill-after=2 "$left" zramctl --reset "$dev" < /dev/null || return 1
+  [[ -r $initstate_path && $(<"$initstate_path") == 0 ]] || return 1
+  left=$((deadline - SECONDS))
+  ((left > 0)) || return 1
+  timeout --kill-after=2 "$left" systemctl reset-failed "$unit" "$setup_unit" < /dev/null 2>/dev/null || true
+  log "reset stuck $dev before retrying $unit"
+  return 0
+}
+
+restore_device() {
+  local dev=$1 prio=$2 deadline=$3 name unit setup_unit fragment left args
+  [[ $dev =~ ^/dev/zram[0-9]+$ ]] || return 1
+  name=${dev#/dev/}
+  unit="dev-${name}.swap"
+  setup_unit="systemd-zram-setup@${name}.service"
+  fragment=$(swap_unit_fragment "$unit" "$deadline") || return 1
+  if [[ -n $fragment ]]; then
+    # swapoff makes zram-generator's BindsTo= setup unit stop and reset the
+    # device. Raw swapon races that teardown and may find no swap header.
+    # Starting the swap unit orders setup/formatting before activation and
+    # waits for the manager's job, including a pending setup stop, to settle.
+    left=$((deadline - SECONDS))
+    ((left > 0)) || return 1
+    if ! timeout --kill-after=2 "$left" systemctl start "$unit" < /dev/null; then
+      # If an earlier stop/reset was interrupted (for example, killed on a stop
+      # timeout across hibernation), zram-generator fails with EBUSY while
+      # initstate=1. Safely reset an idle, inactive device and retry once.
+      reset_stuck_zram "$dev" "$unit" "$setup_unit" "$deadline" || return 1
+      left=$((deadline - SECONDS))
+      ((left > 0)) || return 1
+      timeout --kill-after=2 "$left" systemctl start "$unit" < /dev/null || return 1
+    fi
+  elif ! restored "$dev" "$prio"; then
+    # An unmanaged device keeps its header; preserve the raw restore path.
+    # zram-generator enables zram swap with discard; restore it the same way.
+    # Kernel-assigned priorities are negative and cannot be requested.
+    args=(--discard)
+    ((prio >= 0)) && args+=(--priority "$prio")
+    left=$((deadline - SECONDS))
+    ((left > 0)) || return 1
+    timeout --kill-after=2 "$left" swapon "${args[@]}" "$dev" < /dev/null || return 1
+  fi
+  restored "$dev" "$prio"
+}
+
+restore() {
+  [[ -e $state ]] || return 0
+  local dev prio failed=0 deadline=$((SECONDS + restore_limit_s))
+  while read -r dev prio; do
+    if restore_device "$dev" "$prio" "$deadline"; then
+      log "turned $dev back on at priority $prio"
+    else
+      log "could not verify $dev back on at priority $prio; retained $state for retry on the next sleep hook or an explicit post invocation"
+      failed=1
+    fi
+  done < "$state"
+  # Keep the complete record on failure. A timed-out systemctl client does
+  # not cancel its queued start job: eventual activation is still wanted,
+  # and a later invocation verifies it before clearing this retry record.
+  ((failed)) || rm -f "$state"
+}
+
+exec 9> "$state.lock" || exit 0
+
+case "${1:-}" in
+  pre)
+    # For suspend-then-hibernate, systemd passes the same second argument for
+    # both legs and names the current leg in SYSTEMD_SLEEP_ACTION.
+    case "${SYSTEMD_SLEEP_ACTION:-${2:-}}" in
+      hibernate | hybrid-sleep)
+        flock -n 9 || exit 0
+        drain
+        ;;
+      *)
+        flock -w 30 9 || exit 0
+        restore
+        ;;
+    esac
+    ;;
+  post)
+    flock -w 30 9 || exit 0
+    restore
+    ;;
+esac
+exit 0

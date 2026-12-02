@@ -1,0 +1,12 @@
+# AI Blame
+
+This repository records AI-assisted development provenance following the
+public [AI blame standard](https://github.com/greenermoose/tamlinux/blob/main/work/ai-blame-standard.md).
+
+## How to read this record
+
+Every AI-assisted commit carries `Co-authored-by`, `AI-Tool`, and
+`AI-Model` trailers. Session summaries and verbatim guiding prompts live
+under `work/W<number>-<name>`, and current state lives in `work/WHATNOW`.
+Private session IDs and transcript paths are retained separately by the
+author and never committed here.
