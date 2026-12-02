@@ -2,11 +2,10 @@ WHATNOW
 
 STATE
 
-  tam-stem 0.2.0 supplies desktop commands, session integration, and
-  shared helpers for the native dock. W5 documents the retained clock,
-  keyboard and monitor resources. W3 added tam-pane idle power and W4
-  removed the old QML cache test fixture.
+  tam-stem 0.2.1 starts the native tam-dock session by default.
+  W6 removes the packaged Quickshell service and stock actions that
+  still need it.
 
 NEXT
 
-  1. Advance the tam-pane and tam-dock session cutover.
+  1. Prove the pinned cultivar on an isolated install before live Test.

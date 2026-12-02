@@ -74,17 +74,17 @@ args = sys.argv[1:]
 with open(os.environ['TEST_LOG'], 'a') as out:
     out.write(json.dumps({'name': name, 'args': args, 'cwd': os.getcwd(),
                           'display': os.environ.get('WAYLAND_DISPLAY')}) + '\\n')
-if name == 'qs':
-    status = int(os.environ.get('TEST_QS_STATUS', '0'))
+if name == 'tam-dock':
+    status = int(os.environ.get('TEST_DOCK_STATUS', '0'))
     if status: sys.exit(status)
-    if args[6:8] == ['menu', 'open']:
-        payload = json.loads(args[8])
+    if args[:2] == ['menu', 'open']:
+        payload = json.loads(args[2])
         if not os.environ.get('TEST_MENU_CANCEL'):
             pathlib.Path(payload['selectionFile']).write_text(
                 os.environ.get('TEST_MENU_SELECTION', 'UTC'))
         pathlib.Path(payload['doneFile']).touch()
     else:
-        print(os.environ.get('TEST_QS_OUTPUT', 'pong'))
+        print(os.environ.get('TEST_DOCK_OUTPUT', 'pong'))
 elif name == 'timedatectl':
     if args == ['list-timezones']: print('UTC\\nAmerica/New_York')
     else: sys.exit(int(os.environ.get('TEST_TIMEZONE_STATUS', '0')))
@@ -121,7 +121,7 @@ elif name == 'uwsm-app':
     assert args[0] == '--'
     os.execvp(args[1], args[1:])
 '''
-        for program in ('qs', 'timedatectl', 'busctl', 'setsid', 'uwsm-app',
+        for program in ('qs', 'tam-dock', 'timedatectl', 'busctl', 'setsid', 'uwsm-app',
                         'xdg-terminal-exec', 'codex', 'mise', 'wpctl', 'pactl', 'pgrep', 'match-machine'):
             path = self.bin / program
             path.write_text(source)
@@ -147,46 +147,14 @@ elif name == 'uwsm-app':
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(value + '\n')
 
-    def test_ipc_uses_resolved_package_path_and_discrete_arguments(self):
-        args = ['notifications', 'show', '--data', 'space and \"quotes\"', 'line\nbreak']
-        result = self.run_command('tam-shell', *args)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(result.stdout, 'pong\n')
-        call = self.calls('qs')[0]
-        self.assertEqual(call['args'], ['ipc', '-n', '-p', str(self.real_shell),
-                                       'call', '--', *args])
-
     def test_ipc_missing_host_fails_and_quiet_mode_succeeds(self):
-        result = self.run_command('tam-shell', 'menu', 'ping',
-                                  TAMLINUX_SHELL_DIR=str(self.temp / 'missing'))
+        missing = str(self.temp / 'missing')
+        result = self.run_command('tam-shell', 'menu', 'ping', TAMLINUX_DOCK=missing)
         self.assertNotEqual(result.returncode, 0)
-        self.assertIn('config not found', result.stderr)
-        result = self.run_command('tam-shell', '-q', 'menu', 'ping',
-                                  TAMLINUX_SHELL_DIR=str(self.temp / 'missing'))
+        self.assertIn('dock not found', result.stderr)
+        result = self.run_command('tam-shell', '-q', 'menu', 'ping', TAMLINUX_DOCK=missing)
         self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
         self.assertFalse(self.calls('qs'))
-
-    def test_ipc_reports_target_method_and_connection_failures(self):
-        for output in ('Target not found.', 'Function not found.',
-                       'Not ready to accept queries yet'):
-            with self.subTest(output=output):
-                result = self.run_command('tam-shell', 'menu', 'ping', TEST_QS_OUTPUT=output)
-                self.assertNotEqual(result.returncode, 0)
-                self.assertTrue(result.stderr)
-                result = self.run_command('tam-shell', '-q', 'menu', 'ping', TEST_QS_OUTPUT=output)
-                self.assertEqual((result.returncode, result.stdout, result.stderr), (0, '', ''))
-        result = self.run_command('tam-shell', 'menu', 'ping', TEST_QS_STATUS='4')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('not running', result.stderr)
-
-    def test_ipc_timeout_reports_unresponsive_host(self):
-        self.stub_sleeping_qs()
-        result = self.run_command('tam-shell', 'menu', 'ping', TAMLINUX_SHELL_IPC_TIMEOUT='0.05s')
-        self.assertNotEqual(result.returncode, 0)
-        self.assertIn('not responding', result.stderr)
-
-    def stub_sleeping_qs(self):
-        (self.bin / 'qs').write_text(f'#!{sys.executable}\nimport time\ntime.sleep(5)\n')
 
     def test_selection_preserves_unicode_options_and_cleans_result_files(self):
         options = ['󰢌\tA label\tDetails', 'Quotes " and spaces', '東京']
@@ -194,7 +162,7 @@ elif name == 'uwsm-app':
                                   '--', '--width', '520', '--maxheight', '480',
                                   TEST_MENU_SELECTION='東京')
         self.assertEqual((result.returncode, result.stdout), (0, '東京'), result.stderr)
-        payload = json.loads(self.calls('qs')[0]['args'][8])
+        payload = json.loads(self.calls('tam-dock')[0]['args'][2])
         self.assertEqual(payload['options'], options)
         self.assertEqual(payload['prompt'], 'Choose "one"')
         self.assertEqual((payload['width'], payload['maxHeight']), (520, 480))
@@ -210,7 +178,7 @@ elif name == 'uwsm-app':
     def test_timezone_chain_reads_choices_applies_selection_and_confirms(self):
         result = self.run_command('tam-menu-timezone', TEST_MENU_SELECTION='America/New_York')
         self.assertEqual(result.returncode, 0, result.stderr)
-        payload = json.loads(self.calls('qs')[0]['args'][8])
+        payload = json.loads(self.calls('tam-dock')[0]['args'][2])
         self.assertEqual(payload['options'], ['UTC', 'America/New_York'])
         self.assertEqual([c['args'] for c in self.calls('timedatectl')],
                          [['list-timezones'], ['set-timezone', 'America/New_York']])
@@ -228,7 +196,7 @@ elif name == 'uwsm-app':
         self.assertEqual((result.returncode, result.stdout), (0, ''))
         result = self.run_command('tam-agent', '--pick')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls('qs')[0]['args'][6:], ['menu', 'summon', 'setup.default.agent'])
+        self.assertEqual(self.calls('tam-dock')[0]['args'], ['menu', 'summon', 'setup.default.agent'])
         self.assertFalse(self.calls('xdg-terminal-exec'))
 
     def test_agent_launch_preserves_prompt_arguments_and_work_directory(self):
@@ -371,31 +339,20 @@ elif name == 'uwsm-app':
             self.assertNotEqual(self.run_command('tam-audio-input-set-default', *args).returncode, 0)
         self.assertFalse(self.log.exists())
 
-    def test_shell_restart_does_not_start_inactive_units(self):
-        result = self.run_command('tam-restart-shell')
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual([c['args'] for c in self.calls('systemctl')], [
-            ['--user', 'is-active', '--quiet', 'tamlinux-shell.service'],
-            ['--user', 'is-active', '--quiet', 'tamlinux-dock.service'],
-        ])
-
-    def test_shell_restart_restarts_both_units_when_shell_active(self):
+    def test_shell_restart_does_not_start_inactive_dock(self):
         result = self.run_command('tam-restart-shell', TEST_ACTIVE_UNITS='tamlinux-shell.service')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([c['args'] for c in self.calls('systemctl')], [
-            ['--user', 'is-active', '--quiet', 'tamlinux-shell.service'],
-            ['--user', 'restart', 'tamlinux-shell.service', 'tamlinux-dock.service'],
+            ['--user', 'is-active', '--quiet', 'tamlinux-dock.service'],
         ])
 
-    def test_shell_restart_restarts_both_units_when_dock_active(self):
+    def test_shell_restart_restarts_active_dock(self):
         result = self.run_command('tam-restart-shell', TEST_ACTIVE_UNITS='tamlinux-dock.service')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual([c['args'] for c in self.calls('systemctl')], [
-            ['--user', 'is-active', '--quiet', 'tamlinux-shell.service'],
             ['--user', 'is-active', '--quiet', 'tamlinux-dock.service'],
-            ['--user', 'restart', 'tamlinux-shell.service', 'tamlinux-dock.service'],
+            ['--user', 'restart', 'tamlinux-dock.service'],
         ])
-
 
     def audio_env(self, responses):
         return {'TEST_AUDIO_RESPONSES': json.dumps(responses)}
@@ -567,14 +524,11 @@ elif name == 'uwsm-app':
         self.assertEqual((backup / '2').read_text(), 'previous unit')
         self.assertEqual(unrelated.read_text(), 'user filter')
 
-    def test_osd_json_preserves_literal_message(self):
+    def test_osd_is_best_effort_without_a_provider(self):
         message = 'quotes " and $(touch NEVER)\nnext line'
         result = self.run_command('tam-osd', '-i', 'volume-high', '-m', message, '-p', '42')
         self.assertEqual(result.returncode, 0, result.stderr)
-        call = self.calls('qs')[-1]['args']
-        self.assertEqual(call[6:8], ['osd', 'show'])
-        payload = json.loads(call[8])
-        self.assertEqual((payload['message'], payload['value'], payload['progressText']), (message, '42', '42%'))
+        self.assertFalse(self.calls('qs'))
         self.assertFalse((self.home / 'NEVER').exists())
 
     def test_volume_resolves_physical_sink_clamps_and_unmutes(self):
@@ -615,8 +569,7 @@ elif name == 'uwsm-app':
         self.assertIn(['set-default-sink', 'tamlinux_speaker_tuning'],
                       [c['args'] for c in self.calls('pactl')])
         self.assertFalse(any(c['args'][0] == 'set-sink-mute' for c in self.calls('pactl')))
-        payload = json.loads(self.calls('qs')[-1]['args'][8])
-        self.assertEqual((payload['icon'], payload['message']), ('volume-muted', 'Speakers'))
+        self.assertFalse(self.calls('qs'))
 
     def test_audio_restart_healthy_only_uses_recorded_services(self):
         path = self.bin / 'sleep'
@@ -660,7 +613,7 @@ elif name == 'uwsm-app':
         self.assertEqual((state / 'default-nodes').read_text(), nodes)
         self.assertEqual((state / 'default-routes').read_text(), routes)
 
-    def test_owner_routing_dispatches_dock_surfaces_and_keeps_quickshell_services(self):
+    def test_dock_routing_ignores_legacy_owner_settings(self):
         fake_dock = self.bin / 'tam-dock'
         fake_dock.write_text(
             f'#!{sys.executable}\n'
@@ -686,7 +639,7 @@ elif name == 'uwsm-app':
 
         owner_file = self.config / 'tamlinux/shell/owner'
         owner_file.parent.mkdir(parents=True, exist_ok=True)
-        owner_file.write_text('# active owner\n  tam-dock  \n')
+        owner_file.write_text('quickshell\n')
 
         # Menu, tamlinux.panels, and dock-owned tamlinux-shell calls route to tam-dock.
         for args, expected in (
@@ -716,7 +669,7 @@ elif name == 'uwsm-app':
                 self.assertEqual(dock_calls(), [expected])
                 self.assertFalse(self.calls('qs'))
 
-        # Non-dock targets and non-dock tamlinux-shell methods still route to Quickshell.
+        # Unsupported targets never reach another process.
         dock_log.unlink(missing_ok=True)
         for args in (
             ('notifications', 'dismissOne'),
@@ -727,11 +680,10 @@ elif name == 'uwsm-app':
             res = self.run_command('tam-shell', *args,
                                    TAMLINUX_DOCK=str(fake_dock),
                                    TEST_DOCK_LOG=str(dock_log))
-            self.assertEqual(res.returncode, 0, res.stderr)
+            self.assertNotEqual(res.returncode, 0)
         self.assertEqual(dock_calls(), [])
-        self.assertEqual(len(self.calls('qs')), 4)
+        self.assertFalse(self.calls('qs'))
 
-        # Quiet mode, failure, and timeout match Quickshell semantics.
         res_fail = self.run_command('tam-shell', 'menu', 'ping',
                                     TAMLINUX_DOCK=str(fake_dock), TEST_DOCK_STATUS='1')
         self.assertNotEqual(res_fail.returncode, 0)
@@ -745,15 +697,15 @@ elif name == 'uwsm-app':
         self.assertNotEqual(res_to.returncode, 0)
         self.assertIn('not responding', res_to.stderr)
 
-        # Env override back to quickshell routes menu calls to qs again.
+        # A stale environment override still routes to the native dock.
         dock_log.unlink(missing_ok=True)
         res_qs = self.run_command('tam-shell', 'menu', 'ping',
                                   TAMLINUX_SURFACE_OWNER='quickshell',
                                   TAMLINUX_DOCK=str(fake_dock),
                                   TEST_DOCK_LOG=str(dock_log))
         self.assertEqual(res_qs.returncode, 0, res_qs.stderr)
-        self.assertEqual(dock_calls(), [])
-        self.assertEqual(self.calls('qs')[-1]['args'][-2:], ['menu', 'ping'])
+        self.assertEqual(dock_calls(), [['menu', 'ping']])
+        self.assertFalse(self.calls('qs'))
 
 
 if __name__ == '__main__':

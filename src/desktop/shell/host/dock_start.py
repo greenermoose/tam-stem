@@ -1,31 +1,79 @@
 #!/usr/bin/env python3
-"""Start the native tam-dock bar/menu/panel owner under UWSM (tam-dock 0.4.0).
-
-Run by tamlinux-dock.service as `python3 -I <shell>/host/dock_start.py`.
-When the resolved surface owner is not `tam-dock` (default `quickshell`),
-this launcher logs standby and exits 0 so `Restart=on-failure` keeps the
-service idle with zero background processes. When `tam-dock` is selected,
-it seeds the shared mutable defaults (`layout.json`, `settings.json`) and
-replaces itself with `tam-dock --menu-control`.
-"""
+"""Start the native tam-dock bar, menu, and panels under UWSM."""
 
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import sys
+import tempfile
 from pathlib import Path
 
 HOST = Path(__file__).resolve().parent
 SHELL = HOST.parent
-sys.path.insert(0, str(HOST))
 
-from session_start import (  # noqa: E402
-    initialize_defaults,
-    shell_version,
-    shell_version_notes,
-)
-from surface_owner import config_home, resolve_surface_owner  # noqa: E402
+
+def config_home(environ: dict[str, str]) -> Path:
+    if environ.get("XDG_CONFIG_HOME"):
+        return Path(environ["XDG_CONFIG_HOME"])
+    return Path(environ.get("HOME", "")) / ".config"
+
+
+def shell_version(shell: Path = SHELL) -> str:
+    """Read this shell's package metadata (or VERSION in a source checkout)."""
+    if shell.parent.name == "tamlinux" and shell.parent.parent.name == "share":
+        try:
+            lines = (shell.parents[2] / "BUNDLE").read_text().splitlines()
+            fields = [line.split(" ", 1) for line in lines if line and not line.startswith("#")]
+            values = {key: value for key, value in fields if key in ("format", "name", "version")}
+            if (values.get("format") == "1" and values.get("name") == "tamlinux"
+                    and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,99}", values.get("version", ""))):
+                return values["version"]
+        except (OSError, ValueError):
+            pass
+    packaged = shell.parent / "version"
+    source = shell.parent.parent / "VERSION"
+    if not source.is_file():
+        source = shell.parent.parent.parent / "VERSION"
+    try:
+        return (packaged if packaged.exists() else source).read_text().strip()
+    except OSError:
+        return "unknown"
+
+
+def shell_version_notes(shell: Path = SHELL) -> str:
+    """Resolve this shell's packaged version-notes path when present."""
+    packaged = shell.parent / "version-notes.txt"
+    return str(packaged) if packaged.is_file() else ""
+
+
+def initialize_defaults(environ: dict[str, str]) -> None:
+    """Publish absent mutable defaults atomically, preserving existing files/links."""
+    if not environ.get("HOME") and not environ.get("XDG_CONFIG_HOME"):
+        raise ValueError("HOME or XDG_CONFIG_HOME is required for mutable defaults")
+    config = config_home(environ) / "tamlinux" / "shell"
+    layout = Path(environ.get("TAMLINUX_BAR_LAYOUT") or config / "layout.json")
+    defaults = [(config / "settings.json", '{"version": 1, "entries": {}}\n')]
+    defaults.append((layout, (HOST / "dock-layout.json").read_text()))
+    if any(not target.is_absolute() for target, _ in defaults):
+        raise ValueError("Mutable default destinations must be absolute")
+    for target, contents in defaults:
+        if target.exists() or target.is_symlink():
+            continue
+        target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        descriptor, temporary = tempfile.mkstemp(prefix=".tamlinux-default-", dir=target.parent)
+        try:
+            with os.fdopen(descriptor, "w") as stream:
+                stream.write(contents)
+                stream.flush()
+                os.fsync(stream.fileno())
+            try:
+                os.link(temporary, target)
+            except FileExistsError:
+                pass  # A concurrent writer owns the destination now.
+        finally:
+            Path(temporary).unlink(missing_ok=True)
 
 
 def resolve_dock(env: dict[str, str] | None = None) -> str:
@@ -42,12 +90,9 @@ def resolve_dock(env: dict[str, str] | None = None) -> str:
     )
 
 
-def dock_environment(environ: dict[str, str]) -> tuple[dict[str, str], str, str, list[str]]:
-    """Build the dock environment and return (env, owner, source, notes)."""
+def dock_environment(environ: dict[str, str]) -> dict[str, str]:
+    """Build the native dock environment for the session."""
     env = {key: value for key, value in environ.items() if not key.startswith("OMARCHY_")}
-    owner, source, notes = resolve_surface_owner(env)
-    if owner != "tam-dock":
-        return env, owner, source, notes
 
     env["TAMLINUX_VERSION"] = shell_version()
     notes_file = shell_version_notes()
@@ -61,20 +106,11 @@ def dock_environment(environ: dict[str, str]) -> tuple[dict[str, str], str, str,
     menu_default = SHELL.parent / "menu" / "default.jsonc"
     if menu_default.is_file():
         env.setdefault("TAMLINUX_MENU_DEFAULT", str(menu_default))
-    return env, owner, source, notes
+    return env
 
 
 def main() -> int:
-    env, owner, source, notes = dock_environment(dict(os.environ))
-    for note in notes:
-        print(f"tamlinux-dock: {note}", file=sys.stderr, flush=True)
-    if owner != "tam-dock":
-        print(
-            f"tamlinux-dock: surface owner is {owner} ({source}); standing by",
-            file=sys.stderr,
-            flush=True,
-        )
-        return 0
+    env = dock_environment(dict(os.environ))
     try:
         dock_bin = resolve_dock(env)
     except FileNotFoundError as missing:

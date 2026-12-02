@@ -1,0 +1,25 @@
+W6 START THE NATIVE DOCK BY DEFAULT
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Commits: This record's commit.
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "remove the Hyprland preflight requirements and the Quickshell
+  session default so that we can prepare Tamlinux 0.7.11"
+  Fred: "Implement the plan."
+  Fred: "You should be good to go now."
+
+DONE
+
+  Replaced the Quickshell session unit with the native dock path.
+  Seeded missing dock settings and layout and kept existing files.
+  Headless fresh and upgraded profiles passed with zero Quickshell
+  launches. Packaged launcher and command tests passed.
+
+HANDOFF
+
+  Prove the pinned cultivar on an isolated install before live Test.

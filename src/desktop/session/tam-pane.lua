@@ -211,7 +211,6 @@ tp.bind("Meta+v", function()
   if focused_is_terminal() then send_term_v() else send_ctrl_v() end
 end, { desc = "Universal paste" })
 tp.bind("Meta+x", tp.dsp.send_key("Ctrl+x"), { desc = "Universal cut" })
-tp.bind("Meta+Ctrl+v", tp.dsp.spawn("tam-shell clipboard toggle"), { desc = "Clipboard manager" })
 
 -- Essential application bindings.
 tp.bind("Meta+Return", tp.dsp.spawn("/usr/bin/tamlinux/tam-launch-terminal --tam-last"), { desc = "Terminal" })
@@ -225,10 +224,9 @@ tp.bind("Meta+e", tp.dsp.spawn("tam-launch-tui micro"), { desc = "Micro" })
 tp.bind("Ctrl+F8", tp.dsp.spawn("tam-launch-terminal-tmux"), { desc = "Tmux" })
 tp.bind("Meta+Ctrl+Return", tp.dsp.spawn("tam-launch-terminal-herdr"), { desc = "Herdr" })
 
--- Menus, notifications, capture, and utilities.
+-- Menus, capture, and utilities.
 tp.bind("Meta+Space", tp.dsp.spawn("tam-menu toggle"), { desc = "Tamlinux menu" })
 tp.bind("Ctrl+F12", tp.dsp.spawn("tam-menu toggle apps"), { desc = "Apps menu" })
-tp.bind("Meta+Ctrl+e", tp.dsp.spawn("tam-shell emojis toggle"), { desc = "Emojis" })
 tp.bind("Meta+Ctrl+c", tp.dsp.spawn("tam-menu toggle capture"), { desc = "Capture menu" })
 tp.bind("Meta+Ctrl+o", tp.dsp.spawn("tam-menu toggle toggle"), { desc = "Toggle menu" })
 tp.bind("Meta+Ctrl+h", tp.dsp.spawn("tam-menu toggle hardware"), { desc = "Hardware menu" })
@@ -259,14 +257,7 @@ end, { desc = "Toggle tam-math modal/tiled" })
 tp.bind("XF86Calculator", tp.dsp.spawn("uwsm-app -- tam-math"), { desc = "Calculator" })
 
 tp.bind("Meta+Shift+Space", tp.dsp.spawn("tam-shell tamlinux-shell toggleBar"), { desc = "Toggle top bar" })
-tp.bind("Meta+Ctrl+Space", tp.dsp.spawn("tam-menu toggle background"), { desc = "Background switcher" })
-tp.bind("Meta+Shift+t", tp.dsp.spawn("tam-menu toggle theme"), { desc = "Theme menu" })
-
-tp.bind("Meta+n", tp.dsp.spawn("tam-shell notifications dismissOne"), { desc = "Dismiss last notification" })
-tp.bind("Meta+Shift+n", tp.dsp.spawn("tam-shell notifications dismissAll"), { desc = "Dismiss all notifications" })
-tp.bind("Meta+Ctrl+n", tp.dsp.spawn("tam-toggle-notification-silencing"), { desc = "Toggle silencing notifications" })
-tp.bind("Ctrl+F11", tp.dsp.spawn("tam-shell notifications invokeLast"), { desc = "Invoke last notification" })
-tp.bind("Meta+Shift+h", tp.dsp.spawn("tam-shell notifications showHistory"), { desc = "Open notification history" })
+tp.bind("Meta+Shift+t", tp.dsp.spawn("tam-menu toggle style"), { desc = "Style menu" })
 
 tp.bind("Meta+Ctrl+i", tp.dsp.spawn("tam-toggle-idle"), { desc = "Toggle locking on idle" })
 tp.bind("Meta+Ctrl+j", tp.dsp.spawn("tam-toggle-nightlight"), { desc = "Toggle nightlight" })
@@ -282,12 +273,8 @@ tp.bind("Meta+Ctrl+Print", tp.dsp.spawn("tam-capture-text"), { desc = "Extract t
 
 tp.bind("Meta+Ctrl+s", tp.dsp.spawn("tam-menu toggle share"), { desc = "Share" })
 tp.bind("Meta+Ctrl+y", tp.dsp.spawn("tam-transcode"), { desc = "Transcode" })
-tp.bind("Meta+Ctrl+r", tp.dsp.spawn("tam-reminder -i"), { desc = "Set reminder" })
-tp.bind("Ctrl+F9", tp.dsp.spawn("tam-reminder show"), { desc = "Show reminders" })
 tp.bind("Meta+Shift+r", tp.dsp.reload(), { desc = "Reload tam-pane configuration" })
 
-tp.bind("Ctrl+F1", tp.dsp.spawn("tam-notification-time"), { desc = "Show time" })
-tp.bind("Ctrl+F2", tp.dsp.spawn("tam-notification-battery"), { desc = "Show battery remaining" })
 tp.bind("Ctrl+F3", tp.dsp.spawn("tam-shell tamlinux-shell toggle fred.weather"), { desc = "Toggle weather" })
 tp.bind("Ctrl+F4", tp.dsp.spawn("tam-shell tamlinux-shell toggle fred.clock"), { desc = "Calendar" })
 
@@ -307,7 +294,7 @@ for panel = 1, 9 do
   )
 end
 
--- Media, volume, and brightness controls (active while locked).
+-- Volume and brightness controls (active while locked).
 tp.bind("XF86AudioRaiseVolume", tp.dsp.spawn("tam-audio-output-volume raise"), { locked = true, desc = "Volume up" })
 tp.bind("XF86AudioLowerVolume", tp.dsp.spawn("tam-audio-output-volume lower"), { locked = true, desc = "Volume down" })
 tp.bind("XF86AudioMute", tp.dsp.spawn("tam-audio-output-volume mute-toggle"), { locked = true, desc = "Mute" })
@@ -324,11 +311,6 @@ tp.bind("Alt+XF86MonBrightnessDown", tp.dsp.spawn("tam-brightness-display 1%-"),
 tp.bind("XF86KbdBrightnessUp", tp.dsp.spawn("tam-brightness-keyboard up"), { locked = true, desc = "Keyboard brightness up" })
 tp.bind("XF86KbdBrightnessDown", tp.dsp.spawn("tam-brightness-keyboard down"), { locked = true, desc = "Keyboard brightness down" })
 tp.bind("XF86KbdLightOnOff", tp.dsp.spawn("tam-brightness-keyboard cycle"), { locked = true, desc = "Keyboard backlight cycle" })
-tp.bind("XF86AudioNext", tp.dsp.spawn("tam-shell media next"), { locked = true, desc = "Next track" })
-tp.bind("XF86AudioPrev", tp.dsp.spawn("tam-shell media previous"), { locked = true, desc = "Previous track" })
-tp.bind("XF86AudioPlay", tp.dsp.spawn("tam-shell media playPause"), { locked = true, desc = "Play" })
-tp.bind("XF86AudioPause", tp.dsp.spawn("tam-shell media playPause"), { locked = true, desc = "Pause" })
-tp.bind("XF86AudioStop", tp.dsp.spawn("tam-shell media stop"), { locked = true, desc = "Stop" })
 
 -- Dictation (voxtype).
 tp.bind("Meta+Ctrl+x", tp.dsp.spawn("voxtype record toggle"), { desc = "Toggle dictation" })

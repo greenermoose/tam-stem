@@ -1,11 +1,5 @@
 #!/bin/bash
-# tam-restart-shell — restart the active managed Tamlinux shell and native dock.
-#
-# Only restarts when a managed shell or dock unit is already active, so the
-# command never starts a second shell outside a graphical session. When active,
-# restarting both units ensures live owner switches (quickshell <-> tam-dock)
-# activate tamlinux-dock.service from standby or return it to standby cleanly.
-if systemctl --user is-active --quiet tamlinux-shell.service ||
-   systemctl --user is-active --quiet tamlinux-dock.service; then
-  exec systemctl --user restart tamlinux-shell.service tamlinux-dock.service
+# Restart the managed native dock only when it is already running.
+if systemctl --user is-active --quiet tamlinux-dock.service; then
+  exec systemctl --user restart tamlinux-dock.service
 fi

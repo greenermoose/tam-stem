@@ -186,11 +186,7 @@ class SessionLauncherTests(unittest.TestCase):
         self.assertEqual(notes, [])
         # Verify systemd user unit contracts for session bring-up and cleanup.
         units = SOURCE.parent / "systemd/user"
-        shell_unit = (units / "tamlinux-shell.service").read_text()
-        self.assertIn("After=graphical-session.target\n", shell_unit)
-        self.assertIn("PartOf=graphical-session.target\n", shell_unit)
-        self.assertIn("ConditionEnvironment=WAYLAND_DISPLAY\n", shell_unit)
-        self.assertIn(",polkit,", shell_unit)
+        self.assertFalse((units / "tamlinux-shell.service").exists())
         monitor_unit = (units / "tamlinux-monitor-watch.service").read_text()
         self.assertIn("ConditionEnvironment=HYPRLAND_INSTANCE_SIGNATURE\n", monitor_unit)
         dock_unit = (units / "tamlinux-dock.service").read_text()
@@ -200,52 +196,12 @@ class SessionLauncherTests(unittest.TestCase):
         self.assertIn("Restart=on-failure\n", dock_unit)
         self.assertIn("WantedBy=graphical-session.target\n", dock_unit)
 
-    def test_surface_owner_resolution_and_dock_start(self):
-        owner_spec = importlib.util.spec_from_file_location(
-            "surface_owner", SOURCE.parent / "shell/host/surface_owner.py")
-        surface_owner = importlib.util.module_from_spec(owner_spec)
-        owner_spec.loader.exec_module(surface_owner)
-
-        dock_spec = importlib.util.spec_from_file_location(
-            "dock_start", SOURCE.parent / "shell/host/dock_start.py")
-        dock_start = importlib.util.module_from_spec(dock_spec)
-        dock_spec.loader.exec_module(dock_start)
-
+    def test_dock_start_ignores_legacy_owner_and_preserves_existing_settings(self):
         with tempfile.TemporaryDirectory() as temp:
             base = {"HOME": temp, "PATH": "/usr/local/bin:/usr/bin"}
-            # Default when neither env nor config file exists.
-            self.assertEqual(surface_owner.resolve_surface_owner(base), ("quickshell", "default", []))
-
-            # Config file selects tam-dock, ignoring blank lines and comments.
             owner_file = Path(temp) / ".config/tamlinux/shell/owner"
-            owner_file.parent.mkdir(parents=True, exist_ok=True)
-            owner_file.write_text("# surface owner\n\n  TAM-DOCK \n")
-            self.assertEqual(surface_owner.resolve_surface_owner(base), ("tam-dock", "config", []))
-
-            # Environment variable overrides config file.
-            env_override = dict(base, TAMLINUX_SURFACE_OWNER="quickshell")
-            self.assertEqual(surface_owner.resolve_surface_owner(env_override), ("quickshell", "env", []))
-
-            # Unknown environment value falls back safely to quickshell with a note.
-            bad_env = dict(base, TAMLINUX_SURFACE_OWNER="bogus")
-            owner, source, notes = surface_owner.resolve_surface_owner(bad_env)
-            self.assertEqual((owner, source), ("quickshell", "fallback"))
-            self.assertTrue(notes)
-
-            # Unknown config file value falls back safely to quickshell with a note.
-            owner_file.write_text("bogus\n")
-            owner, source, notes = surface_owner.resolve_surface_owner(base)
-            self.assertEqual((owner, source), ("quickshell", "fallback"))
-            self.assertTrue(notes)
-
-            # dock_start exits 0 cleanly when owner is quickshell (standby for Restart=on-failure).
-            owner_file.unlink()
-            res = subprocess.run(
-                [sys.executable, "-I", str(SOURCE.parent / "shell/host/dock_start.py")],
-                env=base, capture_output=True, text=True,
-            )
-            self.assertEqual(res.returncode, 0, res.stderr)
-            self.assertIn("standing by", res.stderr)
+            owner_file.parent.mkdir(parents=True)
+            owner_file.write_text("quickshell\n")
 
             # dock_start rejects relative TAMLINUX_DOCK executables when tam-dock is selected.
             res_rel = subprocess.run(
@@ -265,11 +221,10 @@ class SessionLauncherTests(unittest.TestCase):
                 "printf 'OMARCHY=%s\\n' \"${OMARCHY_STALE:-unset}\" >> \"$TEST_DOCK_LOG\"\n"
             )
             fake_dock.chmod(0o755)
-            owner_file.write_text("tam-dock\n")
             res_run = subprocess.run(
                 [sys.executable, "-I", str(SOURCE.parent / "shell/host/dock_start.py")],
                 env=dict(base, TAMLINUX_DOCK=str(fake_dock), TEST_DOCK_LOG=str(log_file),
-                         OMARCHY_STALE="old"),
+                         OMARCHY_STALE="old", TAMLINUX_SURFACE_OWNER="quickshell"),
                 capture_output=True, text=True,
             )
             self.assertEqual(res_run.returncode, 0, res_run.stderr)
@@ -277,8 +232,20 @@ class SessionLauncherTests(unittest.TestCase):
             self.assertIn("--menu-control\n", logged)
             self.assertIn(f"LAYOUT={temp}/.config/tamlinux/shell/layout.json\n", logged)
             self.assertIn("OMARCHY=unset\n", logged)
-            self.assertTrue((Path(temp) / ".config/tamlinux/shell/layout.json").is_file())
-            self.assertTrue((Path(temp) / ".config/tamlinux/shell/settings.json").is_file())
+            layout = owner_file.parent / "layout.json"
+            settings = owner_file.parent / "settings.json"
+            self.assertTrue(layout.is_file())
+            self.assertTrue(settings.is_file())
+            preserved = '{"version":1,"entries":{"fred.clock":{}}}\n'
+            settings.write_text(preserved)
+            rerun = subprocess.run(
+                [sys.executable, "-I", str(SOURCE.parent / "shell/host/dock_start.py")],
+                env=dict(base, TAMLINUX_DOCK=str(fake_dock), TEST_DOCK_LOG=str(log_file)),
+                capture_output=True, text=True,
+            )
+            self.assertEqual(rerun.returncode, 0, rerun.stderr)
+            self.assertEqual(settings.read_text(), preserved)
+            self.assertEqual(owner_file.read_text(), "quickshell\n")
 
     def test_session_environment_suppresses_quickshell_surfaces_for_tam_dock(self):
         spec = importlib.util.spec_from_file_location(

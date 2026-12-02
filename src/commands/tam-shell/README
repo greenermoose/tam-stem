@@ -1,16 +1,15 @@
 PACKAGED DESKTOP HELPERS
 
-tam-shell sends a bounded IPC call to the running Tamlinux shell. It resolves
-the managed shell symlink to the same immutable path used by session startup;
--q makes an unavailable host/target/method a quiet best-effort result.
-TAMLINUX_SHELL_DIR overrides the default XDG data path and
-TAMLINUX_SHELL_IPC_TIMEOUT overrides the two-second IPC deadline.
+tam-shell sends bounded menu, bar and panel IPC calls to the running
+tam-dock. Use -q for best-effort calls. TAMLINUX_DOCK selects an executable
+for development trials and TAMLINUX_SHELL_IPC_TIMEOUT overrides the
+two-second IPC deadline.
 
 The command package also delivers this direct desktop dependency chain:
 
   Command: tam-shell
   Behavior: IPC to an already running shell; does not launch it
-  Dependencies: Quickshell qs, coreutils, grep
+  Dependencies: tam-dock, coreutils, grep
 
   Command: tam-menu-select
   Behavior: Show options and return the chosen label
@@ -44,9 +43,7 @@ The command package also delivers this direct desktop dependency chain:
   Dependencies: coreutils, util-linux, UWSM uwsm-app, xdg-terminal-exec,
   selected terminal
 
-Nix delivery wraps these helpers with their own package's command directory
-and declared runtime tools. Quickshell, UWSM, terminal integration and
-authorization remain independent host prerequisites. The agent launcher uses
+The agent launcher uses
 the user's ${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/defaults/agent; it picks
 no agent automatically. Agent-specific software and optional launch adapters
 must be declared when those choices are enabled. The default-agent setter is
