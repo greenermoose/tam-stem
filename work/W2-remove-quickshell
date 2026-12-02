@@ -1,0 +1,31 @@
+W2 REMOVE QUICKSHELL AND DUPLICATE PLUGINS
+
+Date: 2026-12-01
+AI harness: agy 1.5.21
+AI model: gemini-4-neon-medium
+Commits: follow-up removal commit on dev
+
+GUIDANCE
+
+  Fred: "We no longer want to use Quickshell at all. Consider tam-dock
+  and make sure you're not duplicating code that should go in that repo
+  instead of tam-stem."
+
+DONE
+
+  - Removed all .qml, qmldir, and QML JS files from tam-stem.
+  - Removed the six replaced plugins (fred.workspaces, fred.sysinfo,
+    fred.tides, fred.weather, fred.agents, fred.tamversion),
+    tam-qmlcache-purge, tam-plugin, and all Quickshell probes/tests.
+  - Retained only non-QML helpers and data still read by tam-dock
+    (fred.clock fetch/manage scripts, fred.keyboard layouts JSON,
+    fred.monitor helper scripts, and shell/host/ Python helpers).
+  - Updated test_product_install.py to assert zero .qml files.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Pin tam-stem 0.2.0 in tamlinux/components.lock and wire tam-bud.

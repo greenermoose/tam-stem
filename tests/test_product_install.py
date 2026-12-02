@@ -36,8 +36,11 @@ class StemInstall(unittest.TestCase):
             self.assertFalse((stage / "home").exists())
             for name in ("tam-menu", "tam-hyprland-session", "tam-pane-session", "tam-desktop", "tam-protocol-shadow"):
                 self.assertTrue(os.access(root / "bin" / name, os.X_OK), name)
-            self.assertTrue((root / "share/tamlinux/shell/shell.qml").is_file())
-            self.assertTrue((root / "share/tamlinux/plugins/fred.clock/manifest.json").is_file())
+            self.assertTrue((root / "share/tamlinux/shell/host/dock_start.py").is_file())
+            self.assertTrue((root / "share/tamlinux/plugins/fred.clock/fetch-events.py").is_file())
+            self.assertTrue((root / "share/tamlinux/plugins/fred.keyboard/layouts/index.json").is_file())
+            self.assertTrue((root / "share/tamlinux/plugins/fred.monitor/fred-monitor-state").is_file())
+            self.assertFalse(list(root.rglob("*.qml")))
             self.assertTrue((root / "share/tamlinux/native/defaults/origins.json").is_file())
             self.assertTrue(os.access(root / "share/tamlinux/native/hyprland-reload-guard", os.X_OK))
             self.assertEqual((root / "share/tamlinux/README").read_bytes(),

@@ -1,8 +1,10 @@
 TAM-STEM - THE TAMLINUX WORKSTATION COMMANDS AND DESKTOP STEM
 
-tam-stem holds the workstation commands, standalone C utilities, desktop
-shell, fred.* plugins, session wiring, themes, and shared assets that
-tam-bud grows onto a rootstock according to the pins in tamlinux.
+tam-stem holds the workstation commands, standalone C utilities, session
+wiring, themes, shared assets, and non-UI helper scripts that tam-bud
+grows onto a rootstock according to the pins in tamlinux. The desktop
+bar, widgets, and menus live in tam-dock (native C17 + tam-atom; no
+Quickshell or QML).
 
 Follows the tam-idol 1.5.1 standard.
 
@@ -24,8 +26,8 @@ WHERE THINGS ARE
 
   src/commands/    workstation CLI commands (native C and scripts),
                    including tam-file-select and tam-journal
-  src/desktop/     Quickshell shell, fred.* plugins, session launchers,
-                   themes, menus, assets, skills, and install-stem.py
+  src/desktop/     session launchers, themes, menus, assets, skills,
+                   install-stem.py, and non-QML helpers used by tam-dock
   src/share/       shared console and nftables templates
   tools/           desktop and QML runtime audit scripts
   tests/           command, tool, install, and headless desktop suites
