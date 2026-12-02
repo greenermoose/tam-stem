@@ -1,0 +1,23 @@
+W5 RETIRE PLUGIN CLI
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Updated the packaged widget helper README for the native dock.
+  - All five stem installation tests passed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Advance the tam-pane and tam-dock session cutover.

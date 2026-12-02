@@ -1,27 +1,12 @@
 WHATNOW
 
-What tam-stem is doing now and what comes next. Read this first; revise
-it at the end of every session (work/README-work).
-
-Updated: 2026-12-02, with W4
-
-
 STATE
 
-  W4 removes the test fixture for the retired QML cache purge command.
-  Both the desktop-helper and display-power suites pass.
-
-  W3 adds five-minute display blanking to the packaged tam-pane config
-  and routes idle suspend through the Stay Awake and logind checks.
-
-  0.2.0 on dev (W2): removed all Quickshell UI, QML files, and replaced
-  fred.* QML plugins so nothing duplicates tam-dock. Kept only the
-  non-QML helpers and data still called by tam-dock (fetch-events.py,
-  manage-event.py, keyboard layouts JSON, fred-monitor-* helpers, and
-  shell/host/ Python helpers).
-
+  tam-stem 0.2.0 supplies desktop commands, session integration, and
+  shared helpers for the native dock. W5 documents the retained clock,
+  keyboard and monitor resources. W3 added tam-pane idle power and W4
+  removed the old QML cache test fixture.
 
 NEXT
 
-  1. Pin tam-stem in tamlinux/components.lock and verify full scion
-     growth through tam-bud.
+  1. Advance the tam-pane and tam-dock session cutover.
