@@ -2,12 +2,9 @@
 
 # Suspend the system, unless the Stay Awake switch is engaged.
 #
-# tam-toggle-idle and the Tamlinux shell write this state file when Stay Awake
-# is turned on, and the shell's idle service skips idle locking
-# while it exists. hypridle has
-# no knowledge of that flag, so honor it here to keep one toggle in charge of
-# all idle behavior.
-#
+# tam-toggle-idle and the Tamlinux shell write the same Stay Awake marker.
+# The compositor runs this helper only for automatic sleep.
+
 # suspend-then-hibernate: suspend to RAM now, arm the RTC wake alarm, and after
 # the native host's HibernateDelaySec wake just long enough to hibernate to its configured swap.
 # Timeout, swap, RTC and hibernation support are native host policy. If the hibernate
@@ -84,15 +81,34 @@ case "${1:-}" in
     ;;
 esac
 
-[[ -f $STATE_FILE ]] && exit 0
+idle_allowed() {
+  [[ -f $STATE_FILE ]] && return 1
+  local mode flags
+  for mode in BlockInhibited BlockWeakInhibited; do
+    if ! flags="$(busctl get-property org.freedesktop.login1 /org/freedesktop/login1 \
+      org.freedesktop.login1.Manager "$mode")"; then
+      return 1
+    fi
+    if [[ $flags =~ ^s\ \"([a-z:-]*)\"$ ]]; then
+      [[ :${BASH_REMATCH[1]}: == *:idle:* ]] && return 1
+    else
+      printf 'Unexpected logind inhibitor property %s\n' "$mode" >&2
+      return 1
+    fi
+  done
+  return 0
+}
 
-# Hibernate only where logind says it can. A host with no disk swap (zram only)
-# answers "na", and suspend-then-hibernate would then refuse outright ("Not
-# enough suitable swap space for hibernation"), so the machine never slept.
+idle_allowed || exit 0
+
+# Hibernate only when logind reports that it is available. A machine with
+# zram alone can still use ordinary suspend.
 can="$(busctl call org.freedesktop.login1 /org/freedesktop/login1 \
   org.freedesktop.login1.Manager CanSuspendThenHibernate 2>/dev/null)"
+sleep_action=suspend
 if [[ $can == 's "yes"' ]]; then
   capture_hibernate_preflight || true
-  exec systemctl suspend-then-hibernate
+  sleep_action=suspend-then-hibernate
 fi
-exec systemctl suspend
+idle_allowed || exit 0
+exec systemctl --check-inhibitors=yes "$sleep_action"

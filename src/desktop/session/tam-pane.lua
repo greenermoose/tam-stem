@@ -351,6 +351,17 @@ tp.on("startup", function()
   tp.spawn("tam-powerprofiles-set autodetect")
 end)
 
+-- The packaged desktop blanks after five minutes. Hosts may opt into sleep.
+if tp.idle_power then
+  tp.idle_power{
+    blank_after = 300,
+    suspend_command = "/usr/bin/tamlinux/tam-suspend-unless-stay-awake",
+  }
+  if tp.config_dir and tp.config_dir ~= "" then
+    tp.include(tp.config_dir .. "/tamlinux/tam-pane/idle.lua", true)
+  end
+end
+
 -- Load active theme border colors, managed monitor overrides, personal
 -- ~/.config/tam-pane/init.lua, and tam-macro generated bindings. All re-run
 -- cleanly on every live reload.

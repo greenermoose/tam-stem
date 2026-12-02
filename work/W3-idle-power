@@ -1,0 +1,28 @@
+NATIVE IDLE POWER
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Commits: This commit
+Continues: W2
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Add screen blanking and suspending to tam-pane"
+  Fred: "Implement the plan."
+
+DONE
+
+  Added five-minute display blanking and a host override include. The
+  sleep-choice stub suite and the two focused Stay Awake tests passed.
+
+WHAT FAILED
+
+  The full display-helper suite fixture still references the removed
+  tam-qmlcache-purge. The two affected tests passed with minimal staging.
+
+HANDOFF
+
+  Hardware acceptance awaits a Tamlinux Test. Verify actual display
+  power, suspend, and wake by keyboard or pointer.

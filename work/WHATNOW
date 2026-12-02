@@ -3,10 +3,13 @@ WHATNOW
 What tam-stem is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-01, with W2
+Updated: 2026-12-02, with W3
 
 
 STATE
+
+  W3 adds five-minute display blanking to the packaged tam-pane config
+  and routes idle suspend through the Stay Awake and logind checks.
 
   0.2.0 on dev (W2): removed all Quickshell UI, QML files, and replaced
   fred.* QML plugins so nothing duplicates tam-dock. Kept only the
