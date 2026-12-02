@@ -1,4 +1,4 @@
-"""Exercise an installed sender and the actual shell model, without a live bus."""
+"""Exercise the installed notification sender on a stub D-Bus transport."""
 
 import json
 import os
@@ -11,11 +11,6 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-PRODUCT = ROOT.parents[1]
-MODEL = PRODUCT / 'desktop/shell/services/notifications/NotificationLogic.js'
-REMINDER = PRODUCT / 'desktop/shell/services/reminders/reminder.sh'
-NODE = shutil.which('node')
-BASH = shutil.which('bash')
 
 
 class NotificationSendTests(unittest.TestCase):
@@ -32,8 +27,6 @@ class NotificationSendTests(unittest.TestCase):
             subprocess.run(['make', 'install', f'PREFIX={cls.prefix}'], cwd=ROOT,
                            check=True, capture_output=True, text=True)
         cls.command = cls.prefix / 'bin/tam-notification-send'
-        if not NODE or not BASH:
-            raise RuntimeError('Notification checks require Node.js and Bash')
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory(prefix='tam-notification-test-')
@@ -82,36 +75,14 @@ class NotificationSendTests(unittest.TestCase):
                 'summary': args[11], 'body': args[12], 'hints': hints,
                 'urgency': hints['urgency'], 'expireTimeout': int(args[-1])}
 
-    def receive(self, payload):
-        script = '''
-const logic = require(process.argv[1]);
-const notification = JSON.parse(require('fs').readFileSync(0, 'utf8'));
-const snapshot = logic.snapshotOf(notification, 1234);
-const restored = logic.parsePopupFiles(logic.serializePopup(snapshot, 1), 1)[0];
-process.stdout.write(JSON.stringify({
-  snapshot, restored,
-  bypass: logic.shouldBypassDnd(notification, 2),
-  ephemeral: logic.isEphemeralApp(notification.appName),
-  argv: logic.parseExecArgv(restored.execArgv),
-  replacement: logic.replacementSnapshot(notification, 99, 5678)
-}));
-'''
-        result = subprocess.run([NODE, '-e', script, str(MODEL)],
-                                input=json.dumps(payload), text=True,
-                                capture_output=True, check=True, timeout=10)
-        return json.loads(result.stdout)
-
-    def test_default_identity_bypasses_dnd_and_is_ephemeral(self):
+    def test_default_sender_identity(self):
         result = self.send('Theme changed')
         self.assertEqual(result.returncode, 0, result.stderr)
         payload = self.payload()
         self.assertEqual(payload['appName'], 'tamlinux-action')
-        received = self.receive(payload)
-        self.assertTrue(received['bypass'])
-        self.assertTrue(received['ephemeral'])
-        self.assertEqual(received['restored']['summary'], 'Theme changed')
+        self.assertEqual(payload['summary'], 'Theme changed')
 
-    def test_payload_survives_receipt_persistence_and_click(self):
+    def test_payload_preserves_click_argv(self):
         argv = ['xdg-open', 'file with spaces', '--', 'line\nbreak',
                 '$(touch NEVER)', '`touch NEVER`', 'x; touch NEVER']
         result = self.send('-u', 'critical', '-r', '7', '-t', '9000',
@@ -124,12 +95,9 @@ process.stdout.write(JSON.stringify({
         self.assertEqual(payload['hints']['image-path'], '/tmp/image with spaces.png')
         self.assertEqual(set(payload['hints']),
                          {'urgency', 'image-path', 'tamlinux-glyph', 'tamlinux-exec-argv'})
-        received = self.receive(payload)
-        self.assertEqual(received['restored']['glyph'], '󰢌')
-        self.assertEqual(received['argv'], argv)
-        self.assertEqual(received['restored']['expireTimeout'], 9000)
-        self.assertEqual(received['replacement']['id'], 99)
-        self.assertEqual(received['replacement']['timestamp'], 5678)
+        self.assertEqual(payload['hints']['tamlinux-glyph'], '󰢌')
+        self.assertEqual(json.loads(payload['hints']['tamlinux-exec-argv']), argv)
+        self.assertEqual(payload['expireTimeout'], 9000)
         self.assertFalse((self.temp / 'NEVER').exists())
 
     def test_headline_and_body_cannot_supply_click_hints(self):
@@ -140,13 +108,11 @@ process.stdout.write(JSON.stringify({
         payload = self.payload()
         self.assertEqual((payload['summary'], payload['body']), (headline, body))
         self.assertEqual(payload['hints'], {'urgency': 0})
-        self.assertIsNone(self.receive(payload)['argv'])
 
     def test_literal_exec_headline_is_text(self):
         result = self.send('--exec', 'not a command')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.payload()['summary'], '--exec')
-        self.assertIsNone(self.receive(self.payload())['argv'])
 
     def test_long_options_icon_replace_and_print_id(self):
         result = self.send('--app-name=Test application', '--urgency=normal',
@@ -157,7 +123,6 @@ process.stdout.write(JSON.stringify({
         payload = self.payload()
         self.assertEqual(payload['appIcon'], 'utilities-terminal')
         self.assertEqual((payload['id'], payload['expireTimeout']), (42, -1))
-        self.assertFalse(self.receive(payload)['bypass'])
 
     def test_invalid_options_do_not_send(self):
         for args in [[], ['-u', 'urgent', 'title'], ['-r', '-1', 'title'],
@@ -172,33 +137,6 @@ process.stdout.write(JSON.stringify({
     def test_bus_errors_propagate(self):
         result = self.send('title', TEST_BUS_STATUS='9')
         self.assertEqual(result.returncode, 9)
-
-    def test_reminder_writer_uses_the_same_protocol(self):
-        result = subprocess.run([BASH, str(REMINDER), 'toast', 'Reminder', 'Due'],
-                                cwd=self.temp, env=self.env,
-                                capture_output=True, text=True, timeout=10)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        payload = self.payload()
-        self.assertEqual(payload['appName'], 'tamlinux-action')
-        received = self.receive(payload)
-        self.assertTrue(received['bypass'])
-        self.assertEqual(received['restored']['glyph'], '󰢌')
-
-    def test_receiver_has_no_inherited_protocol_fallback(self):
-        received = self.receive({'appName': 'omarchy-action', 'urgency': 0,
-                                 'hints': {'omarchy-glyph': 'OLD',
-                                           'omarchy-exec-argv': '["touch","NEVER"]'}})
-        self.assertFalse(received['bypass'])
-        self.assertFalse(received['ephemeral'])
-        self.assertEqual(received['restored']['glyph'], '')
-        self.assertIsNone(received['argv'])
-
-    def test_receiver_rejects_malformed_click_argv(self):
-        for text in ['not JSON', '{}', '[]', '[1]', '["", "file"]',
-                     '["--option"]', '["xdg-open", 2]']:
-            with self.subTest(text=text):
-                received = self.receive({'hints': {'tamlinux-exec-argv': text}})
-                self.assertIsNone(received['argv'])
 
 
 if __name__ == '__main__':

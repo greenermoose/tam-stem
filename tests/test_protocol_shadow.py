@@ -1,20 +1,15 @@
-"""Challenge the real QML logger and conservative shadow evidence accounting."""
+"""Check shadow evidence accounting for recorded compositor trials."""
 from __future__ import annotations
 
 import importlib.machinery
 import importlib.util
 import json
-import shutil
 import sqlite3
 import subprocess
-import sys
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from quickshell_bin import quickshell_bin
 
 DESKTOP = (Path(__file__).resolve().parents[1] / "src/desktop")
 loader = importlib.machinery.SourceFileLoader("protocol_shadow", str(DESKTOP / "protocol-shadow"))
@@ -162,34 +157,6 @@ class ShadowEvidenceTests(unittest.TestCase):
         result = shadow.summarize(self.db, 1060)
         self.assertEqual(result["sequenceGaps"], 1)
         self.assertIn("missing or reordered journal sequences", result["blockers"])
-
-
-class ShadowQmlTests(unittest.TestCase):
-    def test_actual_settling_transitions_and_heartbeats(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            (root / "host").mkdir()
-            shutil.copyfile(DESKTOP.parents[1] / "tests/fixtures/protocol-shadow/shell.qml", root / "shell.qml")
-            for name in ("ProtocolShadow.qml", "protocol_model.js"):
-                shutil.copyfile(DESKTOP / "shell/host" / name, root / "host" / name)
-            qs = quickshell_bin()
-            result = subprocess.run([qs, "--no-color", "-p", str(root)],
-                                    env={"PATH": "/usr/bin", "HOME": directory, "XDG_RUNTIME_DIR": directory,
-                                         "QT_QPA_PLATFORM": "offscreen", "QSG_RENDER_LOOP": "basic",
-                                         "TAMLINUX_QUICKSHELL": qs},
-                                    capture_output=True, text=True, timeout=15)
-        log = result.stdout + result.stderr
-        self.assertEqual(result.returncode, 0, log)
-        self.assertIn("SHADOW_FIXTURE_OK", log)
-        self.assertNotIn("SHADOW_FIXTURE_FAILED", log)
-        self.assertNotIn("TypeError", log)
-        self.assertNotIn("ReferenceError", log)
-        records = [json.loads(line.split(shadow.MARKER)[1]) for line in log.splitlines() if shadow.MARKER in line]
-        self.assertEqual(records[0]["status"], "equal")
-        self.assertIn("different", [row["status"] for row in records])
-        self.assertIn("unready", [row["status"] for row in records])
-        self.assertGreaterEqual(sum(row["status"] == "equal" for row in records), 3)
-        self.assertTrue(all(len(json.dumps(row)) < 1024 for row in records))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,33 @@
+W10 NATIVE TEST SUITE CLEANUP
+
+Date: 2026-12-02
+AI harness: agy 1.5.22 (continued from codex 0.173.0)
+AI model: gemini-4-neon-medium (continued from gpt-6.2-sol)
+
+GUIDANCE
+
+  Fred: "Complete all the planned work for Tamlinux 0.7.14, then package
+  up Tamlinux 0.7.14. On slowhp, test Tamlinux 0.7.14."
+
+  Fred: "codex has run out of tokens as it was working on Tamlinux
+  0.7.14. Examine its session to understand what it was doing, then take
+  over its work claims, and carry on."
+
+DONE
+
+  - Removed retired Quickshell UI tests and obsolete assertions across
+    tests/ and tam-notification-send/tests/test_notification_send.py.
+  - Added a check target to src/commands/tam-file-select/Makefile.
+  - Stubbed tam-system-sleep-lock in
+    tam-suspend-unless-stay-awake/tests/test-sleep-choice.sh so the test
+    does not invoke host hyprlock or leave core dumps.
+  - Verified tam-file-select, tam-monitor, tam-notification-send,
+    tam-suspend-unless-stay-awake, and the clean-clone check-all suite.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Pin this revision in Tamlinux 0.7.14 and run the slowhp Test.

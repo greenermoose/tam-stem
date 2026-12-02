@@ -4,10 +4,11 @@ STATE
 
   The graphical launcher uses a systemd user scope and target. The new
   Tamlinux capture portal uses the compositor grant and PipeWire.
-  Isolated backend and session checks are recorded in W9.
+  Retired Quickshell tests were removed and the sleep-choice test stubs
+  the lock helper (W10).
 
 NEXT
 
-  1. Prove physical VT handoff, consent, browser sharing and relogin
-     on the first approved Arch Test.
+  1. Pin this revision in Tamlinux 0.7.14 and prove physical VT handoff,
+     consent, browser sharing and relogin on the slowhp Test.
   2. Keep wlroots active until the later compositor P6 milestones pass.

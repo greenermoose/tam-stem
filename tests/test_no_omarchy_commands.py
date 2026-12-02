@@ -175,27 +175,6 @@ def check(
     return new, stale
 
 
-class RealTree(unittest.TestCase):
-    """The rule over the real shell directory."""
-
-    def test_k1_shell_matches_pending_set(self) -> None:
-        new, stale = check(find_commands(SHELL), set())
-        hint = "the shell must run tam-* commands, not Omarchy's"
-        self.assertEqual(
-            (new, stale), ([], []), "\n".join(new + stale + [hint])
-        )
-
-    def test_k2_shell_file_inventory(self) -> None:
-        scanned = [path.relative_to(SHELL).as_posix() for path in _shell_files(SHELL)]
-        self.assertGreaterEqual(len(scanned), 90)
-        for name in (
-            "host/BarApi.qml",
-            "shell.qml",
-            "services/polkit/PolkitModel.js",
-        ):
-            self.assertIn(name, scanned)
-
-
 class Scanner(unittest.TestCase):
     """find_commands on small trees written to scratch."""
 

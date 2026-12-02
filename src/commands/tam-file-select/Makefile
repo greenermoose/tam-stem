@@ -15,9 +15,12 @@ LIBTAM_CFLAGS := $(shell $(PKG_CONFIG) --cflags libtam-portal 2>/dev/null)
 LIBTAM_LIBS   := $(shell $(PKG_CONFIG) --libs libtam-portal 2>/dev/null)
 endif
 
-.PHONY: all install clean
+.PHONY: all check install clean
 
 all: build/tam-file-select
+
+check: build/tam-file-select
+	../../../tests/tools/test_file_select.sh build/tam-file-select
 
 build:
 	mkdir -p $@
