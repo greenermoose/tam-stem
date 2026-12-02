@@ -1,7 +1,6 @@
 """Installed helper chains with recorded host IPC/terminal/timezone boundaries."""
 
 import json
-import hashlib
 import os
 from pathlib import Path
 import shutil
@@ -20,7 +19,7 @@ NAMES = ['tam-shell', 'tam-menu-select', 'tam-menu-timezone', 'tam-agent',
          'tam-hw-match', 'tam-restart-audio', 'tam-osd',
          'tam-audio-output-volume', 'tam-audio-output-switch',
          'tam-cmd-present', 'tam-launch-tui', 'tam-notification-send',
-         'tam-qmlcache-purge', 'tam-restart-shell']
+         'tam-restart-shell']
 
 
 class DesktopHelpers(unittest.TestCase):
@@ -371,33 +370,6 @@ elif name == 'uwsm-app':
         for args in ((), ('42',), ('', 'microphone'), ('42', '')):
             self.assertNotEqual(self.run_command('tam-audio-input-set-default', *args).returncode, 0)
         self.assertFalse(self.log.exists())
-
-    def test_cache_purge_removes_only_selected_plugin_code_entries(self):
-        plugins = self.temp / 'plugins'
-        plugins.mkdir()
-        immutable = self.temp / 'immutable-plugin'
-        immutable.mkdir()
-        for name in ('Main.qml', 'file with spaces.js', 'module.mjs', 'README'):
-            (immutable / name).write_text('fixture')
-        (plugins / 'fred.demo').symlink_to(immutable, target_is_directory=True)
-        cache = self.temp / 'cache/quickshell/qmlcache'
-        cache.mkdir(parents=True)
-        code_entries = []
-        for source in (plugins / 'fred.demo').iterdir():
-            stem = hashlib.sha1(str(source).encode()).hexdigest()
-            for suffix in ('.qmlc', '.jsc'):
-                entry = cache / (stem + suffix)
-                entry.write_text('compiled fixture')
-                if source.suffix in ('.qml', '.js', '.mjs'):
-                    code_entries.append(entry)
-        unrelated = cache / 'unrelated.qmlc'
-        unrelated.write_text('another app')
-        result = self.run_command('tam-qmlcache-purge', '-q', str(plugins))
-        self.assertEqual((result.returncode, result.stdout), (0, ''), result.stderr)
-        self.assertTrue(unrelated.exists())
-        self.assertFalse(any(entry.exists() for entry in code_entries))
-        self.assertEqual(len(list(cache.iterdir())), 3)  # Unrelated and two non-code entries.
-        self.assertTrue((immutable / 'Main.qml').exists())
 
     def test_shell_restart_does_not_start_inactive_units(self):
         result = self.run_command('tam-restart-shell')

@@ -3,10 +3,13 @@ WHATNOW
 What tam-stem is doing now and what comes next. Read this first; revise
 it at the end of every session (work/README-work).
 
-Updated: 2026-12-02, with W3
+Updated: 2026-12-02, with W4
 
 
 STATE
+
+  W4 removes the test fixture for the retired QML cache purge command.
+  Both the desktop-helper and display-power suites pass.
 
   W3 adds five-minute display blanking to the packaged tam-pane config
   and routes idle suspend through the Stay Awake and logind checks.

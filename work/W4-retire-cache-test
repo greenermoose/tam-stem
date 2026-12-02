@@ -1,0 +1,17 @@
+RETIRE THE QML CACHE TEST
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Commits: This commit
+Continues: W3
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Is tam-qmlcache-purge still a poroblem?"
+
+DONE
+
+  Removed the test and fixture entry for the command retired with QML.
+  The desktop-helper suite passed 45 tests and display power passed 18.
