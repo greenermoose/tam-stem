@@ -88,6 +88,20 @@ def install(
 
     for name in ("shell", "session", "skills", "browser", "assets", "plugins", "native"):
         tree(f"src/desktop/{name}", f"share/tamlinux/{name}")
+    # Historical provider sources stay available in the checkout.
+    for relative in (
+        "session/hypr", "session/Hyprland", "session/entry.lua",
+        "session/start", "session/providers.json", "session/origins.json",
+        "shell/host/session_start.py", "shell/host/surface_owner.py",
+        "native/providers/display",
+        "native/integration/50-tamlinux-hyprland-pause.hook",
+        "native/integration/50-tamlinux-hyprland-resume.hook",
+    ):
+        path = data / relative
+        if path.is_dir() and not path.is_symlink():
+            shutil.rmtree(path)
+        else:
+            path.unlink(missing_ok=True)
     tree("src/share/nftables", "share/tamlinux/nftables")
     tree("src/share/console", "share/tamlinux/console")
     tree("src/desktop/user-defaults/bash", "share/tamlinux/user-defaults/bash")
@@ -96,20 +110,13 @@ def install(
     file("src/desktop/user-defaults/LICENSE-bash", "share/tamlinux/user-defaults/LICENSE-bash")
     file("src/desktop/README", "share/tamlinux/README")
     file("src/desktop/menu/default.jsonc", "share/tamlinux/menu/default.jsonc")
-    file(
-        "src/commands/tam-hyprland-reload-guard/tam-hyprland-reload-guard",
-        "share/tamlinux/native/hyprland-reload-guard",
-        0o755,
-    )
     for src, name in (
-        ("src/desktop/session/start", "tam-hyprland-session"),
         ("src/desktop/session/tam-pane-session", "tam-pane-session"),
         ("src/desktop/session/desktop", "tam-desktop"),
         ("src/desktop/menu/tam-menu", "tam-menu"),
         ("src/desktop/protocol-shadow", "tam-protocol-shadow"),
     ):
         file(src, f"bin/{name}", 0o755)
-    (data / "session/Hyprland").chmod(0o755)
 
     version = cultivar_version.strip() or (source / "VERSION").read_text().strip()
     cultivar = cultivar_name.strip() or "Development"
@@ -164,7 +171,7 @@ def install(
         units = root / "share/systemd" / scope
         units.mkdir(parents=True, exist_ok=True)
         for template in sorted(src_units.glob("*")):
-            if template.is_file():
+            if template.is_file() and template.name != "tamlinux-monitor-watch.service":
                 (units / template.name).write_text(template.read_text().replace("@PREFIX@", prefix))
 
 

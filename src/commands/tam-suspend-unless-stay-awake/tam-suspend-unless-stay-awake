@@ -111,4 +111,6 @@ if [[ $can == 's "yes"' ]]; then
   sleep_action=suspend-then-hibernate
 fi
 idle_allowed || exit 0
+tam-system-sleep-lock || exit $?
+idle_allowed || exit 0
 exec systemctl --check-inhibitors=yes "$sleep_action"

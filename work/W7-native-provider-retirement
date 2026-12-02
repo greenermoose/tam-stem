@@ -1,0 +1,20 @@
+W7 RETIRE LEGACY PROVIDERS AND LOCK BEFORE SLEEP
+
+Date: 2026-12-02
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Commits: This record's commit.
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Native session only. Retired the packaged legacy launch and update hooks,
+and added a graphical-session logind delay inhibitor for native locking.
+
+HANDOFF
+
+  Verify the exact staged cultivar and its rollback.

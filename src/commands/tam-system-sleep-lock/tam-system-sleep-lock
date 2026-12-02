@@ -161,7 +161,9 @@ report_unsecured() {
 # Request the lock before touching monitor state, so a stuck Hyprland IPC call
 # cannot consume the window before hyprlock has begun securing the session.
 request_lock
-sync_clamshell
+if (( ! USING_TAM_PANE )); then
+  sync_clamshell
+fi
 
 # The trailing sleep can overshoot the deadline by one interval, which is well
 # inside the reserve derive_budget_ms already held back for logind.

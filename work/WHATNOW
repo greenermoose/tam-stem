@@ -2,10 +2,9 @@ WHATNOW
 
 STATE
 
-  tam-stem 0.2.1 starts the native tam-dock session by default.
-  W6 removes the packaged Quickshell service and stock actions that
-  still need it.
+  Retire legacy providers and lock before sleep. See W7-native-provider-retirement.
 
 NEXT
 
-  1. Prove the pinned cultivar on an isolated install before live Test.
+  1. Verify the exact 0.7.11 grow and rollback.
+  2. Bind the delivery to the approved live Test target.

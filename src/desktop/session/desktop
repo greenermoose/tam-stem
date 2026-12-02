@@ -3,11 +3,10 @@
 set -eu
 if [ "$#" -eq 1 ] && { [ "$1" = "--help" ] || [ "$1" = "-h" ]; }; then
   printf '%s\n' \
-    'Usage: tam-desktop [tam-pane|hyprland]' \
+    'Usage: tam-desktop [tam-pane]' \
     'Start the installed Tamlinux desktop from your local text login.' \
     '  tam-desktop           Start the default desktop (tam-pane)' \
-    '  tam-desktop tam-pane  Start the tam-pane session (alias: pane)' \
-    '  tam-desktop hyprland  Start the Hyprland recovery session'
+    '  tam-desktop tam-pane  Start the tam-pane session (alias: pane)'
   exit 0
 fi
 bin_dir="$(dirname "$(readlink -f "$0")")"

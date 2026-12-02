@@ -119,6 +119,13 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
         self.assertEqual(self.run_command('tam-suspend-unless-stay-awake').returncode,0)
         self.assertFalse(self.calls('systemctl'))
         self.assertEqual(self.run_command('tam-toggle-idle','allow-idle').returncode,0)
+        self.env["PATH"] = f"{self.bin}:{self.prefix}/bin"
+        lock = self.bin / "tam-system-sleep-lock"
+        lock.write_text("#!/bin/sh\nexit 1\n")
+        lock.chmod(0o755)
+        self.assertNotEqual(self.run_command('tam-suspend-unless-stay-awake').returncode,0)
+        self.assertFalse(self.calls('systemctl'))
+        lock.write_text("#!/bin/sh\nexit 0\n")
         self.assertEqual(self.run_command('tam-suspend-unless-stay-awake').returncode,0)
         self.assertEqual(self.calls('systemctl')[-1]['args'],['--check-inhibitors=yes','suspend-then-hibernate'])
         self.assertEqual(self.run_command('tam-suspend-unless-stay-awake',TEST_CAN_HIBERNATE='s "na"').returncode,0)

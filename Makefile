@@ -3,7 +3,15 @@ PYTHON ?= python3
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
 
-NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open
+# These commands target the retired session. Keep the source for older deliveries.
+LEGACY_COMMANDS := tam-dev tam-hyprland-monitor-internal-mirror tam-hyprland-monitor-modeless \
+	tam-hyprland-monitor-watch tam-hyprland-reload-guard tam-hyprland-toggle \
+	tam-hyprland-toggle-disabled tam-hyprland-toggle-enabled tam-hyprland-window-gaps-toggle \
+	tam-hyprland-window-single-square-aspect-toggle
+INSTALL_COMMANDS := $(filter-out $(addprefix src/commands/,$(LEGACY_COMMANDS)), \
+	$(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile)))
+
+NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-sleep-watch
 
 .PHONY: all test clean install install-product install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
 
@@ -18,8 +26,7 @@ clean:
 	done
 
 install-commands: all
-	@set -e; for dir in src/commands/*; do \
-		test -f "$$dir/Makefile" || continue; \
+	@set -e; for dir in $(INSTALL_COMMANDS); do \
 		$(MAKE) -C "$$dir" install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"; \
 	done
 

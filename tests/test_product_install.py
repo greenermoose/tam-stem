@@ -34,7 +34,7 @@ class StemInstall(unittest.TestCase):
             root = stage / CURRENT.lstrip("/")
             self.assertFalse((stage / "etc").exists())
             self.assertFalse((stage / "home").exists())
-            for name in ("tam-menu", "tam-hyprland-session", "tam-pane-session", "tam-desktop", "tam-protocol-shadow"):
+            for name in ("tam-menu", "tam-pane-session", "tam-desktop", "tam-protocol-shadow"):
                 self.assertTrue(os.access(root / "bin" / name, os.X_OK), name)
             self.assertTrue((root / "share/tamlinux/shell/host/dock_start.py").is_file())
             self.assertTrue((root / "share/tamlinux/shell/host/dock-layout.json").is_file())
@@ -43,7 +43,9 @@ class StemInstall(unittest.TestCase):
             self.assertTrue((root / "share/tamlinux/plugins/fred.monitor/fred-monitor-state").is_file())
             self.assertFalse(list(root.rglob("*.qml")))
             self.assertTrue((root / "share/tamlinux/native/defaults/origins.json").is_file())
-            self.assertTrue(os.access(root / "share/tamlinux/native/hyprland-reload-guard", os.X_OK))
+            self.assertFalse((root / "share/tamlinux/native/hyprland-reload-guard").exists())
+            self.assertFalse((root / "bin/tam-hyprland-session").exists())
+            self.assertFalse((root / "share/tamlinux/shell/host/session_start.py").exists())
             self.assertEqual((root / "share/tamlinux/README").read_bytes(),
                              (SOURCE / "src/desktop/README").read_bytes())
             self.assertEqual((root / "share/tamlinux/plugins/README").read_bytes(),

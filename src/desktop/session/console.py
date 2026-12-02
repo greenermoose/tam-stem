@@ -13,16 +13,14 @@ import time
 COMPOSITORS = ("Hyprland", "tam-pane")
 DEFAULT_SESSION = "tam-pane"
 SESSION_ENDPOINTS = {
-    "hyprland": "tam-hyprland-session",
     "tam-pane": "tam-pane-session",
     "pane": "tam-pane-session",
 }
 USAGE = "\n".join((
-    "Usage: tam-desktop [tam-pane|hyprland]",
+    "Usage: tam-desktop [tam-pane]",
     "Start the installed Tamlinux desktop from your local text login.",
     "  tam-desktop           Start the default desktop (tam-pane)",
     "  tam-desktop tam-pane  Start the tam-pane session (alias: pane)",
-    "  tam-desktop hyprland  Start the Hyprland recovery session",
 ))
 
 
@@ -51,7 +49,7 @@ def resolve_endpoint(base, args):
     elif len(args) == 1 and args[0] in SESSION_ENDPOINTS:
         target = args[0]
     else:
-        raise ValueError("expected no arguments, 'hyprland', or 'tam-pane'; use --help")
+        raise ValueError("expected no arguments or 'tam-pane'; use --help")
     return Path(base) / SESSION_ENDPOINTS[target]
 
 
