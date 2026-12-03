@@ -2,6 +2,8 @@ WHATNOW
 
 STATE
 
+  W11 shares check and install rules across 199 Bash commands.
+
   The graphical launcher uses a systemd user scope and target. The new
   Tamlinux capture portal uses the compositor grant and PipeWire.
   Retired Quickshell tests were removed and the sleep-choice test stubs
