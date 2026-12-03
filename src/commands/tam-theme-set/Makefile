@@ -3,7 +3,7 @@ PREFIX ?= /usr/local
 check:
 	bash -n tam-theme-set
 	@if [ -z "$(TAM_CHECK_ALL)" ]; then \
-		python3 -B -m unittest discover -s ../../../tests -p test_theme_ownership.py -q; \
+		luajit ../../../tests/run.lua ../../../tests/test_theme_ownership.lua; \
 	fi
 	python3 -B -m unittest discover -s tests -p test_gtk4_adapter.py -q
 install:

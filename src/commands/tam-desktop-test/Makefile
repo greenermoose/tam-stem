@@ -4,8 +4,8 @@ PREFIX ?= /usr/local
 
 check:
 	@if [ -z "$(TAM_CHECK_ALL)" ]; then \
-		python3 -B -m unittest discover -s ../../../tests -p 'test_virtual_input.py' && \
-		python3 -B -m unittest discover -s ../../../tests -p 'test_desktop_battery.py'; \
+		luajit ../../../tests/run.lua ../../../tests/test_virtual_input.lua && \
+		luajit ../../../tests/run.lua ../../../tests/test_desktop_battery.lua; \
 	fi
 
 install:

@@ -50,11 +50,11 @@ uninstall:
 
 check-tools: tam-file-select tam-journal
 	$(MAKE) -C src/commands/tam-journal check
-	./tests/tools/test_file_select.sh src/commands/tam-file-select/build/tam-file-select
-	./tests/tools/test_man.sh src/commands/tam-journal/tam-journal.1
+	TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select luajit tests/run.lua tests/tools/test_file_select.lua
+	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 luajit tests/run.lua tests/tools/test_man.lua
 
 check-install:
-	$(PYTHON) -B -m unittest discover -s tests -p test_product_install.py -v
+	luajit tests/run.lua tests/test_product_install.lua
 
 test: check-tools check-install
 	./tests/check-all

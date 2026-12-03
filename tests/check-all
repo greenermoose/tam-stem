@@ -55,14 +55,16 @@ def clean_environment(environ, proofs=False):
     return env
 
 
+LUAJIT = shutil.which("luajit") or "luajit"
+
+
 def discover_units(clone):
     """Return (kind, name, directory, argv) for every unit in a checkout."""
     clone = Path(clone)
     units = []
-    for path in sorted((clone / "tests").glob("test_*.py")):
+    for path in sorted((clone / "tests").glob("test_*.lua")):
         units.append(("desktop", path.stem, clone,
-                      [sys.executable, "-B", "-m", "unittest", "discover", "-v",
-                       "-s", "tests", "-p", path.name]))
+                      [LUAJIT, "tests/run.lua", f"tests/{path.name}"]))
     for script in ("check-panels", "check-theme"):
         if (clone / "tests" / script).is_file():
             units.append(("check", script, clone, [f"tests/{script}"]))
@@ -339,7 +341,8 @@ def run_units(units, env, jobs):
     def dispatch(unit):
         key = (unit[0], unit[1])
         shards = SHARDED_UNITS.get(key)
-        if shards and jobs >= 4:
+        # Sharding lists test ids through unittest; Lua units run whole.
+        if shards and jobs >= 4 and any("unittest" in str(part) for part in unit[3]):
             return run_sharded_unittest(unit, env, min(shards, jobs))
         if key in COMPOSITOR_UNITS:
             with compositor_gate:
