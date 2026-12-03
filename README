@@ -13,7 +13,10 @@ BUILDING AND INSTALLING
   make                     build the native C commands (libtam required)
   make test                run command, tool, install, and desktop tests
   make install             install under $HOME/.local (or pass PREFIX=)
-  make uninstall           remove installed files from PREFIX
+
+For local trials, stage the install in a disposable DESTDIR. Grow manages
+removal of recorded scions. Stage tam-twig alongside tam-stem for a native
+dock session with the stock layout.
   make clean               remove build artifacts
 
 Set LIBTAM_PREFIX=<prefix> if libtam is installed outside pkg-config's

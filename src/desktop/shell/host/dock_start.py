@@ -48,19 +48,28 @@ def shell_version_notes(shell: Path = SHELL) -> str:
     return str(packaged) if packaged.is_file() else ""
 
 
+def default_layout() -> Path:
+    installed = HOST / "dock-layout.json"
+    if (HOST.parent.parent / "install-stem.py").is_file():
+        return HOST.parents[4] / "tam-twig/data/dock-layout.json"
+    return installed
+
+
 def initialize_defaults(environ: dict[str, str]) -> None:
     """Publish absent mutable defaults atomically, preserving existing files/links."""
     if not environ.get("HOME") and not environ.get("XDG_CONFIG_HOME"):
         raise ValueError("HOME or XDG_CONFIG_HOME is required for mutable defaults")
     config = config_home(environ) / "tamlinux" / "shell"
     layout = Path(environ.get("TAMLINUX_BAR_LAYOUT") or config / "layout.json")
-    defaults = [(config / "settings.json", '{"version": 1, "entries": {}}\n')]
-    defaults.append((layout, (HOST / "dock-layout.json").read_text()))
+    defaults = [(config / "settings.json", '{"version": 1, "entries": {}}\n'),
+                (layout, None)]
     if any(not target.is_absolute() for target, _ in defaults):
         raise ValueError("Mutable default destinations must be absolute")
     for target, contents in defaults:
         if target.exists() or target.is_symlink():
             continue
+        if contents is None:
+            contents = default_layout().read_text()
         target.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         descriptor, temporary = tempfile.mkstemp(prefix=".tamlinux-default-", dir=target.parent)
         try:

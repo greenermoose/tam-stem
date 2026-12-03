@@ -14,7 +14,7 @@ INSTALL_COMMANDS := $(filter-out $(addprefix src/commands/,$(LEGACY_COMMANDS)), 
 
 NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-sleep-watch
 
-.PHONY: all test clean install install-product install-capture-portal install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
+.PHONY: all test clean install uninstall install-product install-capture-portal install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
 
 all: $(NATIVE_COMMANDS)
 
@@ -44,9 +44,8 @@ install: install-commands install-data install-capture-portal
 install-product: install
 
 uninstall:
-	rm -rf "$(DESTDIR)$(PREFIX)/share/tamlinux"
-	rm -f "$(DESTDIR)$(PREFIX)/bin/tam-file-select" "$(DESTDIR)$(PREFIX)/bin/tam-journal"
-	rm -f "$(DESTDIR)$(PREFIX)/share/man/man1/tam-journal.1"
+	@printf '%s\n' 'tam-stem has no standalone uninstall. Grow manages recorded scion removal.' >&2
+	@exit 1
 
 check-tools: tam-file-select tam-journal
 	$(MAKE) -C src/commands/tam-journal check

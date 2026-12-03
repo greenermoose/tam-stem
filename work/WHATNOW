@@ -2,6 +2,9 @@ WHATNOW
 
 STATE
 
+  0.2.4 leaves recorded scion removal to Grow and gets the stock dock
+  layout from tam-twig.
+
   The tests use LuaJIT. W12 removes the retired Hyprland logging test
   and fixes the browser-policy fixture used for the restore check.
 

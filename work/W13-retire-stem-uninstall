@@ -1,0 +1,27 @@
+W13 RETIRE STEM UNINSTALL
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Do a code review of libtam, tam-bud, tam-stem, and tam-twig.
+  Look for code that has bugs, is in the wrong repo, and is poorly
+  structured. Prune and refactor so that the code base is easier to
+  understand and maintain."
+  Fred: "Implement the plan."
+
+DONE
+
+  - Retire the standalone uninstall recipe and old display checker.
+  - Keep the native launcher in Stem and load the layout from Twig.
+  - Product install tests and staged layout handoff passed.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  The changes are ready for local integration. See WHATNOW.
