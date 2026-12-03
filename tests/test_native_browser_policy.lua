@@ -122,6 +122,7 @@ T("unlisted root destination in journal is refused", function()
   doc.files[1].path = outside
   bp(([==[
 m.save(Path("MPATH"), json.loads('DOCJSON'))
+emit({"saved": True})
 ]==]):gsub("MPATH", manifest_path):gsub("DOCJSON", (H.json_encode(doc):gsub("%%", "%%%%"))))
   local r2 = bp(([==[
 import os as _os

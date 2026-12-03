@@ -1,0 +1,26 @@
+W12 RETIRE DISPLAY LOGGING TEST
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Check whether the tam-stem Lua migration has cleared the stale
+  Hyprland test, and finish the tam-twig headless smoke check." (excerpt)
+
+DONE
+
+  - Removed the test for the deleted Hyprland logging sink and patch.
+  - Made the migrated browser-policy fixture emit a result after saving
+    its intentionally invalid journal. The restore test checks that
+    the destination is still refused.
+
+FAILED
+
+  - The migrated suite still tried to compile and read retired files.
+  - The browser-policy driver rejected its silent save operation.
+
+HANDOFF
+
+  - Verify the full suite with the locked libtam development files.

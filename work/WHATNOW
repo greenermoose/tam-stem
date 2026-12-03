@@ -2,15 +2,14 @@ WHATNOW
 
 STATE
 
-  W11 shares check and install rules across 199 Bash commands.
+  The tests use LuaJIT. W12 removes the retired Hyprland logging test
+  and fixes the browser-policy fixture used for the restore check.
 
-  The graphical launcher uses a systemd user scope and target. The new
+  The graphical launcher uses a systemd user scope and target. The
   Tamlinux capture portal uses the compositor grant and PipeWire.
-  Retired Quickshell tests were removed and the sleep-choice test stubs
-  the lock helper (W10).
 
 NEXT
 
-  1. Pin this revision in Tamlinux 0.7.14 and prove physical VT handoff,
-     consent, browser sharing and relogin on the slowhp Test.
+  1. Verify this revision with the locked libtam development files for
+     Tamlinux 0.7.15.
   2. Keep wlroots active until the later compositor P6 milestones pass.
