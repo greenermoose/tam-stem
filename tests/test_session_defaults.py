@@ -1,5 +1,4 @@
-"""Evaluate the real Lua defaults with a recording compositor, never a live one."""
-import os
+"""Evaluate the session defaults with a recording harness, never a live one."""
 from pathlib import Path
 import shutil
 import subprocess
@@ -8,46 +7,6 @@ import unittest
 
 ROOT = (Path(__file__).resolve().parents[1] / "src/desktop") / 'session'
 LUA = shutil.which('lua')
-RECORDER = r'''
-local function record(name, value)
-  print(name .. "\t" .. tostring(value or ""))
-end
-local function dispatcher(path)
-  return setmetatable({}, {
-    __index = function(_, key) return dispatcher(path .. "." .. key) end,
-    __call = function(_, value) return { dispatcher = path, value = value } end,
-  })
-end
-hl = {
-  dsp = dispatcher("hl.dsp"),
-  env = function(name, value) record("ENV", name .. "=" .. value) end,
-  config = function(values)
-    if values.misc and values.misc.bell_sound then record("BELL", values.misc.bell_sound) end
-  end,
-  plugin = dispatcher("hl.plugin"),
-  curve = function(_) end, animation = function(_) end,
-  window_rule = function(_) end, layer_rule = function(_) end,
-  bind = function(key, action, options)
-    record("BIND", key .. "=" .. (type(action) == "table" and
-      (action.dispatcher == "hl.dsp.exec_cmd" and action.value or action.dispatcher) or "callback"))
-  end,
-  on = function(name, callback) if name == "hyprland.start" then callback() end end,
-  exec_cmd = function(command) record("EXEC", command) end,
-}
--- Never launch the real compositor binary: without XDG_RUNTIME_DIR it aborts
--- and dumps core, even for --version. Other commands keep the real io.popen.
-local real_popen = io.popen
-io.popen = function(command, ...)
-  if command:match("^%S*Hyprland%s") then
-    return {
-      read = function() return os.getenv("TEST_HYPRLAND_VERSION") or "" end,
-      close = function() return true end,
-    }
-  end
-  return real_popen(command, ...)
-end
-dofile(arg[1])
-'''
 
 
 @unittest.skipUnless(LUA, 'Lua interpreter unavailable')
@@ -91,62 +50,6 @@ class SessionDefaults(unittest.TestCase):
         self.assertEqual(env['XDG_SESSION_DESKTOP'], 'tam-pane')
         self.assertIn('TAM_PANE_SOCKET', env.get('UWSM_FINALIZE_VARNAMES', '').split())
         self.assertIn('TAM_PANE_SOCKET', env.get('UWSM_WAIT_VARNAMES', '').split())
-
-    def run_defaults(self, prepare=None, hyprland_version='Hyprland 0.56.2 built from branch v0.56.2'):
-        with tempfile.TemporaryDirectory() as temporary:
-            home = Path(temporary)
-            if prepare:
-                prepare(home)
-            recorder = home / 'record.lua'
-            recorder.write_text(RECORDER)
-            result = subprocess.run([LUA, str(recorder), str(ROOT / 'entry.lua')],
-                env={'PATH': str(Path(LUA).parent), 'HOME': str(home), 'XDG_CONFIG_HOME': str(home / 'config'),
-                                  'XDG_STATE_HOME': str(home / 'state'),
-                                  'TEST_HYPRLAND_VERSION': hyprland_version},
-                text=True, capture_output=True, timeout=10)
-            self.assertEqual(result.returncode, 0, result.stderr)
-            return result.stdout
-
-    def test_bell_is_muted_only_from_hyprland_0_57(self):
-        for version, muted in (('Hyprland 0.56.2 built from branch v0.56.2', False),
-                               ('Hyprland 0.57.0 built from branch v0.57.0', True),
-                               ('Hyprland 1.0.0 built from branch v1.0.0', True),
-                               ('', False)):
-            with self.subTest(version=version):
-                text = self.run_defaults(hyprland_version=version)
-                self.assertEqual('BELL\tnone' in text, muted)
-
-    def test_empty_state_has_retained_bindings_and_owned_session_environment(self):
-        text = self.run_defaults()
-        self.assertIn('BIND\tMETA + Q=hl.dsp.window.close', text)
-        self.assertIn('BIND\tMETA + RETURN=/usr/bin/tamlinux/tam-launch-terminal --tam-last', text)
-        self.assertIn('BIND\tPRINT=tam-capture-screenshot', text)
-        self.assertIn('ENV\tTAMLINUX_SESSION=1', text)
-        self.assertIn('EXEC\tuwsm finalize', text)
-        self.assertNotRegex(text, r'(?m)^EXEC\t[^\n]*\budiskie\b')
-        self.assertNotIn('OMARCHY_', text)
-        self.assertNotIn('/usr/share/omarchy', text)
-
-    def test_generated_theme_and_personal_override_are_applied(self):
-        def prepare(home):
-            theme = home / 'state/tamlinux/current/theme'
-            theme.mkdir(parents=True)
-            (theme / 'hyprland.lua').write_text('hl.env("THEME_TEST", "owned")\n')
-            overrides = home / 'config/tamlinux/hypr'
-            overrides.mkdir(parents=True)
-            (overrides / 'input.lua').write_text('hl.env("PERSONAL_TEST", "kept")\n')
-        text = self.run_defaults(prepare)
-        self.assertIn('ENV\tTHEME_TEST=owned', text)
-        self.assertIn('ENV\tPERSONAL_TEST=kept', text)
-
-    def test_owned_toggle_dropin_loads_and_legacy_input_lua_is_excluded(self):
-        def prepare(home):
-            toggles = home / 'state/tamlinux/toggles/hypr'
-            toggles.mkdir(parents=True)
-            (toggles / 'tensaku.lua').write_text('hl.env("TOGGLE_TEST", "owned")\n')
-            (toggles / 'touchpad-disabled.lua').write_text('error("legacy input must not run")\n')
-        text = self.run_defaults(prepare)
-        self.assertIn('ENV\tTOGGLE_TEST=owned', text)
 
     def test_tam_pane_session_defaults_evaluate_in_sandbox_contract(self):
         with tempfile.TemporaryDirectory() as temporary:

@@ -25,7 +25,7 @@ ENV_KEYS = {
     'EDITOR', 'TERMINAL', 'BROWSER', 'LIBGL_ALWAYS_SOFTWARE', 'GSK_RENDERER'
 }
 UNITS = ['tamlinux-shell.service',
-         'tam-crash-watch.service', 'tamlinux-monitor-watch.service',
+         'tam-crash-watch.service',
          'xdg-desktop-portal.service', 'xdg-desktop-portal-hyprland.service',
          'xdg-desktop-portal-gtk.service']
 PROPERTIES = ['LoadState', 'ActiveState', 'SubState', 'MainPID', 'FragmentPath',

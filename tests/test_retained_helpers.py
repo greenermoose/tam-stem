@@ -102,12 +102,6 @@ if name=='hyprctl':
         self.assertEqual(self.calls(), [['tam-hw-touchpad']])
         self.assertFalse((self.home / 'state/tamlinux/toggles/hypr/touchpad-disabled-name').exists())
 
-    def test_modeless_monitor_distinguishes_missing_modes_and_unanswered_query(self):
-        for data, expected in [('[]',1), ('[{"width":0,"height":0}]',0), ('malformed',2)]:
-            with self.subTest(data=data):
-                self.env['MONITORS']=data
-                self.assertEqual(self.run_helper('tam-hyprland-monitor-modeless').returncode, expected)
-
     def test_scaling_rejects_zero_or_untrusted_native_dimensions_before_dispatch(self):
         for width in [0, '1); evil()', 100000]:
             self.env['MONITORS']=json.dumps([{'focused':True,'name':'DP-1','width':width,

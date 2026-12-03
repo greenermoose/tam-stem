@@ -13,7 +13,7 @@ NAMES = '''tam-settings-preserve tam-network-status tam-network-band
 tam-network-password tam-network-qr tam-network-speedtest tam-dns tam-restart-wifi
 tam-bluetooth-power tam-bluetooth-device tam-restart-bluetooth tam-powerprofiles-list
 tam-powerprofiles-set tam-battery-status tam-system-stats tam-toggle-idle
-tam-toggle-nightlight tam-restart-hyprsunset tam-display-text-size tam-weather-location'''.split()
+tam-toggle-nightlight tam-display-text-size tam-weather-location'''.split()
 UUID = '11111111-2222-3333-4444-555555555555'
 
 

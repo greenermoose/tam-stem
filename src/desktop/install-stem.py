@@ -88,14 +88,11 @@ def install(
 
     for name in ("shell", "session", "skills", "browser", "assets", "plugins", "native"):
         tree(f"src/desktop/{name}", f"share/tamlinux/{name}")
-    # Historical provider sources stay available in the checkout.
+    # Retired Hyprland sources were removed from the checkout; the remaining
+    # entries are historical providers that stay out of the product.
     for relative in (
-        "session/hypr", "session/Hyprland", "session/entry.lua",
-        "session/start", "session/uwsm-env", "session/providers.json", "session/origins.json",
+        "session/uwsm-env", "session/providers.json", "session/origins.json",
         "shell/host/session_start.py", "shell/host/surface_owner.py",
-        "native/providers/display",
-        "native/integration/50-tamlinux-hyprland-pause.hook",
-        "native/integration/50-tamlinux-hyprland-resume.hook",
     ):
         path = data / relative
         if path.is_dir() and not path.is_symlink():
@@ -172,7 +169,7 @@ def install(
         units = root / "share/systemd" / scope
         units.mkdir(parents=True, exist_ok=True)
         for template in sorted(src_units.glob("*")):
-            if template.is_file() and template.name != "tamlinux-monitor-watch.service":
+            if template.is_file():
                 (units / template.name).write_text(template.read_text().replace("@PREFIX@", prefix))
 
 

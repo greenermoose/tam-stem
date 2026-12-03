@@ -3,11 +3,12 @@ PYTHON ?= python3
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
 
-# These commands target the retired session. Keep the source for older deliveries.
-LEGACY_COMMANDS := tam-dev tam-hyprland-monitor-internal-mirror tam-hyprland-monitor-modeless \
-	tam-hyprland-monitor-watch tam-hyprland-reload-guard tam-hyprland-toggle \
-	tam-hyprland-toggle-disabled tam-hyprland-toggle-enabled tam-hyprland-window-gaps-toggle \
-	tam-hyprland-window-single-square-aspect-toggle
+# tam-dev stays out of the product install. The remaining entries are Hyprland
+# fallback helpers still referenced by the retired-session branches of the
+# monitor commands; the other Hyprland-only commands were removed with the
+# Hyprland session.
+LEGACY_COMMANDS := tam-dev tam-hyprland-monitor-internal-mirror tam-hyprland-toggle \
+	tam-hyprland-toggle-disabled tam-hyprland-toggle-enabled
 INSTALL_COMMANDS := $(filter-out $(addprefix src/commands/,$(LEGACY_COMMANDS)), \
 	$(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile)))
 
