@@ -1,0 +1,20 @@
+NATIVE DESKTOP COMMANDS
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+
+GUIDANCE
+
+  Fred: "Do an audit for any leftover hyprland or Quickshell code or mentions in docs. Tamlinux is now running on tam-pane. We should have no dependencies left on hyprland or Quickshell."
+  Fred: "Implement the plan."
+
+DONE
+
+  Route color capture, screenshots, recording and webcam placement, lock, nightlight,
+  display, and window helpers through tam-pane. Use tam-pane geometry for the
+  Tmux and Herdr key menus. Update the installed desktop README.
+
+HANDOFF
+
+  Input-device toggles and other old providers still need native replacements.

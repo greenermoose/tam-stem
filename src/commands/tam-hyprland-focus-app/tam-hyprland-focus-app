@@ -37,26 +37,5 @@ usage() {
 app=${1:-}
 [[ -n $app ]] || usage
 
-if [[ -n ${TAM_PANE_SOCKET:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  tam-pane msg dispatch focus_app "$app" >/dev/null
-  exit $?
-fi
-
-# Agent terminals notify as kitty/foot/etc. while their shared window class is
-# org.tamlinux.agent,
-# leaving the terminal name only in initialTitle. So match by class first, then
-# fall back to the launch-time title of agent windows.
-address=$(
-  hyprctl clients -j 2>/dev/null |
-    jq -r --arg pattern "$app" \
-      'def matches($value): ($value // "") | test($pattern; "i");
-       first(
-         (.[] | select(matches(.class))),
-         (.[] | select((.initialClass == "org.tamlinux.agent") and matches(.initialTitle)))
-       ).address // empty'
-)
-
-[[ -n $address ]] || exit 1
-
-hyprctl dispatch "hl.dsp.focus({ window = \"address:$address\" })" >/dev/null 2>&1 || \
-  hyprctl dispatch focuswindow "address:$address" >/dev/null
+tam-pane msg dispatch focus_app "$app" >/dev/null
+exit $?

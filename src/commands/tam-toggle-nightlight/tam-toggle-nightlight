@@ -8,9 +8,6 @@
 # --status prints {"enabled":…,"temperature":…} as JSON and changes nothing.
 #
 # Ported from Omarchy 4.0.4 (omarchy-toggle-nightlight) for plan 18 0.2.3.
-# Changed: the Omarchy bar's indicator is told to refresh only while that
-# shell is installed; plan 18 0.3.2 removes the call with the bar.
-# Hyprland-only (hyprsunset); the compositor contract replaces it at 0.4.1.
 #
 # Copyright (c) David Heinemeier Hansson
 #
@@ -36,32 +33,21 @@
 ON_TEMP=4000
 OFF_TEMP=6500
 IDENTITY_TEMP=6000
-PANE_STATE="${XDG_RUNTIME_DIR:-/tmp}/tamlinux-nightlight.json"
-
-using_tam_pane() {
-  [[ -n ${TAM_PANE_SOCKET:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]
-}
 
 current_temp() {
   local output
 
-  if using_tam_pane; then
-    output=$(tam-pane msg gamma 2>/dev/null) || { echo "$OFF_TEMP"; return; }
-    awk -F'\t' '
-      $1 == "gamma" {
-        for (i = 2; i <= NF; i++) {
-          if (index($i, "temperature=") == 1) {
-            print substr($i, 13)
-            exit 0
-          }
+  output=$(tam-pane msg gamma 2>/dev/null) || { echo "$OFF_TEMP"; return; }
+  awk -F'\t' '
+    $1 == "gamma" {
+      for (i = 2; i <= NF; i++) {
+        if (index($i, "temperature=") == 1) {
+          print substr($i, 13)
+          exit 0
         }
       }
-    ' <<<"$output"
-    return
-  fi
-
-  output=$(hyprctl hyprsunset temperature 2>/dev/null) || return
-  grep -oE '[0-9]+' <<<"$output" | head -n1
+    }
+  ' <<<"$output"
 }
 
 status_json() {
@@ -83,38 +69,10 @@ if [[ ${1:-} == "--status" ]]; then
   exit 0
 fi
 
-if using_tam_pane; then
-  CURRENT_TEMP=$(current_temp)
-  if [[ -z $CURRENT_TEMP || $CURRENT_TEMP == "$OFF_TEMP" ]]; then
-    tam-pane msg dispatch gamma "$ON_TEMP" >/dev/null 2>&1 || exit 1
-  else
-    tam-pane msg dispatch gamma reset >/dev/null 2>&1 || exit 1
-  fi
-  tam-shell -q nightlight refresh || true
-  exit 0
-fi
-
-# Ensure hyprsunset is running
-if ! pgrep -x hyprsunset >/dev/null; then
-  setsid tam-app -- hyprsunset &
-fi
-
-# Query the current temperature
 CURRENT_TEMP=$(current_temp)
-
-if [[ -z $CURRENT_TEMP || $CURRENT_TEMP == $OFF_TEMP ]]; then
-  TARGET_TEMP=$ON_TEMP
+if [[ -z $CURRENT_TEMP || $CURRENT_TEMP == "$OFF_TEMP" ]]; then
+  tam-pane msg dispatch gamma "$ON_TEMP" >/dev/null 2>&1 || exit 1
 else
-  TARGET_TEMP=$OFF_TEMP
+  tam-pane msg dispatch gamma reset >/dev/null 2>&1 || exit 1
 fi
-
-# A freshly-started hyprsunset applies its default temperature at the end of
-# its boot, overriding anything set before then — so resend until it sticks
-for _ in {1..10}; do
-  hyprctl hyprsunset temperature $TARGET_TEMP >/dev/null 2>&1
-  sleep 0.2
-  [[ $(current_temp) == "$TARGET_TEMP" ]] && break
-done
-
-# The Tamlinux shell's night-light service and the bar's indicator.
-tam-shell -q nightlight refresh
+tam-shell -q nightlight refresh || true

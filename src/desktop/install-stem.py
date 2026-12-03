@@ -138,7 +138,7 @@ def install(
     tools = {
         name: f"/usr/bin/{name}"
         for name in (
-            "grim", "slurp", "hyprpicker", "gpu-screen-recorder", "wl-copy",
+            "grim", "slurp", "gpu-screen-recorder", "wl-copy",
             "tesseract", "zbarimg", "v4l2-ctl", "mpv", "ffmpeg", "ffprobe",
         )
     }

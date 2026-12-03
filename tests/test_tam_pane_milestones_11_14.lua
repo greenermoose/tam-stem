@@ -118,6 +118,52 @@ esac
   H.eq(H.json_decode(r2.out), { enabled = false, temperature = 6500 })
 end)
 
+T("color capture samples the selected pixel and releases the freeze", function()
+  setup()
+  install_mock_tam_pane(([==[
+printf 'tam-pane %s\n' "$*" >> "LOGPATH"
+if [[ "$*" == "msg pixel 12 34" ]]; then
+  printf 'OK\npixel\tx=12\ty=34\thex=#ab12cd\nEND\n'
+fi
+]==]):gsub("LOGPATH", S.log))
+  write_executable(S.bin .. "/slurp", "#!/bin/bash\nprintf '12,34 1x1\\n'\n")
+  local copy = S.bin .. "/tam-copy"
+  if H.exists(copy) then os.remove(copy) end
+  write_executable(copy, "#!/bin/bash\ncat > " .. H.q(S.state) .. "\n")
+  local command = COMMANDS .. "/tam-capture-color/tam-capture-color"
+  local run = H.run({ command }, { env = make_env(), timeout = 10 })
+  H.eq(run.code, 0, run.err)
+  H.eq(H.read(S.state), "#ab12cd")
+  local log = H.read(S.log)
+  H.contains(log, "tam-pane msg dispatch freeze on\ntam-pane msg pixel 12 34\n")
+  H.contains(log, "tam-pane msg dispatch freeze off\n")
+  os.remove(S.log)
+  write_executable(S.bin .. "/slurp", "#!/bin/bash\nexit 1\n")
+  H.eq(H.run({ command }, { env = make_env(), timeout = 10 }).code, 0)
+  H.eq(H.read(S.log), "tam-pane msg dispatch freeze on\ntam-pane msg dispatch freeze off\n")
+end)
+
+T("webcam resize uses logical monitor geometry and the matched window ID", function()
+  setup()
+  install_mock_tam_pane(([==[
+printf 'tam-pane %s\n' "$*" >> "LOGPATH"
+case "$*" in
+  "msg windows")
+    printf 'window\tmonitor=DP-1\tid=0x12\tw=320\th=360\tapp_id=WebcamOverlay-medium\ttitle=WebcamOverlay\n'
+    ;;
+  "msg monitors")
+    printf 'monitor\tname=DP-1\tx=-1920\ty=0\tw=1920\th=1080\tphys_w=3840\tphys_h=2160\n'
+    ;;
+esac
+]==]):gsub("LOGPATH", S.log))
+  local command = COMMANDS .. "/tam-capture-webcam-resize/tam-capture-webcam-resize"
+  local run = H.run({ command, "medium" }, { env = make_env(), timeout = 10 })
+  H.eq(run.code, 0, run.err)
+  local log = H.read(S.log)
+  H.contains(log, "tam-pane msg dispatch resize_exact 240 270 0x12\n")
+  H.contains(log, "tam-pane msg dispatch move_exact -280 770 0x12\n")
+end)
+
 T("milestone 12 capture region uses native freeze", function()
   setup()
   install_mock_tam_pane(([==[

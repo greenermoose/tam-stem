@@ -29,44 +29,20 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-if [[ -n ${TAM_PANE_SOCKET:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  CURRENT_LAYOUT=$(tam-pane msg monitors 2>/dev/null | awk -F'\t' '
-    $1 == "monitor" {
-      foc = 0; lay = ""
-      for (i = 2; i <= NF; i++) {
-        if ($i == "focused=1") foc = 1
-        else if (index($i, "layout=") == 1) lay = substr($i, 8)
-      }
-      if (foc && lay != "") { print lay; exit 0 }
+CURRENT_LAYOUT=$(tam-pane msg monitors 2>/dev/null | awk -F'\t' '
+  $1 == "monitor" {
+    foc = 0; lay = ""
+    for (i = 2; i <= NF; i++) {
+      if ($i == "focused=1") foc = 1
+      else if (index($i, "layout=") == 1) lay = substr($i, 8)
     }
-  ')
-  case "$CURRENT_LAYOUT" in
-    dwindle) NEW_LAYOUT=scroller ;;
-    *) NEW_LAYOUT=dwindle ;;
-  esac
-  tam-pane msg dispatch layout set "$NEW_LAYOUT" >/dev/null || exit 1
-  tam-notification-send -g 󱂬 "Workspace layout set to $NEW_LAYOUT" || true
-  exit 0
-fi
-
-ACTIVE_WORKSPACE=$(hyprctl activeworkspace -j | jq -r '.id')
-[[ $ACTIVE_WORKSPACE =~ ^-?[0-9]+$ ]] || exit 1
-CURRENT_LAYOUT=$(hyprctl activeworkspace -j | jq -r '.tiledLayout')
-LAYOUTS_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/workspace-layouts"
-LAYOUT_FILE="$LAYOUTS_DIR/$ACTIVE_WORKSPACE.lua"
-
+    if (foc && lay != "") { print lay; exit 0 }
+  }
+')
 case "$CURRENT_LAYOUT" in
-  dwindle) NEW_LAYOUT=scrolling ;;
+  dwindle) NEW_LAYOUT=scroller ;;
   *) NEW_LAYOUT=dwindle ;;
 esac
-
-tam-settings-preserve workspace-layout --file "$LAYOUT_FILE" >/dev/null || exit 1
-mkdir -p "$LAYOUTS_DIR" || exit 1
-stage=$(mktemp "$LAYOUTS_DIR/.layout.XXXXXX") || exit 1
-trap 'rm -f -- "$stage"' EXIT
-printf 'hl.workspace_rule({ workspace = "%s", layout = "%s" })\n' "$ACTIVE_WORKSPACE" "$NEW_LAYOUT" >"$stage" || exit 1
-mv -- "$stage" "$LAYOUT_FILE" || exit 1
-
-hyprctl eval "hl.workspace_rule({ workspace = \"$ACTIVE_WORKSPACE\", layout = \"$NEW_LAYOUT\" })" >/dev/null 2>&1 || \
-  hyprctl keyword workspace "$ACTIVE_WORKSPACE, layout:$NEW_LAYOUT"
-tam-notification-send -g 󱂬 "Workspace layout set to $NEW_LAYOUT"
+tam-pane msg dispatch layout set "$NEW_LAYOUT" >/dev/null || exit 1
+tam-notification-send -g 󱂬 "Workspace layout set to $NEW_LAYOUT" || true
+exit 0

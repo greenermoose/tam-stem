@@ -1,24 +1,24 @@
 ---
 name: tamlinux
 description: >-
-  Inspect Tamlinux system status and health, or customize its Hyprland desktop,
-  Quickshell shell, fred.* plugins, themes, displays and keybindings. Discover
+  Inspect Tamlinux system status and health, or customize its tam-pane desktop,
+  tam-dock bar, themes, displays and keybindings. Discover
   tam and tam-* commands and distinguish packaged defaults from user overrides.
   Replaces the Omarchy desktop skill on Tamlinux installations.
 ---
 
 # Tamlinux desktop
 
-Tamlinux supplies the desktop and user tools on an Arch Linux host. Hyprland
-and UWSM start the graphical session; the Tamlinux Quickshell service supplies
-the bar, panels and desktop services. Check installed versions and running
+Tamlinux supplies the desktop and user tools on an Arch Linux host.
+`tam-desktop` starts tam-pane in a systemd user session. The native tam-dock
+service supplies the bar, menu and panels. Check installed versions and running
 processes rather than inferring ownership from an inherited logo or filename.
 
 ## Establish the effective installation
 
 - Inspect the active installation manifest under `/var/lib/tamlinux/`
-  and run `make verify` as the normal user from the product checkout.
-- Read `systemctl --user status tamlinux-shell.service` and its unit definition
+  and run `tam grow verify` as the normal user.
+- Read `systemctl --user status tamlinux-dock.service` and its unit definition
   to identify the actual executable, package revision and resource paths.
 - For a health report, inspect the relevant journal, compositor configuration
   errors and failed units. Report evidence and remaining uncertainty; do not
@@ -38,8 +38,8 @@ and obtain the user’s approval for a login or boot change.
 
 The source-installed runtime lives under `/usr/lib/tamlinux/current/`
 (symlinked to `/usr/lib/tamlinux/versions/<manifest>/`). Resolve the actual
-service and launch paths before editing. Personal Hyprland overrides belong under
-`$XDG_CONFIG_HOME/tamlinux/hypr/` (normally `~/.config/tamlinux/hypr/`).
+service and launch paths before editing. The user compositor configuration is
+`$XDG_CONFIG_HOME/tamlinux/session/tam-pane.lua`.
 
 Shell layout and settings live under `$XDG_CONFIG_HOME/tamlinux/shell/`.
 Mutable selections live under `$XDG_STATE_HOME/tamlinux/`. Trace the relevant
@@ -49,9 +49,9 @@ and the user’s configuration for personal overrides.
 
 ## Verify and promote
 
-For Hyprland changes, inspect the effective configuration and run
-`hyprctl configerrors` after the requested reload. For shell changes, inspect
-the selected service's journal and verify the affected surface and IPC action.
+For compositor changes, check the effective configuration and the session
+journal after the requested reload. For dock changes, verify its journal,
+the affected surface and the corresponding IPC action.
 Preserve display geometry, user settings and later writes through recovery.
 Static checks do not establish a successful physical login, boot or resume.
 

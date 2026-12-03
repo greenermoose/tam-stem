@@ -62,68 +62,38 @@ case $PROCESSING in slurp|copy|save) ;; *) echo "Invalid screenshot processing m
 
 pkill -x slurp && exit 0
 
-# The picker leaves the screen freeze running (PID on its first output line)
-# so grim captures the frozen overlay rather than live content shifting
-# during teardown.
-#
-# Software-composited cursors (Hyprland's fallback on GPUs without working
-# hardware cursors) are baked into the frames grim captures, so force
-# hardware cursors until after grim runs and restore the setting on exit.
-USING_TAM_PANE=0
-if [[ -n ${TAM_PANE_SOCKET:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  USING_TAM_PANE=1
-fi
-
-NO_HW_CURSORS=""
-if (( ! USING_TAM_PANE )); then
-  NO_HW_CURSORS=$(hyprctl getoption cursor:no_hardware_cursors -j | jq -er '.int | select(type == "number")') || exit 1
-  [[ $NO_HW_CURSORS =~ ^[0-9]+$ ]] || exit 1
-fi
-
-set_no_hw_cursors() {
-  (( USING_TAM_PANE )) && return 0
-  hyprctl eval "hl.config({ cursor = { no_hardware_cursors = $1 } })" &>/dev/null ||
-    hyprctl keyword cursor:no_hardware_cursors "$1" &>/dev/null
-}
-
+# The picker leaves the compositor frozen until cleanup after grim.
 run_grim() {
   local geom="$1" dest="$2"
-  if (( USING_TAM_PANE )); then
-    local stage_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
-    local tmp_part tmp_ok cmd
-    tmp_part=$(mktemp "$stage_dir/tp-g-XXXXXX") || return 1
-    rm -f -- "$tmp_part"
-    tmp_ok="${tmp_part}.ok"
-    rm -f -- "$tmp_ok"
-    cmd=$(printf 'grim -g %q %q && mv -f %q %q' "$geom" "$tmp_part" "$tmp_part" "$tmp_ok")
-    tam-pane msg dispatch capture "$cmd" >/dev/null 2>&1 || { rm -f -- "$tmp_part" "$tmp_ok"; return 1; }
-    local waited=0
-    while (( waited < 100 )) && [[ ! -s $tmp_ok ]]; do
-      sleep 0.05
-      (( waited++ ))
-    done
-    if [[ -s $tmp_ok ]]; then
-      mv -f -- "$tmp_ok" "$dest"
-      return $?
-    fi
-    rm -f -- "$tmp_part" "$tmp_ok"
-    return 1
+  local stage_dir="${XDG_RUNTIME_DIR:-${TMPDIR:-/tmp}}"
+  local tmp_part tmp_ok cmd
+  tmp_part=$(mktemp "$stage_dir/tp-g-XXXXXX") || return 1
+  rm -f -- "$tmp_part"
+  tmp_ok="${tmp_part}.ok"
+  rm -f -- "$tmp_ok"
+  cmd=$(printf 'grim -g %q %q && mv -f %q %q' "$geom" "$tmp_part" "$tmp_part" "$tmp_ok")
+  tam-pane msg dispatch capture "$cmd" >/dev/null 2>&1 || { rm -f -- "$tmp_part" "$tmp_ok"; return 1; }
+  local waited=0
+  while (( waited < 100 )) && [[ ! -s $tmp_ok ]]; do
+    sleep 0.05
+    (( waited++ ))
+  done
+  if [[ -s $tmp_ok ]]; then
+    mv -f -- "$tmp_ok" "$dest"
+    return $?
   fi
-  grim -g "$geom" "$dest"
+  rm -f -- "$tmp_part" "$tmp_ok"
+  return 1
 }
 
 cleanup() {
   if [[ $FREEZE_PID == "tam-pane-freeze" ]]; then
     tam-pane msg dispatch freeze off >/dev/null 2>&1 || true
-  elif [[ -n $FREEZE_PID ]]; then
-    kill "$FREEZE_PID" 2>/dev/null
   fi
   [[ -n $COPY_FILE ]] && rm -f -- "$COPY_FILE"
-  [[ -n $NO_HW_CURSORS ]] && set_no_hw_cursors "$NO_HW_CURSORS"
 }
 trap cleanup EXIT
 
-set_no_hw_cursors 0
 { read -r FREEZE_PID; read -r SELECTION; } < <(tam-capture-region "$MODE" --keep-freeze)
 
 [[ -z $SELECTION ]] && exit 0

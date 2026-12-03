@@ -1,6 +1,6 @@
 #!/bin/bash
 
-# tam-hyprland-monitor-scaling — show, set, or adjust focused Hyprland monitor
+# tam-hyprland-monitor-scaling — show, set, or adjust focused monitor
 # scaling.
 #
 #   tam-hyprland-monitor-scaling [up|down|SCALE]
@@ -40,14 +40,8 @@ usage() {
   echo "Usage: tam-hyprland-monitor-scaling [up|down|SCALE]"
 }
 
-USING_TAM_PANE=0
-if [[ -n ${TAM_PANE_SOCKET:-} && -z ${HYPRLAND_INSTANCE_SIGNATURE:-} ]]; then
-  USING_TAM_PANE=1
-fi
-
 focused_monitor_json() {
-  if (( USING_TAM_PANE )); then
-    tam-pane msg monitors 2>/dev/null | python3 -c '
+  tam-pane msg monitors 2>/dev/null | python3 -c '
 import json, sys
 for line in sys.stdin:
     if not line.startswith("monitor\t"):
@@ -69,9 +63,6 @@ for line in sys.stdin:
         sys.exit(0)
 sys.exit(1)
 '
-    return $?
-  fi
-  hyprctl monitors -j | jq -e -c '.[] | select(.focused == true)'
 }
 
 focused_monitor_scale() {
@@ -144,8 +135,6 @@ set_scale() {
   local height="$(echo "$monitor_info" | jq -r '.height')"
   local refresh_rate="$(echo "$monitor_info" | jq -r '.refreshRate')"
 
-  # active_monitor is written into the Lua string eval'd below, so only a plain
-  # connector name may pass; a hostile output name could execute otherwise.
   if [[ ! $active_monitor =~ ^[A-Za-z0-9._-]+$ ]]; then
     echo "Refusing unsafe monitor name" >&2
     exit 1
@@ -157,43 +146,8 @@ set_scale() {
   awk -v refresh="$refresh_rate" -v scale="$current_scale" 'BEGIN { exit !(refresh > 0 && refresh <= 1000 && scale > 0 && scale <= 16) }' || return 2
 
   local new_scale="$(clean_scale "$requested_scale" "$width" "$height")"
-  if (( USING_TAM_PANE )); then
-    tam-pane msg dispatch monitor scale "$active_monitor" "$new_scale" >/dev/null || return 1
-    audit_scale_change "$requested" "$active_monitor" "$current_scale" "$new_scale"
-    return 0
-  fi
-  local monitor_lua="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/hypr/monitors.lua"
-  [[ $monitor_lua == /* && ! -L $monitor_lua ]] || { echo "Unsafe monitor override path" >&2; return 2; }
-  [[ ! -e $monitor_lua || -f $monitor_lua ]] || return 2
-  mkdir -p -- "${monitor_lua%/*}"
-  tam-settings-preserve monitor-scaling --file "$monitor_lua" >/dev/null
-  local staged
-  staged=$(mktemp "${monitor_lua%/*}/.scaling.XXXXXX")
-  # Only replace our connector block; leave personal monitor rules intact.
-  python3 - "$monitor_lua" "$staged" "$active_monitor" "$new_scale" <<'PYTHON'
-from pathlib import Path
-import sys
-source,stage,name,scale=sys.argv[1:]
-p=Path(source); text=p.read_text() if p.exists() else ''
-begin='-- Tamlinux scaling '+name+' begin\n'; end='-- Tamlinux scaling '+name+' end\n'
-if begin in text:
-    if text.count(begin)!=1 or text.count(end)!=1 or text.index(end)<text.index(begin):
-        raise SystemExit('Conflicting scaling markers')
-    a=text.index(begin); b=text.index(end)+len(end); text=text[:a]+text[b:]
-text=text.rstrip('\n')+'\n'+begin+'hl.monitor({ output = "'+name+'", mode = "preferred", position = "auto", scale = '+scale+' })\n'+end
-Path(stage).write_text(text)
-PYTHON
-  if ! hyprctl eval "hl.monitor({ output = \"$active_monitor\", mode = \"${width}x${height}@${refresh_rate}\", position = \"auto\", scale = $new_scale })" >/dev/null; then
-    rm -f -- "$staged"
-    return 1
-  fi
-  if ! mv -f -- "$staged" "$monitor_lua"; then
-    hyprctl eval "hl.monitor({ output = \"$active_monitor\", mode = \"${width}x${height}@${refresh_rate}\", position = \"auto\", scale = $current_scale })" >/dev/null || true
-    rm -f -- "$staged"
-    return 1
-  fi
+  tam-pane msg dispatch monitor scale "$active_monitor" "$new_scale" >/dev/null || return 1
   audit_scale_change "$requested" "$active_monitor" "$current_scale" "$new_scale"
-
 }
 
 scale_from_current() {
