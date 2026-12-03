@@ -1,10 +1,12 @@
+LUAJIT ?= luajit
+
 PREFIX ?= /usr/local
 
 .PHONY: check install
 
 check:
 	bash -n tam-notification-send
-	python3 -B -m unittest discover -s tests -q
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_notification_send.lua
 
 install:
 	install -Dm755 tam-notification-send $(DESTDIR)$(PREFIX)/bin/tam-notification-send

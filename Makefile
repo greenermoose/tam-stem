@@ -1,3 +1,4 @@
+LUAJIT ?= luajit
 PREFIX ?= $(HOME)/.local
 PYTHON ?= python3
 CULTIVAR_VERSION ?=
@@ -49,11 +50,11 @@ uninstall:
 
 check-tools: tam-file-select tam-journal
 	$(MAKE) -C src/commands/tam-journal check
-	TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select luajit tests/run.lua tests/tools/test_file_select.lua
-	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 luajit tests/run.lua tests/tools/test_man.lua
+	TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select $(LUAJIT) tests/run.lua tests/tools/test_file_select.lua
+	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUAJIT) tests/run.lua tests/tools/test_man.lua
 
 check-install:
-	luajit tests/run.lua tests/test_product_install.lua
+	$(LUAJIT) tests/run.lua tests/test_product_install.lua
 
 test: check-tools check-install
 	./tests/check-all

@@ -1,3 +1,5 @@
+LUAJIT ?= luajit
+
 PREFIX ?= /usr/local
 CC ?= cc
 PKG_CONFIG ?= pkg-config
@@ -45,7 +47,7 @@ build/test_boot: tests/test_boot.c journal.c report.c | build
 
 check: build/tam-boot build/test_boot
 	./build/test_boot
-	PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_cli.py' -v
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
 
 install: build/tam-boot
 	install -Dm755 build/tam-boot $(DESTDIR)$(PREFIX)/bin/tam-boot

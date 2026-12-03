@@ -2,6 +2,8 @@ WHATNOW
 
 STATE
 
+  W15 records the test migration. The clean-checkout driver, capture-portal checks, and VT screenshot,
+
   W14 records native desktop commands.
 
   0.2.4 leaves recorded scion removal to Grow and gets the stock dock

@@ -1,6 +1,7 @@
 --- Shared test harness for the tam-stem Lua suite (runs under LuaJIT).
 --- Test files do: local H = require("harness"); local T = H.suite("name")
 ---   T("test name", function() H.eq(a, b) ... end)
+local T = require("tam_test")
 local H = {}
 
 H.ROOT = nil -- filled in by tests/run.lua (repo root: parent of tests/)
@@ -419,7 +420,7 @@ function H.raises_like(fn, pat, msg)
 end
 
 function H.skip(reason)
-  error({ __skip = true, reason = tostring(reason) }, 0)
+  T.skip(tostring(reason))
 end
 
 function H.skip_unless(cond, reason)
@@ -430,11 +431,8 @@ end
 H._suites = {}
 
 function H.suite(name)
-  local S = { name = name, tests = {} }
-  function S:add(tname, fn)
-    self.tests[#self.tests + 1] = { name = tname, fn = fn }
-  end
-  setmetatable(S, { __call = function(s, tname, fn) s:add(tname, fn) end })
+  local S = T.suite(name)
+  setmetatable(S, { __call = function(s, name, fn) s.test(name, fn) end })
   H._suites[#H._suites + 1] = S
   return S
 end

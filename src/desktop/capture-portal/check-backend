@@ -1,34 +1,27 @@
-#!/bin/sh
-set -eu
-runtime=$(mktemp -d)
-backend=$runtime/xdg-desktop-portal-tamlinux
-cp "$2" "$backend"
-printf '#!/bin/sh\nprintf "0\\n"\n' > "$runtime/tam-capture-portal-picker"
-chmod +x "$runtime/tam-capture-portal-picker"
-export XDG_RUNTIME_DIR="$runtime" PIPEWIRE_RUNTIME_DIR="$runtime" WLR_BACKENDS=headless WLR_RENDERER=pixman
-unset WAYLAND_DISPLAY WAYLAND_SOCKET DISPLAY TAM_PANE_SOCKET PIPEWIRE_REMOTE
-cat > "$runtime/test.lua" <<LUA
-tp.on("startup", function()
-  tp.capture{"$backend"}
+#!/usr/bin/env luajit
+local here = arg[0]:match("^(.*)/[^/]+$") or "."
+local S = dofile(here .. "/check-support.lua")
+local C, P, T = S.C, S.P, S.T
+local compositor, backend, client = assert(arg[1]), assert(arg[2]), assert(arg[3])
+S.run("private D-Bus backend", function(dir, env, start)
+  local bin = dir .. "/xdg-desktop-portal-tamlinux"
+  C.checked({ "cp", backend, bin })
+  local picker = dir .. "/tam-capture-portal-picker"
+  P.write(picker, "#!/usr/bin/env luajit\nprint(0)\n")
+  C.checked({ "chmod", "+x", picker })
+  local config = dir .. "/test.lua"
+  P.write(config, ('tp.on("startup", function() tp.capture{%q} end)\n'):format(bin))
+  local opts = { env = env, clear_env = true, timeout = 15 }
+  start("pipewire")
+  local pane = start(compositor, "-c", config)
+  T.ok(S.ready(function()
+    return S.is_socket(dir .. "/pipewire-0") and P.run({ "busctl", "--user", "status",
+      "org.freedesktop.impl.portal.desktop.tamlinux" }, opts).code == 0
+  end, 8, pane), "private backend did not become ready")
+  io.stdout:write(C.checked({ client }, opts))
+  local images = C.checked({ "find", dir, "-path", dir .. "/tam-portal-*/picture-*", "-type", "f", "-print" })
+  local argv = { "file" }
+  for file in images:gmatch("[^\n]+") do argv[#argv + 1] = file end
+  T.ok(#argv > 1, "backend did not produce a screenshot")
+  io.stdout:write(C.checked(argv))
 end)
-LUA
-pipewire >"$runtime/pipewire.log" 2>&1 &
-pw=$!
-"$1" -c "$runtime/test.lua" >"$runtime/pane.log" 2>&1 &
-pane=$!
-cleanup() {
-  kill "$pw" "$pane" 2>/dev/null || :
-  wait "$pw" "$pane" 2>/dev/null || :
-  rm -r -- "$runtime"
-}
-trap cleanup EXIT
-for attempt in $(seq 1 80); do
-  if [ -S "$runtime/pipewire-0" ] && busctl --user status org.freedesktop.impl.portal.desktop.tamlinux >/dev/null 2>&1; then
-    timeout 15 "$3"
-    file "$runtime"/tam-portal-*/picture-*
-    exit
-  fi
-  sleep 0.1
-done
-cat "$runtime/pane.log" "$runtime/pipewire.log" >&2
-exit 1

@@ -12,3 +12,6 @@ Private session IDs and transcript paths are retained separately by the
 author and never committed here.
 
 The systemd session and capture portal development record is [here](work/W9-systemd-capture-portal).
+
+Codex 0.173.0 with gpt-6.2-sol assisted with the
+[LuaJIT test migration](work/W15-luajit-tests).

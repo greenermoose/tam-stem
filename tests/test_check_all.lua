@@ -30,8 +30,10 @@ T("clean", function() H.is_nil(os.getenv("TAMLINUX_BIN")) end)
 local function repository(root, tests, dirty)
   H.mkdirp(root .. "/tests")
   H.run({ "cp", SCRIPT, root .. "/tests/check-all" })
+  H.run({ "chmod", "+x", root .. "/tests/check-all" })
   H.run({ "cp", ROOT .. "/tests/run.lua", root .. "/tests/run.lua" })
   H.run({ "cp", "-r", ROOT .. "/tests/lua", root .. "/tests/lua" })
+  H.run({ "cp", "-r", ROOT .. "/tests/vendor", root .. "/tests/vendor" })
   for name, text in pairs(tests) do
     H.write(root .. "/tests/" .. name, text)
   end
@@ -55,7 +57,7 @@ end
 
 local function run_repo(root, args, env)
   local report = root .. "/../report.json"
-  local argv = { "python3", root .. "/tests/check-all", "--report", report }
+  local argv = { root .. "/tests/check-all", "--report", report }
   for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
   local r = H.run(argv, { env = H.full_env(env), timeout = 120 })
   local reported = nil
@@ -63,53 +65,30 @@ local function run_repo(root, args, env)
   return r, reported
 end
 
-local P = require("pydriver")
-
-local function check_all_fn(body, args)
-  local pre = [==[
-import importlib.machinery, importlib.util, json
-loader = importlib.machinery.SourceFileLoader("check_all", "SCRIPTPATH")
-spec = importlib.util.spec_from_loader(loader.name, loader)
-check_all = importlib.util.module_from_spec(spec)
-loader.exec_module(check_all)
-prog = json.loads(sys.stdin.read() or "{}")
-if isinstance(prog, list):
-    prog = {}
-]==]
-  local script = pre:gsub("SCRIPTPATH", SCRIPT) .. "\nimport sys\n" .. body
-  return P.eval(script, { cwd = ROOT, input = H.json_encode(args or {}) })
-end
+local check_all = require("check_all")
 
 T("session variables are removed and the rest kept", function()
-  local out = check_all_fn([==[
-env = check_all.clean_environment({
-    "HOME": "/home/alex", "PATH": "/usr/bin", "PKG_CONFIG_PATH": "/dev/lib",
-    "XDG_RUNTIME_DIR": "/run/user/1", "TAMLINUX_BIN": "x",
-    "HYPRLAND_INSTANCE_SIGNATURE": "x", "WAYLAND_DISPLAY": "x", "DISPLAY": "x",
-    "QT_QPA_PLATFORM": "x", "XDG_CURRENT_DESKTOP": "x", "XDG_SESSION_ID": "x"})
-emit({"keys": sorted(env.keys())})
-]==])
-  H.eq(out.keys, { "HOME", "PATH", "PKG_CONFIG_PATH", "XDG_RUNTIME_DIR" })
+  local env = check_all.clean_environment({
+    HOME = "/home/example", PATH = "/usr/bin", PKG_CONFIG_PATH = "/dev/lib",
+    XDG_RUNTIME_DIR = "/run/user/1", TAMLINUX_BIN = "x", HYPRLAND_INSTANCE_SIGNATURE = "x",
+    WAYLAND_DISPLAY = "x", DISPLAY = "x", QT_QPA_PLATFORM = "x",
+    XDG_CURRENT_DESKTOP = "x", XDG_SESSION_ID = "x"
+  })
+  H.eq(env, { HOME = "/home/example", PATH = "/usr/bin",
+    PKG_CONFIG_PATH = "/dev/lib", XDG_RUNTIME_DIR = "/run/user/1" })
 end)
 
 T("opt in proofs need the flag", function()
-  local out = check_all_fn([==[
-emit({"plain": check_all.clean_environment({}).get("TAMLINUX_GTK_PROOF"),
-      "proofs": check_all.clean_environment({}, True)})
-]==])
-  H.is_nil(out.plain)
-  H.eq(out.proofs.TAMLINUX_GTK_PROOF, "1")
-  H.eq(out.proofs.TAMLINUX_DCONF_PROOF, "1")
+  H.is_nil(check_all.clean_environment({}).TAMLINUX_GTK_PROOF)
+  local env = check_all.clean_environment({}, true)
+  H.eq(env.TAMLINUX_GTK_PROOF, "1")
+  H.eq(env.TAMLINUX_DCONF_PROOF, "1")
 end)
 
 T("reasons come from verbose output", function()
-  local out = check_all_fn([==[
-output = "test_a (x.T.test_a) ... skipped 'no such device'\nOK (skipped=1)\n"
-emit({"one": check_all.parse_skips(output),
-      "two": check_all.parse_skips("OK (skipped=2)\n")})
-]==])
-  H.eq(out.one, { "no such device" })
-  H.eq(out.two, { "reason not shown", "reason not shown" })
+  H.eq(check_all.parse_skips("test_a ... skipped 'no such device'\nOK (skipped=1)\n"),
+    { "no such device" })
+  H.eq(check_all.parse_skips("OK (skipped=2)\n"), { "reason not shown", "reason not shown" })
 end)
 
 local S

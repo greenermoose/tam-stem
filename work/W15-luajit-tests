@@ -1,0 +1,29 @@
+W15 LUAJIT TESTS
+
+Date: 2026-12-03
+AI harness: Codex 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Port our testing scripts for libtam, tam-bud, tam-alot, tam-stem,
+  and tam-twig to lua from python or shell or whatever other languages have
+  been used. Make them modular and runnable using LuaJIT. The goal is to
+  have a consistent testing framework so we don't have to keep rewriting
+  tests. We have determined that LuaJIT is overall the most efficient way to
+  run tests, so standardize on that."
+  Fred: "Implement the plan."
+  Fred: "Why are you using test_vt_screenshot.py? We want to be retiring all
+  those python scripts."
+
+DONE
+
+  The clean-checkout driver, capture-portal checks, and VT screenshot,
+  boot, meter, notification, sleep-choice and Zoom cases run in LuaJIT.
+  The console welcome test shares libtam's PTY capture helper.
+  The focused command, capture, clean-checkout and console cases passed.
+
+FAILED OR PENDING
+
+  Other Python command tests and the live desktop scripts still need ports.

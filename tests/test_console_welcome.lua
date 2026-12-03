@@ -47,13 +47,10 @@ T("agetty expands host and kernel", function()
   H.eq(r.code, 0, r.err)
   local issue = tmp .. "/welcome.issue"
   H.write(issue, r.out)
-  local spec = tmp .. "/spec.json"
-  H.write(spec, H.json_encode({ argv = { "agetty", "--show-issue", "--issue-file", issue },
-    timeout = 15 }))
-  local cap = H.run({ "python3", "-I", ROOT .. "/tests/lua/pty_capture.py", spec },
-    { timeout = 30 })
-  H.eq(cap.code, 0, cap.err)
-  local result = H.b64decode(H.json_decode(cap.out).output_b64)
+  local cap = require("tam_test.pty").capture({ "agetty", "--show-issue", "--issue-file", issue },
+    { timeout = 15 })
+  H.eq(cap.code, 0, cap.output)
+  local result = cap.output
   H.contains(result, "       /\\\r\n      /\\/\\\r\n     ///\\\\\\       Welcome to Tamlinux 0.5.5!")
   H.contains(result, "Cultivar:  Blue Sparkler\r\n")
   local un = H.run({ "uname", "-r" })
