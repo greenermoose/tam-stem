@@ -50,7 +50,7 @@ def shell_version_notes(shell: Path = SHELL) -> str:
 
 def default_layout() -> Path:
     installed = HOST / "dock-layout.json"
-    if (HOST.parent.parent / "install-stem.py").is_file():
+    if (HOST.parent.parent / "install-stem.lua").is_file():
         return HOST.parents[4] / "tam-twig/data/dock-layout.json"
     return installed
 

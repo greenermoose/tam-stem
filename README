@@ -29,7 +29,7 @@ WHERE THINGS ARE
   src/commands/    workstation CLI commands (native C and scripts),
                    including tam-file-select and tam-journal
   src/desktop/     session launchers, themes, menus, assets, skills,
-                   install-stem.py, and non-QML helpers used by tam-dock
+                   install-stem.lua, and non-QML helpers used by tam-dock
   src/share/       shared console and nftables templates
   tools/           desktop and QML runtime audit scripts
   tests/           command, tool, install, and headless desktop suites

@@ -2,12 +2,12 @@
 local H = require("harness")
 
 local ROOT = H.ROOT
-local SUBJECT = ROOT .. "/src/desktop/session/console-welcome.py"
+local SUBJECT = ROOT .. "/src/desktop/session/console-welcome.lua"
 
 local T = H.suite("test_console_welcome")
 
 local function render(args, extra_env)
-  local argv = { "python3", "-I", SUBJECT }
+  local argv = { os.getenv("LUAJIT") or "luajit", "-E", SUBJECT }
   for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
   local env = extra_env
   return H.run(argv, { env = env, timeout = 30 })

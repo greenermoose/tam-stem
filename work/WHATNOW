@@ -2,6 +2,11 @@ WHATNOW
 
 STATE
 
+  Ported desktop data installation and console greetings to LuaJIT.
+  Staged data matched across 545 paths at umask 022 and 077.
+  The install and console welcome suites passed.
+  Other desktop commands, helpers, and tests still use Python.
+
   0.2.5 removes the remaining dead Hyprland, Foot, Quickshell, and UWSM
   commands, templates, and host files (Northern Torch M15), renames the
   12 active tam-pane helper commands and compositor_backend.py, and

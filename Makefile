@@ -1,6 +1,5 @@
 LUAJIT ?= luajit
 PREFIX ?= $(HOME)/.local
-PYTHON ?= python3
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
 
@@ -26,7 +25,7 @@ install-commands: all
 	done
 
 install-data:
-	$(PYTHON) -I src/desktop/install-stem.py --prefix "$(PREFIX)" --destdir "$(DESTDIR)" \
+	LUAJIT="$(LUAJIT)" $(LUAJIT) -E src/desktop/install-stem.lua --prefix "$(PREFIX)" --destdir "$(DESTDIR)" \
 		$(if $(CULTIVAR_VERSION),--cultivar-version "$(CULTIVAR_VERSION)") \
 		$(if $(CULTIVAR_NAME),--cultivar-name "$(CULTIVAR_NAME)")
 
@@ -47,7 +46,7 @@ check-tools: tam-file-select tam-journal
 	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUAJIT) tests/run.lua tests/tools/test_man.lua
 
 check-install:
-	$(LUAJIT) tests/run.lua tests/test_product_install.lua
+	LUAJIT="$(LUAJIT)" $(LUAJIT) tests/run.lua tests/test_product_install.lua
 
 test: check-tools check-install
 	./tests/check-all

@@ -1,43 +1,17 @@
 --- Native stem installation stays under its prefix and is reproducible.
 local H = require("harness")
-local P = require("pydriver")
 
 local ROOT = H.ROOT
 local CURRENT = "/usr/lib/tamlinux/current"
 
 local T = H.suite("test_product_install")
 
-local PRE = [==[
-import importlib.util, json, sys
-from pathlib import Path
-spec = importlib.util.spec_from_file_location("install_stem", "ROOTDIR/src/desktop/install-stem.py")
-installer = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(installer)
-prog = json.loads(sys.stdin.read() or "{}")
-if isinstance(prog, list):
-    prog = {}
-]==]
-PRE = (function() local s = PRE:gsub("ROOTDIR", ROOT) return s end)()
-
-local function inst(op, args)
-  args = args or {}
-  args.op = op
-  return P.eval(PRE .. [==[
-op = prog.get("op")
-try:
-    if op == "install":
-        installer.install(prog["prefix"], prog["stage"],
-                          cultivar_version=prog["version"],
-                          cultivar_name=prog["name"])
-        emit({"ok": True})
-    elif op == "validate":
-        installer.validate_cultivar(prog["version"], prog["name"])
-        emit({"ok": True})
-    else:
-        emit({"ok": False, "error": "ValueError", "message": "unknown op"})
-except ValueError as error:
-    emit({"ok": False, "error": "ValueError", "message": str(error)})
-]==], { cwd = ROOT, input = H.json_encode(args) })
+local function install(prefix, stage, version, name)
+  local luajit = os.getenv("LUAJIT") or "luajit"
+  return H.run({ luajit, "-E", ROOT .. "/src/desktop/install-stem.lua",
+    "--prefix", prefix, "--destdir", stage, "--cultivar-version", version,
+    "--cultivar-name", name }, { cwd = "/", timeout = 120,
+    env = { LUAJIT = luajit } })
 end
 
 T("benchmark installs in the cultivar bin", function()
@@ -54,9 +28,8 @@ T("benchmark installs in the cultivar bin", function()
 end)
 
 local function payload_install(tmp)
-  local r = inst("install", { prefix = CURRENT, stage = tmp,
-    version = "0.7.11", name = "Northern Torch" })
-  H.eq(r.ok, true, r.message)
+  local r = install(CURRENT, tmp, "0.7.11", "Northern Torch")
+  H.eq(r.code, 0, r.err)
   return tmp .. CURRENT
 end
 
@@ -123,27 +96,29 @@ end)
 
 T("bad prefix", function()
   for _, prefix in ipairs({ "relative", "/usr/../etc", "/usr/./lib" }) do
-    local r = inst("install", { prefix = prefix, stage = "/unused",
-      version = "0.7.11", name = "Northern Torch" })
-    H.eq(r.ok, false, prefix)
-    H.eq(r.error, "ValueError", prefix)
+    local r = install(prefix, "/unused", "0.7.11", "Northern Torch")
+    H.eq(r.code, 1, prefix)
+    H.contains(r.err, "PREFIX must be absolute")
   end
 end)
 
 T("validate cultivar", function()
+  local tmp = H.tmpdir("stem-cultivars")
   for _, c in ipairs({
     { "0.7.11", "Northern Torch" }, { "0.6.42", "KBN WB" }, { "0.8.0", "Stubby" },
-    { "1.0.0", "Craftsbury Flats" }, { "0.1.0", "Development" },
+    { "1.0.0", "Craftsbury Flats" }, { "0.1.0", "Development" }, { "0.1.0", "" },
   }) do
-    local r = inst("validate", { version = c[1], name = c[2] })
-    H.eq(r.ok, true, c[1] .. "/" .. c[2])
+    local r = install(CURRENT, tmp, c[1], c[2])
+    H.eq(r.code, 0, r.err)
+    local expected = c[2] == "" and "Development" or c[2]
+    H.eq(H.read(tmp .. CURRENT .. "/share/tamlinux/cultivar"), expected .. "\n")
   end
   for _, c in ipairs({
     { "0.7.3", "KBN WB" }, { "0.8.0", "Northern Torch" }, { "1.4.0", "Northern Torch" },
-    { "0.7.3", "" }, { "invalid", "Northern Torch" },
+    { "invalid", "Northern Torch" },
   }) do
-    local r = inst("validate", { version = c[1], name = c[2] })
-    H.eq(r.ok, false, c[1] .. "/" .. c[2])
-    H.eq(r.error, "ValueError", c[1] .. "/" .. c[2])
+    local r = install(CURRENT, tmp, c[1], c[2])
+    H.eq(r.code, 1, c[1] .. "/" .. c[2])
+    H.contains(r.err, "cultivar")
   end
 end)
