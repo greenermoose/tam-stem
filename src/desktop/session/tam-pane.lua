@@ -212,6 +212,7 @@ tp.bind("Meta+v", function()
   if focused_is_terminal() then send_term_v() else send_ctrl_v() end
 end, { desc = "Universal paste" })
 tp.bind("Meta+x", tp.dsp.send_key("Ctrl+x"), { desc = "Universal cut" })
+tp.bind("Meta+Ctrl+v", tp.dsp.spawn("tam-shell clipboard toggle"), { desc = "Clipboard manager" })
 
 -- Essential application bindings.
 tp.bind("Meta+Return", tp.dsp.spawn("/usr/bin/tamlinux/tam-launch-terminal --tam-last"), { desc = "Terminal" })

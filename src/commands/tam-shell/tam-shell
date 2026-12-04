@@ -96,6 +96,16 @@ case "$1" in
         ;;
     esac
     ;;
+  clipboard)
+    case "$2" in
+      toggle | summon | hide | clear | status)
+        call_dock clipboard "$2"
+        ;;
+      *)
+        fail "Function not found."
+        ;;
+    esac
+    ;;
   tamlinux.panels)
     case "$2" in
       summon | hide | toggle)

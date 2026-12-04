@@ -175,6 +175,15 @@ elif name == 'tam-app':
         self.assertEqual([c['args'] for c in self.calls('timedatectl')], [['list-timezones']])
         self.assertFalse(self.calls('busctl'))
 
+    def test_tam_shell_routes_clipboard_commands_to_dock(self):
+        for verb in ('toggle', 'summon', 'hide', 'clear', 'status'):
+            with self.subTest(verb=verb):
+                result = self.run_command('tam-shell', 'clipboard', verb, TEST_DOCK_OUTPUT='ok')
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(self.calls('tam-dock')[-1]['args'], ['clipboard', verb])
+        bad = self.run_command('tam-shell', 'clipboard', 'unknownVerb')
+        self.assertNotEqual(bad.returncode, 0)
+
     def test_timezone_chain_reads_choices_applies_selection_and_confirms(self):
         result = self.run_command('tam-menu-timezone', TEST_MENU_SELECTION='America/New_York')
         self.assertEqual(result.returncode, 0, result.stderr)
