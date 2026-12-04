@@ -1,0 +1,22 @@
+W16 NATIVE TERMINAL DEFAULT
+
+Date: 2026-12-03
+AI harness: Codex CLI 0.173.0
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  - Register tam-last as the fresh-profile terminal and support selecting
+    it explicitly. Keep existing terminal preferences.
+  - Remove the native menu routes that still toggled devices via Hyprland.
+  - Application-defaults tests and desktop entry validation passed.
+    Isolated XDG lookup and a Terminal=true launch forwarded arguments.
+
+HANDOFF
+
+  Verify the packaged desktop on bare Arch.

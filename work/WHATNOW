@@ -2,6 +2,9 @@ WHATNOW
 
 STATE
 
+  W16 selects tam-last for fresh terminal preferences and removes the
+  unsupported touchpad and touchscreen menu actions.
+
   W15 records the test migration. The clean-checkout driver, capture-portal checks, and VT screenshot,
 
   W14 records native desktop commands.

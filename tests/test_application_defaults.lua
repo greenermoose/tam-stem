@@ -31,6 +31,7 @@ T("empty configuration pairs custom state theme editor and kitty socket", functi
   local created = H.json_decode(r.out).created
   H.eq(#created, 15)
   local config = S.root .. "/config"
+  H.eq(H.read(config .. "/xdg-terminals.list"):match("^[^\n]+"), "tamlinux-tam-last.desktop")
   H.contains(H.read(config .. "/alacritty/alacritty.toml"),
     S.root .. "/state/tamlinux/current/theme/alacritty.toml")
   H.eq(H.read(config .. "/imv/config"), "[binds]\n<Escape> = quit\n")
@@ -60,6 +61,8 @@ T("existing user bytes modes and dangling links are preserved", function()
   local env = setup()
   local target = S.root .. "/config/alacritty/alacritty.toml"
   H.mkdirp(S.root .. "/config/alacritty")
+  local terminals = S.root .. "/config/xdg-terminals.list"
+  H.write(terminals, "kitty.desktop\n")
   H.write(target, "personal terminal\n")
   H.chmod("640", target)
   local editor = S.root .. "/state/tamlinux/defaults/editor"
@@ -78,6 +81,7 @@ T("existing user bytes modes and dangling links are preserved", function()
   H.eq(H.read(imv), "[binds]\n<Escape> = close\n")
   H.contains(H.read(mime), "personal.desktop")
   H.eq(H.read(target), "personal terminal\n")
+  H.eq(H.read(terminals), "kitty.desktop\n")
   H.eq(H.stat_mode(target), "640")
   H.eq(H.readlink(editor), "unavailable-choice")
   H.eq(H.json_decode(H.read(micro)), { colorscheme = "personal", softwrap = true })

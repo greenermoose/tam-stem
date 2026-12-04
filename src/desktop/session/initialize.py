@@ -36,7 +36,10 @@ def initialize(assets, environ):
         entries[config / 'imv/config'] = (assets / 'defaults/imv.conf').read_text()
     entries[config / 'helix/config.toml'] = 'theme = "tamlinux"\n'
     entries[config / 'helix/themes/tamlinux.toml'] = None
-    entries[config / 'xdg-terminals.list'] = 'Alacritty.desktop\nfoot.desktop\nkitty.desktop\ncom.mitchellh.ghostty.desktop\n'
+    entries[config / 'xdg-terminals.list'] = (
+        'tamlinux-tam-last.desktop\nAlacritty.desktop\nfoot.desktop\nkitty.desktop\n'
+        'com.mitchellh.ghostty.desktop\n'
+    )
     # A user selection wins. These defaults avoid a dependency on any other
     # desktop's system MIME list; every handler belongs to the host contract.
     entries[config / 'mimeapps.list'] = ('[Default Applications]\n'
