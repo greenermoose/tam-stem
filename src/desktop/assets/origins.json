@@ -84,7 +84,7 @@
     },
     {
       "source": "bin/omarchy-restart-hyprctl",
-      "destination": "commands/tam-restart-hyprctl/tam-restart-hyprctl",
+      "destination": "commands/tam-restart-compositor/tam-restart-compositor",
       "sha256": "fc0484cd85aa4d3a8c84685022f4b33ccfd86cfdf9fa27e0013fc8ca99994d64"
     },
     {

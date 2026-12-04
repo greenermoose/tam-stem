@@ -2,6 +2,11 @@ WHATNOW
 
 STATE
 
+  0.2.5 removes the remaining dead Hyprland, Foot, Quickshell, and UWSM
+  commands, templates, and host files (Northern Torch M15), renames the
+  12 active tam-pane helper commands and compositor_backend.py, and
+  carries forward the native tam-prompt and tam-fb-png helpers.
+
   W16 selects tam-last for fresh terminal preferences and removes the
   unsupported touchpad and touchscreen menu actions.
 

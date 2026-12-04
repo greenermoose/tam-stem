@@ -29,7 +29,7 @@ Meta Ctrl + C                       → Capture menu	exec	tam-menu toggle captur
 Meta Shift + A                      → ChatGPT	exec	tam-launch-webapp 'https://chatgpt.com'
 Meta Shift Ctrl + R                 → Clear reminders	exec	tam-reminder clear
 Meta Ctrl + V                       → Clipboard manager	exec	tam-shell clipboard toggle
-CTRL ALT + DELETE                   → Close all windows	exec	tam-hyprland-window-close-all
+CTRL ALT + DELETE                   → Close all windows	exec	tam-window-close-all
 Meta + W                            → Close window	lua	hl.dsp.window.close()
 Meta + PRINT                        → Color picker	exec	pkill hyprpicker || hyprpicker -a
 SHIFT ALT + L                       → Copy URL from Web App	sendshortcut	SHIFT ALT,L,
@@ -76,8 +76,8 @@ Meta Ctrl + L                       → Lock system	exec	tam-system-lock
 Meta Alt + BRACKETRIGHT             → Make webcam overlay larger	exec	tam-capture-webcam-resize larger
 Meta Alt + BRACKETLEFT              → Make webcam overlay smaller	exec	tam-capture-webcam-resize smaller
 Meta Shift + W                      → Micro	exec	tam-launch-tui 'micro'
-Meta Alt + SLASH                    → Monitor scaling down	exec	tam-hyprland-monitor-scaling down
-Meta + SLASH                        → Monitor scaling up	exec	tam-hyprland-monitor-scaling up
+Meta Alt + SLASH                    → Monitor scaling down	exec	tam-monitor-scaling down
+Meta + SLASH                        → Monitor scaling up	exec	tam-monitor-scaling up
 Meta Alt + G                        → Move active window out of group	lua	hl.dsp.window.move({ out_of_group = true })
 Meta Ctrl + LEFT                    → Move grouped window focus left	lua	hl.dsp.group.prev()
 Meta Ctrl + RIGHT                   → Move grouped window focus right	lua	hl.dsp.group.next()
@@ -147,7 +147,7 @@ Meta Shift Alt + COMMA              → Open notification history	exec	tam-shell
 Meta Shift + SLASH                  → Passwords	exec	tam-launch-1password
 XF86AudioPause                      → Pause	exec	tam-shell media playPause
 XF86AudioPlay                       → Play	exec	tam-shell media playPause
-Meta + O                            → Pop window out (float & pin)	exec	tam-hyprland-window-pop
+Meta + O                            → Pop window out (float & pin)	exec	tam-window-pop
 Meta Ctrl + P                       → Power	exec	omarchy-shell shell toggle omarchy.power
 XF86PowerOff                        → Power menu	exec	tam-menu toggle system
 SHIFT ALT + XF86AudioPlay           → Previous track	exec	tam-shell media previous
@@ -216,8 +216,8 @@ Meta Shift Ctrl + SPACE             → Theme menu	exec	tam-menu toggle theme
 Meta Ctrl + F                       → Tiled full screen	exec	tam-hyprland-window-tiled-fullscreen-toggle
 Meta Alt + RETURN                   → Tmux	exec	tam-launch-terminal-tmux
 Meta Alt + K                        → Tmux keybindings	exec	tam-menu-tmux-keybindings
-Meta Ctrl + Delete                  → Toggle laptop display	exec	tam-hyprland-monitor-internal toggle
-Meta Ctrl Alt + Delete              → Toggle laptop display mirroring	exec	tam-hyprland-monitor-internal-mirror toggle
+Meta Ctrl + Delete                  → Toggle laptop display	exec	tam-monitor-internal toggle
+Meta Ctrl Alt + Delete              → Toggle laptop display mirroring	exec	tam-monitor-internal-mirror toggle
 Meta Ctrl + I                       → Toggle locking on idle	exec	tam-toggle-idle
 Meta Ctrl + M                       → Toggle Mac/Windows desktop mode	exec	tam-desktop-mode toggle
 Meta Ctrl + O                       → Toggle menu	exec	tam-menu toggle toggle
@@ -233,7 +233,7 @@ Meta Shift + BACKSPACE              → Toggle window gaps	exec	tam-hyprland-win
 Meta + G                            → Toggle window grouping	lua	hl.dsp.group.toggle()
 Meta + J                            → Toggle window split	lua	hl.dsp.layout("togglesplit")
 Meta + BACKSPACE                    → Toggle window transparency	exec	tam-hyprland-window-transparency-toggle
-Meta + L                            → Toggle workspace layout	exec	tam-hyprland-workspace-layout-toggle
+Meta + L                            → Toggle workspace layout	exec	tam-workspace-layout-toggle
 Meta Ctrl + PERIOD                  → Transcode	exec	tam-transcode
 Meta + C                            → Universal copy		
 Meta + X                            → Universal cut		

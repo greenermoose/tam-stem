@@ -13,7 +13,7 @@ import importlib.util, json, os, sys
 from pathlib import Path
 sys.path.insert(0, "HOSTDIR")
 import registry
-import session_start
+import dock_start
 import settings_store
 from unittest.mock import patch
 ]==]):gsub("HOSTDIR", SHELL_HOST)
@@ -40,25 +40,12 @@ T("bundle version wins over legacy version file", function()
   H.write(tmp .. "/share/tamlinux/version", "0.1.0\n")
   H.write(tmp .. "/BUNDLE", "format 1\nname tamlinux\nversion 1.2.3-dev\n")
   local out = ev(([==[
-v1 = session_start.shell_version(Path("SHELLDIR"))
+v1 = dock_start.shell_version(Path("SHELLDIR"))
 Path("ROOTDIR/BUNDLE").write_text("format 99\nname tamlinux\nversion 9.9.9\n")
-emit({"v1": v1, "v2": session_start.shell_version(Path("SHELLDIR"))})
+emit({"v1": v1, "v2": dock_start.shell_version(Path("SHELLDIR"))})
 ]==]):gsub("SHELLDIR", tmp .. "/share/tamlinux/shell"):gsub("ROOTDIR", tmp))
   H.eq(out.v1, "1.2.3-dev")
   H.eq(out.v2, "0.1.0")
-end)
-
-T("explicit provider wins and path precedes legacy profile", function()
-  local out = ev(([==[
-with patch.object(session_start.shutil, "which", return_value="/usr/bin/quickshell") as which:
-    a = session_start.resolve_quickshell({"TAMLINUX_QUICKSHELL": "/chosen/quickshell"})
-    called = which.called
-    b = session_start.resolve_quickshell({"PATH": "/usr/bin"})
-emit({"a": a, "called": called, "b": b})
-]==]))
-  H.eq(out.a, "/chosen/quickshell")
-  H.eq(out.called, false)
-  H.eq(out.b, "/usr/bin/quickshell")
 end)
 
 T("accepts a contained entry", function()
@@ -235,154 +222,9 @@ T("usage and missing directory", function()
   H.contains(done.err, "not a directory")
 end)
 
-T("version follows resolved package and overrides stale environment", function()
-  local tmp = H.tmpdir("host-session")
-  H.mkdirp(tmp .. "/share/tamlinux/shell")
-  H.write(tmp .. "/share/tamlinux/shell/../version", "0.4.4-a\n")
-  H.write(tmp .. "/share/tamlinux/version-notes.txt", "Tamlinux 0.4.4-a version notes\n")
-  H.write(tmp .. "/VERSION", "9.9.9\n")
-  local out = ev(([==[
-shell = Path("SHELLDIR")
-notes_path = str(Path("SHELLDIR").parent / "version-notes.txt")
-with patch.object(session_start, "shell_version", return_value="0.4.4-a"), \
-     patch.object(session_start, "shell_version_notes", return_value=notes_path):
-    env, notes = session_start.session_environment({
-        "HOME": "HOMEDIR", "TAMLINUX_BAR": "0", "TAMLINUX_VERSION": "stale",
-        "TAMLINUX_VERSION_NOTES": "/stale/notes.txt"})
-emit({"version": session_start.shell_version(shell),
-      "notes_path": session_start.shell_version_notes(shell),
-      "env_version": env["TAMLINUX_VERSION"],
-      "env_notes": env["TAMLINUX_VERSION_NOTES"]})
-]==]):gsub("SHELLDIR", tmp .. "/share/tamlinux/shell"):gsub("HOMEDIR", tmp))
-  H.eq(out.version, "0.4.4-a")
-  H.eq(out.notes_path, tmp .. "/share/tamlinux/version-notes.txt")
-  H.eq(out.env_version, "0.4.4-a")
-  H.eq(out.env_notes, tmp .. "/share/tamlinux/version-notes.txt")
-end)
-
-T("compositor version is bounded and fails closed", function()
-  local out = ev([==[
-import subprocess
-from types import SimpleNamespace
-seen = {}
-def fake_run(*args, **kwargs):
-    seen.update(kwargs)
-    return fake_run.response
-fake_run.response = SimpleNamespace(stdout='')
-with patch.object(session_start.subprocess, "run", side_effect=lambda *a, **k: fake_run(*a, **k)):
-    r0 = session_start.compositor_version({})
-    fake_run.response = SimpleNamespace(stdout='{"version":"0.56.2"}')
-    r1 = session_start.compositor_version({"HYPRLAND_INSTANCE_SIGNATURE": "test"})
-    t1 = seen.get("timeout")
-    fake_run.response = SimpleNamespace(stdout='{"version":"bad value"}')
-    r2 = session_start.compositor_version({"HYPRLAND_INSTANCE_SIGNATURE": "test"})
-    def boom(*a, **k):
-        raise subprocess.TimeoutExpired("hyprctl", 2)
-    with patch.object(session_start.subprocess, "run", side_effect=boom):
-        r3 = session_start.compositor_version({"HYPRLAND_INSTANCE_SIGNATURE": "test"})
-emit({"r0": r0, "r1": r1, "t1": t1, "r2": r2, "r3": r3})
-]==])
-  H.eq(out.r0, "")
-  H.eq(out.r1, "0.56.2")
-  H.eq(out.t1, 2)
-  H.eq(out.r2, "")
-  H.eq(out.r3, "")
-end)
-
-T("relative provider is rejected without execution", function()
-  local out = ev([==[
-import os as _os
-saved = dict(_os.environ)
-try:
-    _os.environ.clear()
-    _os.environ.update({"TAMLINUX_QUICKSHELL": "qs", "TAMLINUX_BAR": "0", "PATH": "/usr/bin"})
-    with patch.object(session_start.os, "execve") as execute, \
-         patch.object(session_start, "initialize_defaults") as initialize:
-        code = session_start.main()
-        emit({"code": code, "exec_called": execute.called,
-              "init_called": initialize.called})
-finally:
-    _os.environ.clear()
-    _os.environ.update(saved)
-]==])
-  H.eq(out.code, 2)
-  H.eq(out.exec_called, false)
-  H.eq(out.init_called, false)
-end)
-
-T("missing quickshell fails clearly without execution", function()
-  local tmp = H.tmpdir("host-noqs")
-  local out = ev(([==[
-import os as _os
-saved = dict(_os.environ)
-try:
-    _os.environ.clear()
-    _os.environ.update({"HOME": "HOMEDIR", "TAMLINUX_BAR": "0", "PATH": "/usr/bin"})
-    with patch.object(session_start.shutil, "which", return_value=None), \
-         patch.object(session_start.os, "execve") as execute, \
-         patch.object(session_start, "initialize_defaults") as initialize:
-        try:
-            session_start.resolve_quickshell({"HOME": "HOMEDIR"})
-            emit({"resolved": True})
-        except FileNotFoundError:
-            code = session_start.main()
-            emit({"resolved": False, "code": code,
-                  "exec_called": execute.called, "init_called": initialize.called})
-finally:
-    _os.environ.clear()
-    _os.environ.update(saved)
-]==]):gsub("HOMEDIR", tmp))
-  H.eq(out.resolved, false)
-  H.eq(out.code, 3)
-  H.eq(out.exec_called, false)
-  H.eq(out.init_called, false)
-end)
-
-T("bar maps the deployed plugins and names the layout", function()
-  local tmp = H.tmpdir("host-bar")
-  local config = tmp .. "/config"
-  local plugins = config .. "/tamlinux/plugins"
-  H.mkdirp(plugins .. "/fred.clock")
-  H.mkdirp(plugins .. "/fred.broken")
-  manifest(plugins .. "/fred.clock", "fred.clock")
-  manifest(plugins .. "/fred.broken", "fred.broken", "Missing.qml")
-  local out = ev(([==[
-env, notes = session_start.session_environment(
-    {"HOME": "/home/u", "XDG_CONFIG_HOME": "CONFDIR"})
-emit({"layout": env.get("TAMLINUX_BAR_LAYOUT"),
-      "entries": sorted(json.loads(env.get("TAMLINUX_PLUGIN_ENTRIES", "{}")).keys()),
-      "notes": notes})
-]==]):gsub("CONFDIR", config))
-  H.eq(out.layout, config .. "/tamlinux/shell/layout.json")
-  H.eq(out.entries, { "fred.clock" })
-  local notes = table.concat(out.notes, "\n")
-  H.contains(notes, "left off the bar: fred.broken: entry point does not exist: Missing.qml")
-  H.contains(notes, "plugins: fred.clock")
-  H.ok(H.isfile(DESKTOP .. "/shell/host/hyprland_backend.py"))
+T("compositor host backend files exist", function()
+  H.ok(H.isfile(DESKTOP .. "/shell/host/compositor_backend.py"))
   H.ok(H.isfile(DESKTOP .. "/shell/host/compositor_commands.py"))
-end)
-
-T("the environment wins", function()
-  local out = ev([==[
-env, notes = session_start.session_environment({
-    "HOME": "/home/u", "QML_IMPORT_PATH": "/x", "TAMLINUX_BAR_LAYOUT": "/l.json",
-    "TAMLINUX_PLUGIN_ENTRIES": "{}", "TAMLINUX_COMPOSITOR_COMMANDS": "/c"})
-emit({"qml": env.get("QML_IMPORT_PATH"), "layout": env.get("TAMLINUX_BAR_LAYOUT"),
-      "entries": env.get("TAMLINUX_PLUGIN_ENTRIES"),
-      "commands": env.get("TAMLINUX_COMPOSITOR_COMMANDS"), "notes": notes})
-]==])
-  H.eq({ out.qml, out.layout, out.entries, out.commands }, { "/x", "/l.json", "{}", "/c" })
-  H.eq(out.notes, {})
-end)
-
-T("no plugins directory is not fatal", function()
-  local out = ev([==[
-env, notes = session_start.session_environment(
-    {"HOME": "/nonexistent-home", "TAMLINUX_PLUGINS_DIR": "/nonexistent/plugins"})
-emit({"entries": json.loads(env.get("TAMLINUX_PLUGIN_ENTRIES", "{}")), "notes": notes})
-]==])
-  H.eq(out.entries, {})
-  H.contains(table.concat(out.notes, "\n"), "plugins: none")
 end)
 
 T("settings round trip and rejection", function()
@@ -465,57 +307,10 @@ T("source version and missing metadata", function()
   H.mkdirp(tmp .. "/src/desktop/shell")
   local out = ev(([==[
 shell = Path("SHELLDIR/src/desktop/shell")
-before = session_start.shell_version(shell)
+before = dock_start.shell_version(shell)
 (Path("ROOTDIR/VERSION")).write_text("0.4.4-a\n")
-emit({"before": before, "after": session_start.shell_version(shell)})
+emit({"before": before, "after": dock_start.shell_version(shell)})
 ]==]):gsub("SHELLDIR", tmp):gsub("ROOTDIR", tmp))
   H.eq(out.before, "unknown")
   H.eq(out.after, "0.4.4-a")
-end)
-
-T("services only adds nothing but the import and backend paths", function()
-  local out = ev([==[
-env, notes = session_start.session_environment({"HOME": "/home/u", "TAMLINUX_BAR": "0"})
-emit({"notes": notes,
-      "qml": env.get("QML_IMPORT_PATH"),
-      "commands": env.get("TAMLINUX_COMPOSITOR_COMMANDS"),
-      "has_entries": "TAMLINUX_PLUGIN_ENTRIES" in env,
-      "has_layout": "TAMLINUX_BAR_LAYOUT" in env})
-]==])
-  H.eq(out.notes, {})
-  H.eq(out.qml, DESKTOP .. "/shell/modules")
-  H.eq(out.commands, DESKTOP .. "/shell/host")
-  H.eq(out.has_entries, false)
-  H.eq(out.has_layout, false)
-end)
-
-T("selected immutable provider receives resolved shell and environment", function()
-  local tmp = H.tmpdir("host-main")
-  local chosen = "/nix/store/selected-provider/bin/quickshell"
-  local out = ev(([==[
-import os as _os
-saved = dict(_os.environ)
-try:
-    _os.environ.clear()
-    _os.environ.update({"TAMLINUX_QUICKSHELL": "CHOSEN", "TAMLINUX_BAR": "0",
-                        "HOME": "HOMEDIR", "XDG_CONFIG_HOME": "HOMEDIR/config",
-                        "OMARCHY_PATH": "/prior-owner", "OMARCHY_CUSTOM": "/prior-user-setting",
-                        "PATH": "/usr/bin"})
-    calls = {}
-    with patch.object(session_start.os, "execve") as execute, \
-         patch.object(session_start, "initialize_defaults"):
-        calls["record"] = lambda: execute.call_args.args
-        session_start.main()
-    exe, argv, env = calls["record"]()
-    leaked = sorted(k for k in env if k.startswith("OMARCHY_"))
-    emit({"exe": exe, "argv": argv, "env_qs": env.get("TAMLINUX_QUICKSHELL"),
-          "leaked": leaked, "shell": str(session_start.SHELL)})
-finally:
-    _os.environ.clear()
-    _os.environ.update(saved)
-]==]):gsub("CHOSEN", chosen):gsub("HOMEDIR", tmp))
-  H.eq(out.exe, chosen)
-  H.eq(out.argv, { chosen, "-p", out.shell })
-  H.eq(out.env_qs, chosen)
-  H.eq(out.leaked, {})
 end)

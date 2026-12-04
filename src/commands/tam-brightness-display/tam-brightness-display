@@ -53,14 +53,14 @@ backlight_brightness() {
   brightnessctl -d "$1" -m 2>/dev/null | awk -F, '{ gsub("%", "", $4); print $4; found=1 } END{ exit !found }'
 }
 
-[[ -n $monitor ]] || monitor="$(tam-hyprland-monitor-focused 2>/dev/null || true)"
+[[ -n $monitor ]] || monitor="$(tam-monitor-focused 2>/dev/null || true)"
 
 monitor_is_internal() {
   [[ $monitor =~ ^(eDP|LVDS|DSI)- ]]
 }
 
 use_apple_display() {
-  tam-hyprland-monitor-focused-apple "$monitor"
+  tam-monitor-focused-apple "$monitor"
 }
 
 use_ddc_display() {

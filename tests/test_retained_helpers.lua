@@ -26,7 +26,7 @@ local function setup()
     H.symlink(exe, S.bin .. "/" .. name)
   end
   local python = H.which("python3")
-  for _, name in ipairs({ "hyprctl", "wpctl", "tam-osd", "tam-shell", "tam-brightness-keyboard-mute",
+  for _, name in ipairs({ "tam-pane", "wpctl", "tam-osd", "tam-shell", "tam-brightness-keyboard-mute",
     "tam-notification-send", "tam-hw-touchpad" }) do
     H.write(S.bin .. "/" .. name, "#!" .. python .. "\n" .. [==[
 import json,os,sys
@@ -34,11 +34,11 @@ name=sys.argv[0].split('/')[-1]
 with open(os.environ['CALL_LOG'],'a') as f:f.write(json.dumps([name,*sys.argv[1:]])+'\n')
 if name=='wpctl':sys.exit(7)
 if name=='tam-hw-touchpad':print('touchpad');sys.exit(0)
-if name=='hyprctl':
- if sys.argv[1]=='activewindow':print(os.environ['ACTIVE'])
- elif sys.argv[1]=='activeworkspace':print('{"id": 1, "tiledLayout": "dwindle"}')
- elif sys.argv[1]=='monitors':print(os.environ.get('MONITORS','[]'))
- elif sys.argv[1] in ('dispatch','eval'):sys.exit(int(os.environ.get('IPC_EXIT','0')))
+if name=='tam-pane':
+ if len(sys.argv)>=3 and sys.argv[1]=='msg' and sys.argv[2]=='monitors':
+  print(os.environ.get('MONITORS','monitor\tDP-1\tfocused=1\tlayout=dwindle'))
+ elif len(sys.argv)>=3 and sys.argv[1]=='msg' and sys.argv[2]=='dispatch':
+  sys.exit(int(os.environ.get('IPC_EXIT','0')))
 ]==])
     H.chmod("755", S.bin .. "/" .. name)
   end
@@ -81,43 +81,18 @@ end)
 T("malformed window geometry is rejected before native ipc", function()
   setup()
   for _, args in ipairs({ { "1); os.execute(\"bad\")" }, { "0" }, { "100", "100", "x", "4" } }) do
-    H.eq(run_helper("tam-hyprland-window-pop", args).code, 2, H.fmt(args))
+    H.eq(run_helper("tam-window-pop", args).code, 2, H.fmt(args))
     H.eq(calls(), {}, H.fmt(args))
   end
 end)
 
-T("invalid native window identity cannot become a lua expression", function()
+T("workspace layout toggles dwindle and scroller via tam-pane ipc", function()
   setup()
-  local r = run_helper("tam-hyprland-window-transparency-toggle", nil,
-    { ACTIVE = H.json_encode({ address = 'x"); evil() --', pinned = false }) })
-  H.ne(r.code, 0)
-  H.eq(calls(), { { "hyprctl", "activewindow", "-j" } })
-end)
-
-T("workspace layout preserves previous bytes before atomic replacement", function()
-  setup()
-  local target = S.home .. "/state/tamlinux/workspace-layouts/1.lua"
-  H.mkdirp(S.home .. "/state/tamlinux/workspace-layouts")
-  H.write(target, "personal prior layout\n")
-  local r = run_helper("tam-hyprland-workspace-layout-toggle")
+  local r = run_helper("tam-workspace-layout-toggle")
   H.eq(r.code, 0, r.err)
-  H.contains(H.read(target), 'layout = "scrolling"')
-  local snaps = H.find(S.home .. "/state/tamlinux/settings-recovery", "workspace-layout.*")
-  H.eq(#snaps, 1)
-  H.eq(H.read(snaps[1] .. "/0"), "personal prior layout\n")
-  H.eq(H.find(S.home .. "/state/tamlinux/workspace-layouts", ".layout.*"), {})
-end)
-
-T("preservation failure prevents layout write and dispatch", function()
-  setup()
-  local target = S.home .. "/state/tamlinux/workspace-layouts/1.lua"
-  H.mkdirp(S.home .. "/state/tamlinux/workspace-layouts")
-  H.write(target, "original")
-  preservation_failure()
-  local r = run_helper("tam-hyprland-workspace-layout-toggle")
-  H.ne(r.code, 0)
-  H.eq(H.read(target), "original")
-  for _, call in ipairs(calls()) do H.eq(call[2], "activeworkspace") end
+  local log = calls()
+  H.eq(log[1], { "tam-pane", "msg", "monitors" })
+  H.eq(log[2], { "tam-pane", "msg", "dispatch", "layout", "set", "scroller" })
 end)
 
 T("preservation failure prevents input state and device mutation", function()
@@ -134,9 +109,9 @@ T("scaling rejects zero or untrusted native dimensions before dispatch", functio
   for _, width in ipairs({ 0, "1); evil()", 100000 }) do
     local monitors = H.json_encode({ { focused = true, name = "DP-1",
       width = width, height = 1080, refreshRate = 60, scale = 1 } })
-    local r = run_helper("tam-hyprland-monitor-scaling", { "1.25" }, { MONITORS = monitors })
+    local r = run_helper("tam-monitor-scaling", { "1.25" }, { MONITORS = monitors })
     H.ne(r.code, 0, tostring(width))
-    for _, call in ipairs(calls()) do H.eq(call[2], "monitors") end
+    for _, call in ipairs(calls()) do H.eq(call[3], "monitors") end
     H.ok(not H.exists(S.home .. "/config/tamlinux/hypr/monitors.lua"))
   end
 end)

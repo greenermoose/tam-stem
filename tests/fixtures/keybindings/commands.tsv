@@ -32,17 +32,17 @@
 64	Universal cut	X		
 68	Clipboard manager	V	exec	tam-shell clipboard toggle
 64	Close window	W	lua	hl.dsp.window.close()
-12	Close all windows	DELETE	exec	tam-hyprland-window-close-all
+12	Close all windows	DELETE	exec	tam-window-close-all
 64	Toggle window split	J	lua	hl.dsp.layout("togglesplit")
 64	Pseudo window	P	lua	hl.dsp.window.pseudo()
 64	Toggle window floating/tiling	T	lua	hl.dsp.window.float({ action = "toggle" })
 64	Full screen	F	lua	hl.dsp.window.fullscreen({ mode = "fullscreen" })
 68	Tiled full screen	F	exec	tam-hyprland-window-tiled-fullscreen-toggle
 72	Full width	F	lua	hl.dsp.window.fullscreen({ mode = "maximized" })
-64	Pop window out (float & pin)	O	exec	tam-hyprland-window-pop
+64	Pop window out (float & pin)	O	exec	tam-window-pop
 72	Save window width	Home	exec	tam-hyprland-window-width save
 64	Restore window width	Home	exec	tam-hyprland-window-width restore
-64	Toggle workspace layout	L	exec	tam-hyprland-workspace-layout-toggle
+64	Toggle workspace layout	L	exec	tam-workspace-layout-toggle
 64	Focus on left window	LEFT	lua	hl.dsp.focus({ direction = "l" })
 64	Focus on right window	RIGHT	lua	hl.dsp.focus({ direction = "r" })
 64	Focus on above window	UP	lua	hl.dsp.focus({ direction = "u" })
@@ -129,8 +129,8 @@
 72	Switch to group window 3	code:12	lua	hl.dsp.group.active({ index = 3 })
 72	Switch to group window 4	code:13	lua	hl.dsp.group.active({ index = 4 })
 72	Switch to group window 5	code:14	lua	hl.dsp.group.active({ index = 5 })
-64	Monitor scaling up	SLASH	exec	tam-hyprland-monitor-scaling up
-72	Monitor scaling down	SLASH	exec	tam-hyprland-monitor-scaling down
+64	Monitor scaling up	SLASH	exec	tam-monitor-scaling up
+72	Monitor scaling down	SLASH	exec	tam-monitor-scaling down
 64	Omarchy menu	SPACE	exec	tam-menu toggle
 72	Apps menu	SPACE	exec	tam-menu toggle apps
 68	Emojis	E	exec	tam-shell emojis toggle
@@ -158,8 +158,8 @@
 73	Open notification history	comma	exec	tam-shell notifications showHistory
 68	Toggle locking on idle	I	exec	tam-toggle-idle
 68	Toggle nightlight	N	exec	omarchy-toggle-nightlight
-68	Toggle laptop display	Delete	exec	tam-hyprland-monitor-internal toggle
-76	Toggle laptop display mirroring	Delete	exec	tam-hyprland-monitor-internal-mirror toggle
+68	Toggle laptop display	Delete	exec	tam-monitor-internal toggle
+76	Toggle laptop display mirroring	Delete	exec	tam-monitor-internal-mirror toggle
 0	Screenshot	PRINT	exec	tam-capture-screenshot
 8	Screenrecording	PRINT	exec	tam-capture-screenrecording --stop-recording || tam-menu toggle trigger.capture.screenrecord
 72	Make webcam overlay smaller	code:34	exec	tam-capture-webcam-resize smaller

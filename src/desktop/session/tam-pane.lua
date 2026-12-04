@@ -148,8 +148,8 @@ for _, step in ipairs(resize_steps) do
 end
 
 -- Monitor scaling.
-tp.bind("Meta+slash", tp.dsp.spawn("tam-hyprland-monitor-scaling up"), { desc = "Monitor scaling up" })
-tp.bind("Meta+Ctrl+slash", tp.dsp.spawn("tam-hyprland-monitor-scaling down"), { desc = "Monitor scaling down" })
+tp.bind("Meta+slash", tp.dsp.spawn("tam-monitor-scaling up"), { desc = "Monitor scaling up" })
+tp.bind("Meta+Ctrl+slash", tp.dsp.spawn("tam-monitor-scaling down"), { desc = "Monitor scaling down" })
 
 -- Universal clipboard shortcuts (synthesized with explicit modifiers).
 -- Terminals receive Ctrl+Shift+C / Ctrl+Shift+V so CLIPBOARD copy/paste works

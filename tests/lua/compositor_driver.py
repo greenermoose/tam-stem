@@ -7,7 +7,7 @@ import sys
 
 sys.path.insert(0, os.environ.get("COMPOSITOR_HOST_DIR", ""))
 import compositor_commands as commands
-import hyprland_backend as backend
+import compositor_backend as backend
 
 
 def to_arg(v):

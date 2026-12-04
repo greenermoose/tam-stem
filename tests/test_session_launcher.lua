@@ -18,7 +18,6 @@ def load(name, path):
     return module
 gate = load("wait_stopped", "GATEDIR/wait-stopped.py")
 owner = load("session_owner", "GATEDIR/session-owner.py")
-shell_start = load("shell_session_start", "HOSTDIR/session_start.py")
 ]==]
 local function with_dirs(s)
   return (s:gsub("GATEDIR", SOURCE):gsub("HOSTDIR", ROOT .. "/src/desktop/shell/host"))
@@ -226,22 +225,7 @@ T("tam pane session honors path override and falls back to cultivar binary", fun
   H.contains(r.err, "Tamlinux tam-pane binary is not installed")
 end)
 
-T("shell session environment and unit contracts for tam pane", function()
-  local tmp = H.tmpdir("shell-env")
-  local out = run([==[
-env, notes = shell_start.session_environment(prog)
-emit({"env": env, "notes": notes})
-]==], { HOME = tmp, PATH = "/usr/local/bin:/usr/bin",
-    WAYLAND_DISPLAY = "wayland-1", XDG_CURRENT_DESKTOP = "tam-pane",
-    XDG_SESSION_DESKTOP = "tam-pane",
-    TAM_PANE_SOCKET = "/run/user/1000/tam-pane/wayland-1.sock",
-    TAMLINUX_BAR = "0" })
-  local env = out.env
-  H.eq(env.XDG_CURRENT_DESKTOP, "tam-pane")
-  H.eq(env.TAM_PANE_SOCKET, "/run/user/1000/tam-pane/wayland-1.sock")
-  H.eq(env.TAMLINUX_HYPRLAND_VERSION, "")
-  H.eq(env.TAMLINUX_HOST_PATH, "/usr/local/bin:/usr/bin")
-  H.eq(out.notes, {})
+T("systemd user unit contracts for tam pane dock", function()
   local units = ROOT .. "/src/desktop/systemd/user"
   H.ok(not H.exists(units .. "/tamlinux-shell.service"))
   H.ok(not H.exists(units .. "/tamlinux-monitor-watch.service"))
@@ -296,60 +280,4 @@ T("dock start ignores legacy owner and preserves existing settings", function()
   H.eq(rerun.code, 0, rerun.err)
   H.eq(H.read(settings), preserved)
   H.eq(H.read(owner_file), "quickshell\n")
-end)
-
-T("session environment suppresses quickshell surfaces for tam dock", function()
-  local tmp = H.tmpdir("dock-env")
-  local base = {
-    HOME = tmp, PATH = "/usr/local/bin:/usr/bin",
-    TAMLINUX_SERVICES = "theme,notifications,osd,clipboard,emojis,imagepicker,reminders,"
-      .. "menu,background,polkit,media,idle,nightlight,battery,keybindings,panels",
-    TAMLINUX_PANELS = "audio,bluetooth,network,wifiqr,power,speedtest,disk-speedtest",
-  }
-  local function session_env(extra)
-    local env = {}
-    for k, v in pairs(base) do env[k] = v end
-    if extra then for k, v in pairs(extra) do env[k] = v end end
-    local out = run([==[
-env, notes = shell_start.session_environment(prog)
-emit({"env": env, "notes": notes})
-]==], env)
-    return out.env, out.notes
-  end
-  -- Under default quickshell owner, bar, menu, and panels remain enabled.
-  local qs_env = session_env()
-  H.ne(qs_env.TAMLINUX_BAR, "0")
-  local function has(list, v)
-    for w in (list or ""):gmatch("[^,]+") do if w == v then return true end end
-    return false
-  end
-  H.ok(has(qs_env.TAMLINUX_SERVICES, "menu"))
-  H.ok(has(qs_env.TAMLINUX_SERVICES, "panels"))
-  H.eq(qs_env.TAMLINUX_PANELS, base.TAMLINUX_PANELS)
-  -- Under tam-dock owner (via config file), suppress bar, menu, and panels.
-  H.mkdirp(tmp .. "/.config/tamlinux/shell")
-  H.write(tmp .. "/.config/tamlinux/shell/owner", "tam-dock\n")
-  local dock_env, notes = session_env()
-  H.eq(dock_env.TAMLINUX_BAR, "0")
-  local services = dock_env.TAMLINUX_SERVICES
-  H.ok(not has(services, "menu"))
-  H.ok(not has(services, "panels"))
-  for _, kept in ipairs({ "theme", "notifications", "osd", "clipboard", "emojis",
-    "imagepicker", "reminders", "background", "polkit", "media", "idle",
-    "nightlight", "battery", "keybindings" }) do
-    H.ok(has(services, kept), kept)
-  end
-  H.eq(dock_env.TAMLINUX_PANELS, "")
-  H.is_nil(dock_env.TAMLINUX_PLUGIN_ENTRIES)
-  local noted = false
-  for _, n in ipairs(notes) do
-    if n:find("suppressing Quickshell bar, menu, and panels", 1, true) then noted = true end
-  end
-  H.ok(noted)
-  -- Explicit env override back to quickshell restores full ownership.
-  local rb_env = session_env({ TAMLINUX_SURFACE_OWNER = "quickshell" })
-  H.ne(rb_env.TAMLINUX_BAR, "0")
-  H.ok(has(rb_env.TAMLINUX_SERVICES, "menu"))
-  H.ok(has(rb_env.TAMLINUX_SERVICES, "panels"))
-  H.eq(rb_env.TAMLINUX_PANELS, base.TAMLINUX_PANELS)
 end)

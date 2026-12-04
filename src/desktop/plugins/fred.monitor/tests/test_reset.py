@@ -71,7 +71,7 @@ class ResetTests(unittest.TestCase):
             host = pathlib.Path(temp) / "host"
             host.mkdir()
             (host / "compositor_commands.py").write_text(COMMANDS)
-            (host / "hyprland_backend.py").write_text(BACKEND)
+            (host / "compositor_backend.py").write_text(BACKEND)
             state = pathlib.Path(temp) / "rules"
             result = self.run_reset(host, state)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -87,7 +87,7 @@ class ResetTests(unittest.TestCase):
             host = pathlib.Path(temp) / "host"
             host.mkdir()
             (host / "compositor_commands.py").write_text("raise ImportError\n")
-            (host / "hyprland_backend.py").write_text(BACKEND)
+            (host / "compositor_backend.py").write_text(BACKEND)
             result = self.run_reset(host, pathlib.Path(temp) / "rules")
             self.assertEqual(result.returncode, 1)
             self.assertIn("cannot read monitors", result.stderr)

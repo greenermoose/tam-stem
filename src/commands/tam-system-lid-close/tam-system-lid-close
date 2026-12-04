@@ -36,4 +36,4 @@ if tam-hw-laptop-closed && ! tam-hw-external-monitors; then
   tam-system-lock >/dev/null 2>&1 || true
 fi
 
-tam-hyprland-monitor-clamshell
+tam-monitor-clamshell

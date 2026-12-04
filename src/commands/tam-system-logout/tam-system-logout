@@ -26,6 +26,6 @@
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 tam-osd -i logout -m "Logging out" -d 5000
-tam-hyprland-window-close-all
+tam-window-close-all
 sleep 1 # Allow apps like Chrome to shut down correctly.
 exec /usr/bin/systemctl --user stop --no-block tam-pane-session.target

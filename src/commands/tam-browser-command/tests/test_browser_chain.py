@@ -10,7 +10,7 @@ import unittest
 
 COMMANDS = Path(__file__).resolve().parents[2]
 NAMES = ('tam-browser-command', 'tam-default-browser', 'tam-launch-browser',
-         'tam-launch-webapp', 'tam-hyprland-focus-app', 'tam-launch-or-focus',
+         'tam-launch-webapp', 'tam-pane-focus-app', 'tam-launch-or-focus',
          'tam-launch-or-focus-webapp', 'tam-launch-or-focus-tui', 'tam-launch-tui',
          'tam-notification-send', 'tam-settings-preserve')
 
@@ -180,14 +180,14 @@ elif '--help' in args and os.environ.get('TEST_FIREFOX'): print('MOZ_LOG')
     def test_focus_owned_agent_title_and_legacy_dispatch_fallback(self):
         clients = json.dumps([{'class': 'foot', 'initialClass': 'org.tamlinux.agent',
                                'initialTitle': 'codex', 'address': '0x123'}])
-        result = self.run_command('tam-hyprland-focus-app', 'codex', TEST_CLIENTS=clients, TEST_LUA_FAIL='1')
+        result = self.run_command('tam-pane-focus-app', 'codex', TEST_CLIENTS=clients, TEST_LUA_FAIL='1')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls('hyprctl')[-1]['args'], ['dispatch', 'focuswindow', 'address:0x123'])
 
     def test_old_agent_class_does_not_act_as_runtime_alias(self):
         clients = json.dumps([{'class': 'foot', 'initialClass': 'org.omarchy.agent',
                                'initialTitle': 'codex', 'address': '0x123'}])
-        self.assertNotEqual(self.run_command('tam-hyprland-focus-app', 'codex', TEST_CLIENTS=clients).returncode, 0)
+        self.assertNotEqual(self.run_command('tam-pane-focus-app', 'codex', TEST_CLIENTS=clients).returncode, 0)
 
     def test_focus_webapp_keeps_literal_url_and_focus_skips_launch(self):
         literal = 'https://example.org/?q=$(touch NEVER)&x=a b'

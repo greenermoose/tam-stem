@@ -4,14 +4,7 @@ PYTHON ?= python3
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
 
-# tam-dev stays out of the product install. The remaining entries are Hyprland
-# fallback helpers still referenced by the retired-session branches of the
-# monitor commands; the other Hyprland-only commands were removed with the
-# Hyprland session.
-LEGACY_COMMANDS := tam-dev tam-hyprland-monitor-internal-mirror tam-hyprland-toggle \
-	tam-hyprland-toggle-disabled tam-hyprland-toggle-enabled
-INSTALL_COMMANDS := $(filter-out $(addprefix src/commands/,$(LEGACY_COMMANDS)), \
-	$(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile)))
+INSTALL_COMMANDS := $(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile))
 
 NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-sleep-watch tam-vt-screenshot
 

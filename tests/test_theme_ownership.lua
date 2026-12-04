@@ -74,13 +74,8 @@ T("tamarack variants generate and switch from shared tokens", function()
     H.eq(out.surfaces["image-picker.scrim"], background, name)
     H.eq(out.surfaces["menu.selected-background"], surface, name)
     local border = name:find("dark", 1, true) and "#86b86a" or "#295326"
-    H.contains(H.read(fx.current .. "/theme/hyprland.lua"),
-      'active_border_color = "' .. border .. '"', name)
+    H.contains(H.read(fx.current .. "/theme/tam-pane.lua"), border, name)
     H.eq(palette.accentText, background, name)
-    H.contains(H.read(fx.current .. "/theme/foot.ini"):gsub("^%s+", ""), background:sub(2), name)
-    local foot = H.ini_decode(H.read(fx.current .. "/theme/foot.ini"))
-    H.eq(foot["colors-dark"].background, background:sub(2), name)
-    H.eq(foot["colors-light"].background, background:sub(2), name)
     H.contains(H.read(fx.current .. "/theme/btop.theme"),
       'theme[selected_fg]="' .. background .. '"', name)
   end
@@ -134,11 +129,8 @@ T("tamarack generated surface and terminal pairs have contrast", function()
       check_contrast(alacritty.search[name].foreground,
         alacritty.search[name].background, 4.5, variant)
     end
-    local foot = H.read(theme .. "/foot.ini")
     local btop = H.read(theme .. "/btop.theme")
     local colors = H.toml_decode(H.read(theme .. "/colors.toml"))
-    H.contains(foot, "selection-foreground=" .. colors.selection_foreground:sub(2), variant)
-    H.contains(foot, "selection-background=" .. colors.selection_background:sub(2), variant)
     H.contains(btop, 'theme[selected_fg]="' .. colors.selection_foreground .. '"', variant)
     H.contains(btop, 'theme[selected_bg]="' .. colors.selection .. '"', variant)
     check_contrast(colors.selection_foreground, colors.selection_background, 4.5, variant)
@@ -381,7 +373,7 @@ T("apply failure restores links names and application bytes", function()
   local settings = fx.config .. "/Code/User/settings.json"
   H.mkdirp(fx.config .. "/Code/User")
   H.write(settings, "original settings")
-  fx:stub("tam-theme-set-foot",
+  fx:stub("tam-theme-set-tmux",
     'printf changed > "$XDG_CONFIG_HOME/Code/User/settings.json"; exit 7')
   fx:call("set", { "nord" }, { success = false, env = { TAMLINUX_THEME_OFFLINE = "" } })
   H.eq(H.read(settings), "original settings")
@@ -406,7 +398,7 @@ T("apply failure archives new symlink before removing it", function()
   local fx = new_fixture()
   fx:call("set", { "tokyo-night" })
   local settings = fx.config .. "/Code/User/settings.json"
-  fx:stub("tam-theme-set-foot",
+  fx:stub("tam-theme-set-tmux",
     'mkdir -p "$XDG_CONFIG_HOME/Code/User"; '
     .. 'ln -s /unavailable/later-settings "$XDG_CONFIG_HOME/Code/User/settings.json"; exit 7')
   fx:call("set", { "nord" }, { success = false, env = { TAMLINUX_THEME_OFFLINE = "" } })
@@ -673,12 +665,12 @@ T("repo theme cannot publish executable configs or external links", function()
   local user = fx.config .. "/tamlinux/themes/extra"
   H.mkdirp(user .. "/.git")
   H.run({ "cp", ASSETS .. "/themes/tokyo-night/colors.toml", user .. "/colors.toml" })
-  for _, file in ipairs({ "hyprland.lua", "neovim.lua", "alacritty.toml", "kitty.conf", "vscode.json" }) do
+  for _, file in ipairs({ "tam-pane.lua", "neovim.lua", "alacritty.toml", "kitty.conf", "vscode.json" }) do
     H.write(user .. "/" .. file, "run arbitrary code")
   end
   H.symlink("/etc/passwd", user .. "/escape.txt")
   fx:call("set", { "extra" })
-  H.ne(H.read(fx.current .. "/theme/hyprland.lua"), "run arbitrary code")
+  H.ne(H.read(fx.current .. "/theme/tam-pane.lua"), "run arbitrary code")
   H.ne(H.read(fx.current .. "/theme/kitty.conf"), "run arbitrary code")
   H.ok(not H.exists(fx.current .. "/theme/escape.txt"))
   H.ok(not H.exists(fx.current .. "/theme/vscode.json"))

@@ -213,7 +213,7 @@ cleanup_webcam() {
 }
 
 focused_monitor() {
-  tam-hyprland-monitor-focused
+  tam-monitor-focused
 }
 
 default_resolution() {

@@ -31,6 +31,6 @@
 tam-brightness-display on || exit 1
 # Keyboard hardware is optional; display wake failures are reported.
 tam-brightness-keyboard restore || true
-if command -v tam-hyprland-monitor-clamshell >/dev/null; then
-  tam-hyprland-monitor-clamshell >/dev/null 2>&1 || true
+if command -v tam-monitor-clamshell >/dev/null; then
+  tam-monitor-clamshell >/dev/null 2>&1 || true
 fi

@@ -15,7 +15,7 @@ def initialize(assets, environ):
     current = str(state / 'tamlinux/current/theme')
     entries = {}
     for relative, default in [('alacritty/alacritty.toml','alacritty.toml'),
-        ('kitty/kitty.conf','kitty.conf'),('foot/foot.ini','foot.ini'),
+        ('kitty/kitty.conf','kitty.conf'),
         ('ghostty/config','ghostty.conf'),
         ('fontconfig/conf.d/99-tamlinux-monospace.conf','fonts.conf')]:
         text = (assets / 'defaults' / default).read_text().replace('~/.local/state/tamlinux/current/theme', current)

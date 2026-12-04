@@ -9,10 +9,10 @@ import test_desktop_helpers as installed
 
 NAMES = '''tam-brightness-display tam-brightness-display-ddc tam-brightness-display-apple
  tam-brightness-keyboard tam-brightness-keyboard-mute tam-hw-display
- tam-hyprland-monitor-focused tam-hyprland-monitor-focused-apple tam-system-lock
+ tam-monitor-focused tam-monitor-focused-apple tam-system-lock
  tam-system-sleep-lock tam-system-wake tam-suspend-unless-stay-awake
- tam-hyprland-monitor-clamshell tam-hyprland-monitor-laptop tam-hyprland-monitor-internal
- tam-hyprland-monitor-internal-mirror tam-hyprland-monitor-external-active
+ tam-monitor-clamshell tam-monitor-laptop tam-monitor-internal
+ tam-monitor-internal-mirror tam-monitor-external-active
  tam-hw-clamshell tam-toggle tam-toggle-enabled tam-hyprland-toggle
  tam-hyprland-toggle-enabled tam-hyprland-toggle-disabled tam-hw-laptop-closed
  tam-hw-external-monitors tam-toggle-idle tam-settings-preserve'''.split()
@@ -172,13 +172,13 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
 
     def test_monitor_backup_failure_prevents_disable_and_reload(self):
         self.block_recovery()
-        self.assertNotEqual(self.run_command('tam-hyprland-monitor-internal','off').returncode,0)
+        self.assertNotEqual(self.run_command('tam-monitor-internal','off').returncode,0)
         self.assertFalse((self.temp/'state/tamlinux/toggles/hypr/internal-monitor-disable.lua').exists())
         self.assertFalse([c for c in self.calls('hyprctl') if c['args'][0]=='reload'])
 
     def test_unsafe_monitor_and_flag_names_rejected(self):
         monitors=[dict(MONITORS[0],name='eDP-1"; unsafe') ,MONITORS[1]]
-        self.assertNotEqual(self.run_command('tam-hyprland-monitor-internal','off',TEST_MONITORS=json.dumps(monitors)).returncode,0)
+        self.assertNotEqual(self.run_command('tam-monitor-internal','off',TEST_MONITORS=json.dumps(monitors)).returncode,0)
         self.assertNotEqual(self.run_command('tam-toggle','../escape').returncode,0)
         self.assertFalse((self.temp/'state/tamlinux/escape').exists())
 
@@ -198,13 +198,13 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
     def test_clamshell_preserves_scale_and_flag_then_reopens(self):
         lid=self.temp/'lid/LID0/state'; lid.parent.mkdir(parents=True); lid.write_text('state: closed')
         drm=self.temp/'drm/card0-DP-2/status'; drm.parent.mkdir(parents=True); drm.write_text('connected')
-        result=self.run_command('tam-hyprland-monitor-clamshell')
+        result=self.run_command('tam-monitor-clamshell')
         self.assertEqual(result.returncode,0,result.stderr)
         flag=self.temp/'state/tamlinux/toggles/hypr/internal-monitor-clamshell.lua'
         self.assertIn('disabled = true',flag.read_text())
         self.assertEqual((flag.parent/'internal-monitor-scale').read_text(),'2\n')
         lid.write_text('state: open')
-        self.assertEqual(self.run_command('tam-hyprland-monitor-clamshell').returncode,0)
+        self.assertEqual(self.run_command('tam-monitor-clamshell').returncode,0)
         self.assertFalse(flag.exists())
         self.assertEqual(len(list((self.temp/'state/tamlinux/settings-recovery').glob('monitor.*/manifest.json'))),3)
 
@@ -214,7 +214,7 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
         flag=self.temp/'state/tamlinux/toggles/hypr/internal-monitor-clamshell.lua'
         flag.parent.mkdir(parents=True); flag.write_text('original')
         self.block_recovery()
-        self.assertNotEqual(self.run_command('tam-hyprland-monitor-clamshell').returncode,0)
+        self.assertNotEqual(self.run_command('tam-monitor-clamshell').returncode,0)
         self.assertEqual(flag.read_text(),'original')
         self.assertFalse([c for c in self.calls('hyprctl') if c['args'][0]=='reload'])
 

@@ -71,8 +71,8 @@ case "$*" in
   *) exit 0 ;;
 esac
 ]==]):gsub("LOGPATH", S.log):gsub("STATEPATH", S.state))
-  -- Stub tam-hyprland-monitor-clamshell so sleep-lock stays focused on lock_state.
-  local clamshell = S.bin .. "/tam-hyprland-monitor-clamshell"
+  -- Stub tam-monitor-clamshell so sleep-lock stays focused on lock_state.
+  local clamshell = S.bin .. "/tam-monitor-clamshell"
   os.remove(clamshell)
   write_executable(clamshell, "#!/bin/bash\nexit 0\n")
   local r = H.run({ COMMANDS .. "/tam-system-sleep-lock/tam-system-sleep-lock", "2000" },
@@ -231,16 +231,14 @@ esac
     H.eq(r.code, 0, r.err .. " " .. name)
     return (r.out:gsub("%s+$", ""))
   end
-  H.eq(run_cmd("tam-hw-touchpad"), "SynPS/2 Synaptics TouchPad")
-  H.eq(run_cmd("tam-hw-touchscreen"), "ELAN Touchscreen")
-  H.eq(run_cmd("tam-hyprland-monitor-laptop"), "eDP-1")
-  run_cmd("tam-hyprland-monitor-external-active")
-  H.eq(H.run({ COMMANDS .. "/tam-hyprland-monitor-clamshell/tam-hyprland-monitor-clamshell" },
+  H.eq(run_cmd("tam-monitor-laptop"), "eDP-1")
+  run_cmd("tam-monitor-external-active")
+  H.eq(H.run({ COMMANDS .. "/tam-monitor-clamshell/tam-monitor-clamshell" },
     { env = env, timeout = 10 }).code, 0)
-  run_cmd("tam-hyprland-focus-app", { "foot" })
-  run_cmd("tam-hyprland-window-pop", { "900", "600" })
-  run_cmd("tam-hyprland-window-close-all")
-  run_cmd("tam-hyprland-workspace-layout-toggle")
+  run_cmd("tam-pane-focus-app", { "foot" })
+  run_cmd("tam-window-pop", { "900", "600" })
+  run_cmd("tam-window-close-all")
+  run_cmd("tam-workspace-layout-toggle")
   local log = H.read(S.log)
   for _, want in ipairs({
     "tam-pane msg dispatch monitor disable eDP-1\n",
@@ -263,8 +261,8 @@ T("milestone 14 theme template and reload", function()
   setup()
   install_mock_tam_pane("printf 'tam-pane %s\\n' \"$*\" >> " .. H.q(S.log) .. "\n")
   local env = make_env()
-  -- tam-restart-hyprctl reloads tam-pane under tam-pane
-  H.eq(H.run({ COMMANDS .. "/tam-restart-hyprctl/tam-restart-hyprctl" },
+  -- tam-restart-compositor reloads tam-pane under tam-pane
+  H.eq(H.run({ COMMANDS .. "/tam-restart-compositor/tam-restart-compositor" },
     { env = env, timeout = 10 }).code, 0)
   H.contains(H.read(S.log), "tam-pane msg reload\n")
   -- tam-pane.lua.tpl renders valid Lua with hex border colors

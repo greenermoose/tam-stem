@@ -372,7 +372,7 @@ def stage_tree(source, destination, restricted=False):
         elif item.is_file():
             shutil.copyfile(item, target)
 
-ADAPTERS = ['foot', 'tmux', 'gnome', 'browser', 'pi', 'claude', 't3code', 'vscode', 'obsidian', 'keyboard']
+ADAPTERS = ['tmux', 'gnome', 'browser', 'pi', 'claude', 't3code', 'vscode', 'obsidian', 'keyboard']
 
 def application_paths():
     paths = [CONFIG / 'gtk-4.0/gtk.css',
@@ -569,11 +569,6 @@ def set_theme(value, refresh=False, apply=True):
         run('tam-theme-set-templates', env=dict(os.environ, TAMLINUX_THEME_STAGE=str(stage)))
         if theme in ('tamarack-dark', 'tamarack-light') and re.fullmatch(r'#[0-9a-fA-F]{6}', str(colors.get('surface', ''))):
             make_tamarack_surfaces_opaque(stage, user, colors)
-            foot = stage / 'foot.ini'
-            if foot.is_file() and not (user / 'foot.ini').exists():
-                data = foot.read_text()
-                if data.startswith('[colors-dark]\n') and '[colors-light]' not in data:
-                    foot.write_text(data + '\n' + data.replace('[colors-dark]', '[colors-light]', 1))
         gtk4_pair = False
         if apply and not os.environ.get('TAMLINUX_THEME_OFFLINE'):
             try:
@@ -650,7 +645,7 @@ def set_theme(value, refresh=False, apply=True):
                     print('GTK 4: adaptive colours need GTK 4.20 or newer.', file=sys.stderr)
                 apply_gtk4_link(gtk4_pair and gtk4_supported)
                 for adapter in ADAPTERS: run('tam-theme-set-' + adapter, env=dict(os.environ, TAMLINUX_THEME_JOURNALED='1'))
-                for app in ('terminal', 'hyprctl', 'btop', 'opencode', 'helix'):
+                for app in ('terminal', 'compositor', 'btop', 'opencode', 'helix'):
                     run('tam-restart-' + app, check=False)
                 run('tam-hook', 'theme-set', theme)
         published = True
@@ -730,22 +725,19 @@ def font_set(family):
     families = run('fc-list', '-f', '%{family}\n', capture=True).stdout.replace(',', '\n').splitlines()
     if family.casefold() not in {f.strip().casefold() for f in families}:
         raise ValueError(f'font {family!r} is not installed')
-    paths = [CONFIG / 'alacritty/alacritty.toml', CONFIG / 'kitty/kitty.conf', CONFIG / 'ghostty/config', CONFIG / 'foot/foot.ini', CONFIG / 'fontconfig/conf.d/99-tamlinux-monospace.conf', CONFIG / 'fontconfig/fonts.conf']
+    paths = [CONFIG / 'alacritty/alacritty.toml', CONFIG / 'kitty/kitty.conf', CONFIG / 'ghostty/config', CONFIG / 'fontconfig/conf.d/99-tamlinux-monospace.conf', CONFIG / 'fontconfig/fonts.conf']
     quoted = json.dumps(family, ensure_ascii=False)
     with transaction('font', paths):
-        for path in paths[:4]:
+        for path in paths[:3]:
             if not path.exists(): continue
             text = path.read_text()
             if path.suffix == '.toml': text = re.sub(r'(?m)(\bfamily\s*=\s*)"(?:\\.|[^"\\\n])*"', lambda m:m[1]+quoted, text)
             elif path.name == 'kitty.conf':
                 text, n = re.subn(r'(?m)^\s*font_family\s+.*$', lambda m:'font_family '+family, text)
                 if not n: text += '\nfont_family '+family+'\n'
-            elif path.name == 'config':
+            else:
                 text, n = re.subn(r'(?m)^\s*font-family\s*=.*$', lambda m:'font-family = '+quoted, text)
                 if not n: text += '\nfont-family = '+quoted+'\n'
-            else:
-                foot_family = family.replace('\\', '\\\\').replace(':', '\\:')
-                text = re.sub(r'(?m)^font=(?:\\.|[^:\n])*', lambda m:'font='+foot_family, text)
             atomic(path, text)
         atomic(paths[-2], '<?xml version="1.0"?>\n<fontconfig><match target="pattern"><test name="family" qual="any"><string>monospace</string></test><edit name="family" mode="prepend_first" binding="strong"><string>'+escape(family)+'</string></edit></match></fontconfig>\n')
         # Apply the owned rule after any existing user matches. Preserve the
