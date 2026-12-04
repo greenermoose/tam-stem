@@ -68,6 +68,11 @@ if name in ('setsid', 'tam-app'):
         args = args[1:]
     if name == 'tam-app' and os.environ.get('TEST_RECORD_ONLY'):
         sys.exit(0)
+    if name == 'tam-app' and os.environ.get('TEST_EXEC_PRESENTATION') and '-e' in args:
+        i = args.index('-e')
+        os.execvp(args[i+1], args[i+1:])
+    if name == 'tam-app' and args and args[0] == '/usr/bin/env':
+        sys.exit(0)
     os.execvp(args[0], args)
 elif name == 'pgrep':
     print(os.environ.get('TEST_SHELL_PID', ''))
@@ -89,6 +94,12 @@ elif name == 'xdg-terminal-exec':
         os.execvp(args[i+1], args[i+1:])
 elif name == 'hyprctl':
     print(os.environ.get('TEST_WINDOW', 'pid: 42'))
+elif name == 'tam-pane':
+    win = os.environ.get('TEST_WINDOW', 'pid: 42')
+    if win.startswith('pid: '):
+        print('window\tpid=' + win[5:])
+    elif win:
+        print(win)
 elif name == 'kitten':
     print(json.dumps([{'tabs': [{'windows': [{'cwd': os.environ['TEST_CWD']}]}]}]))
 elif name == 'busctl':
@@ -96,7 +107,7 @@ elif name == 'busctl':
 else:
     sys.exit(int(os.environ.get('TEST_COMMAND_STATUS', '0')))
 '''
-        for name in ('setsid', 'tam-app', 'xdg-terminal-exec', 'hyprctl', 'kitten',
+        for name in ('setsid', 'tam-app', 'xdg-terminal-exec', 'hyprctl', 'tam-pane', 'kitten',
                      'pgrep', 'readlink', 'busctl', 'clear', 'micro', 'nano', 'nvim', 'vim', 'code', 'capture-args'):
             path = self.bin / name
             path.write_text(source)
@@ -126,7 +137,7 @@ else:
 
     def test_fresh_defaults_read_without_creating_state(self):
         self.assertEqual(self.run_command('tam-default-editor').stdout, 'tam-edit\n')
-        self.assertEqual(self.run_command('tam-default-terminal').stdout, 'foot\n')
+        self.assertEqual(self.run_command('tam-default-terminal').stdout, 'tam-last\n')
         self.assertFalse(self.state.exists())
         self.assertFalse(self.config.exists())
 
@@ -179,13 +190,14 @@ else:
                 self.assertEqual(self.run_command('tam-default-editor').stdout, value + '\n')
 
     def test_terminal_selector_creates_xdg_config_and_retains_choices(self):
-        for choice, desktop in [('alacritty', 'Alacritty.desktop'), ('foot', 'foot.desktop'),
+        for choice, desktop in [('tam-last', 'tamlinux-tam-last.desktop'),
+                                ('alacritty', 'Alacritty.desktop'), ('foot', 'foot.desktop'),
                                 ('ghostty', 'com.mitchellh.ghostty.desktop'), ('kitty', 'kitty.desktop')]:
             with self.subTest(choice=choice):
                 result = self.run_command('tam-default-terminal', choice)
                 self.assertEqual(result.returncode, 0, result.stderr)
                 self.assertTrue((self.config / 'xdg-terminals.list').read_text().endswith(desktop + '\n'))
-                self.assertEqual(self.run_command('tam-default-terminal', TEST_TERMINAL=desktop).stdout,
+                self.assertEqual(self.run_command('tam-default-terminal').stdout,
                                  choice + '\n')
         before = (self.config / 'xdg-terminals.list').read_bytes()
         self.assertNotEqual(self.run_command('tam-default-terminal', 'invalid').returncode, 0)
@@ -197,8 +209,11 @@ else:
         values = ['program', 'space and "quotes"', '--flag', '$(touch NEVER)']
         result = self.run_command('tam-launch-terminal', *values)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls('xdg-terminal-exec')[0]['args'],
-                         ['--dir=' + str(self.work), *values])
+        self.assertEqual(self.calls('tam-app')[0]['args'], [
+            '--', '/usr/bin/env', '-C', str(self.work),
+            'SHELL=/usr/bin/tamlinux/tam-clam', '/usr/bin/tamlinux/tam-last',
+            '-e', *values,
+        ])
         self.assertEqual(self.calls('kitten')[0]['args'],
                          ['@', '--to', 'unix:' + str(self.runtime / 'tamlinux-kitty-42'),
                           'ls', '--match', 'state:focused'])
@@ -324,8 +339,11 @@ else:
         self.choose_editor('vim')
         result = self.run_command('tam-launch-editor', 'a b', '--', '$(touch NEVER)')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls('xdg-terminal-exec')[0]['args'],
-                         ['--app-id=org.tamlinux.vim', '-e', 'vim', 'a b', '--', '$(touch NEVER)'])
+        self.assertEqual(self.calls('tam-app')[0]['args'], [
+            '--', '/usr/bin/env', '-C', str(self.home),
+            'SHELL=/usr/bin/tamlinux/tam-clam', '/usr/bin/tamlinux/tam-last',
+            '-e', 'vim', 'a b', '--', '$(touch NEVER)',
+        ])
         self.assertFalse(self.calls('vim'))
 
     def test_inline_editor_runs_in_current_terminal(self):
@@ -363,16 +381,12 @@ else:
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls('code')[0]['args'], ['file'])
 
-    def test_presentation_argv_and_owned_theme_are_preserved(self):
-        theme = self.state / 'tamlinux/current/theme/gum_env.lua'
-        theme.parent.mkdir(parents=True)
-        theme.write_text('hl.env("GUM_INPUT_PROMPT_FOREGROUND", "#aabbcc")\n')
+    def test_presentation_argv_is_preserved(self):
         values = ['capture-args', 'space and "quotes"', '--option', '$(touch NEVER)']
         result = self.run_command('tam-launch-floating-terminal-with-presentation', *values,
                                   TEST_EXEC_PRESENTATION='1')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls('capture-args')[0]['args'], values[1:])
-        self.assertEqual(self.calls('capture-args')[0]['gum'], '#aabbcc')
         self.assertFalse((self.home / 'NEVER').exists())
         self.assertIn('tam', result.stdout)
 

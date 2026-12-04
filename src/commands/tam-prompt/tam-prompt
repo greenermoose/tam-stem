@@ -1,0 +1,182 @@
+#!/bin/bash
+# tam-prompt — lightweight native terminal prompts (confirm, input, choose).
+# Replaces gum for Tamlinux interactive CLI scripts.
+# GPL-3.0-or-later.
+set -euo pipefail
+
+tty_in="${TAM_PROMPT_TTY:-/dev/tty}"
+tty_out="${TAM_PROMPT_OUT:-/dev/tty}"
+if [[ ! -w $tty_out ]]; then
+  tty_out="/dev/stderr"
+fi
+
+usage() {
+  cat >&2 <<'EOF'
+Usage:
+  tam-prompt confirm <question>
+  tam-prompt input [--password] [--prompt STR] [--placeholder STR] [--header STR]
+  tam-prompt choose [--header STR] [item...]
+EOF
+  exit 2
+}
+
+cmd_confirm() {
+  local question="${1:-Continue?}"
+  local reply=""
+  printf '%s [y/N] ' "$question" >>"$tty_out"
+  if ! IFS= read -r reply <"$tty_in"; then
+    return 1
+  fi
+  case "${reply,,}" in
+  y | yes) return 0 ;;
+  *) return 1 ;;
+  esac
+}
+
+cmd_input() {
+  local password=0 prompt="> " placeholder="" header=""
+  while (($# > 0)); do
+    case "$1" in
+    --password)
+      password=1
+      shift
+      ;;
+    --prompt)
+      prompt="${2:-}"
+      shift 2
+      ;;
+    --prompt=*)
+      prompt="${1#--prompt=}"
+      shift
+      ;;
+    --placeholder)
+      placeholder="${2:-}"
+      shift 2
+      ;;
+    --placeholder=*)
+      placeholder="${1#--placeholder=}"
+      shift
+      ;;
+    --header)
+      header="${2:-}"
+      shift 2
+      ;;
+    --header=*)
+      header="${1#--header=}"
+      shift
+      ;;
+    --)
+      shift
+      break
+      ;;
+    *)
+      shift
+      ;;
+    esac
+  done
+
+  if [[ -n $header ]]; then
+    printf '%s\n' "$header" >>"$tty_out"
+  fi
+  if [[ -n $placeholder ]]; then
+    printf '(%s)\n' "$placeholder" >>"$tty_out"
+  fi
+  printf '%s' "$prompt" >>"$tty_out"
+
+  local value=""
+  if ((password)); then
+    if ! IFS= read -r -s value <"$tty_in"; then
+      printf '\n' >>"$tty_out"
+      return 1
+    fi
+    printf '\n' >>"$tty_out"
+  else
+    if ! IFS= read -r value <"$tty_in"; then
+      return 1
+    fi
+  fi
+  printf '%s\n' "$value"
+}
+
+cmd_choose() {
+  local header=""
+  local items=()
+  while (($# > 0)); do
+    case "$1" in
+    --header)
+      header="${2:-}"
+      shift 2
+      ;;
+    --header=*)
+      header="${1#--header=}"
+      shift
+      ;;
+    --)
+      shift
+      items+=("$@")
+      break
+      ;;
+    *)
+      items+=("$1")
+      shift
+      ;;
+    esac
+  done
+
+  if ((${#items[@]} == 0)); then
+    local line
+    while IFS= read -r line || [[ -n $line ]]; do
+      [[ -n $line ]] && items+=("$line")
+    done
+  fi
+
+  if ((${#items[@]} == 0)); then
+    echo "tam-prompt choose: no items to choose from" >&2
+    return 1
+  fi
+
+  if [[ -n $header ]]; then
+    printf '%s\n' "$header" >>"$tty_out"
+  fi
+  local i
+  for ((i = 0; i < ${#items[@]}; i++)); do
+    printf '  %d) %s\n' $((i + 1)) "${items[i]}" >>"$tty_out"
+  done
+
+  local reply=""
+  printf 'Select [1-%d] (default 1): ' "${#items[@]}" >>"$tty_out"
+  if ! IFS= read -r reply <"$tty_in"; then
+    return 1
+  fi
+
+  if [[ -z $reply ]]; then
+    printf '%s\n' "${items[0]}"
+    return 0
+  fi
+
+  if [[ $reply =~ ^[0-9]+$ ]] && ((reply >= 1 && reply <= ${#items[@]})); then
+    printf '%s\n' "${items[reply - 1]}"
+    return 0
+  fi
+
+  for ((i = 0; i < ${#items[@]}; i++)); do
+    if [[ ${items[i]} == "$reply" ]]; then
+      printf '%s\n' "${items[i]}"
+      return 0
+    fi
+  done
+
+  echo "tam-prompt choose: invalid selection '$reply'" >&2
+  return 1
+}
+
+(($# >= 1)) || usage
+sub="$1"
+shift
+case "$sub" in
+confirm) cmd_confirm "$@" ;;
+input) cmd_input "$@" ;;
+choose) cmd_choose "$@" ;;
+-h | --help) usage ;;
+*) usage ;;
+esac

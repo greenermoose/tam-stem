@@ -48,7 +48,7 @@ fi
 
 if [[ -s $AUTHORIZED_KEYS ]]; then
   echo
-  if gum confirm "Also remove all authorized SSH keys ($AUTHORIZED_KEYS)?"; then
+  if tam-prompt confirm "Also remove all authorized SSH keys ($AUTHORIZED_KEYS)?"; then
     rm -f "$AUTHORIZED_KEYS"
     echo "Authorized keys removed."
   else

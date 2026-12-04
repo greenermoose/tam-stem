@@ -49,6 +49,6 @@ echo "Sudoless Docker DISABLED. Docker access goes through a polkit/sudo prompt"
 echo "again: the Docker TUI (Meta + Shift + D) asks when it needs it, and the"
 echo "plain 'docker' CLI runs under sudo. It takes effect after a reboot."
 echo ""
-if gum confirm "Reboot now to apply?"; then
+if tam-prompt confirm "Reboot now to apply?"; then
   tam-system-reboot
 fi

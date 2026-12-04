@@ -705,7 +705,7 @@ def sync_state():
 
 def install_theme(url):
     if not url:
-        url = run('gum', 'input', '--placeholder=Git repo URL', capture=True).stdout.strip()
+        url = run('tam-prompt', 'input', '--placeholder=Git repo URL', capture=True).stdout.strip()
     if not url: return
     if not (re.fullmatch(r'https://[^\s]+', url) or re.fullmatch(r'[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+:[^\s]+', url)) or 'omarchy.org' in url.lower():
         raise ValueError('expected an independent HTTPS or SSH git URL')

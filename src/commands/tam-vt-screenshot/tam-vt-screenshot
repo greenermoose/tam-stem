@@ -76,7 +76,6 @@ fi
 "${as_user[@]}" mkdir -p "$dir"
 # The framebuffer's fourth byte is padding (0), not alpha; save opaque RGB
 # or viewers show a fully transparent (blank) image.
-ffmpeg -nostdin -loglevel error -f fbdev -i "$fb_dev" -frames:v 1 \
-  -pix_fmt rgb24 -c:v png -f image2 pipe:1 |
+tam-fb-png "$fb_dev" |
   "${as_user[@]}" sh -c 'umask 077; cat > "$1.part" && mv "$1.part" "$1"' sh "$out"
 echo "Saved $out for $user"

@@ -26,7 +26,7 @@ export TAMLINUX_BIN="${TAMLINUX_BIN:-$commands}"
 export TAMLINUX_SESSION=1 XDG_CURRENT_DESKTOP=tam-pane XDG_SESSION_DESKTOP=tam-pane
 export XDG_SESSION_TYPE=wayland QT_QPA_PLATFORM='wayland;xcb' GDK_BACKEND='wayland,x11,*'
 export MOZ_ENABLE_WAYLAND=1 ELECTRON_OZONE_PLATFORM_HINT=wayland
-export TERMINAL="${TERMINAL:-xdg-terminal-exec}"
+export TERMINAL="${TERMINAL:-tam-launch-terminal}"
 export EDITOR="${EDITOR:-tam-launch-editor --inline}"
 export TAMLINUX_VERSION_NOTES="$session_dir/../version-notes.txt"
 export TAMLINUX_STAY_AWAKE_FILE="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/stay-awake"

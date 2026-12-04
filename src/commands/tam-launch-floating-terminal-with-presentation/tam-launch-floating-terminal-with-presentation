@@ -29,16 +29,6 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-# Export the current theme's gum styling so gum widgets match the active theme
-# even after a theme switch (the inherited environment is captured at login).
-gum_env="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/current/theme/gum_env.lua"
-if [[ -f $gum_env ]]; then
-  while IFS=$'\t' read -r gum_key gum_value; do
-    [[ -n $gum_key && -n $gum_value ]] && export "$gum_key=$gum_value"
-  done < <(awk -F'"' '/hl\.env\("[A-Z0-9_]+", "[^"]+"\)/ { print $2 "\t" $4 }' "$gum_env")
-fi
-unset gum_env gum_key gum_value
-
 if (($# == 0)); then
   echo "Usage: tam-launch-floating-terminal-with-presentation <command> [args...]" >&2
   exit 1
@@ -51,7 +41,7 @@ if (($# == 1)); then
 else
   mode=argv
 fi
-exec setsid tam-app -- xdg-terminal-exec --app-id=org.tamlinux.terminal --title=Tamlinux -e bash -c '
+exec tam-launch-terminal --app-id=org.tamlinux.terminal --title=Tamlinux -e bash -c '
   tam-show-logo
   mode=$1
   shift

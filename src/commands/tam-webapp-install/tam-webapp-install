@@ -165,9 +165,9 @@ desktop_exec_arg() {
 
 if (( $# < 3 )); then
   echo -e "\e[32mLet's create a new web app you can start with the app launcher.\n\e[0m"
-  APP_NAME=$(gum input --prompt "Name> " --placeholder "My favorite web app")
+  APP_NAME=$(tam-prompt input --prompt "Name> " --placeholder "My favorite web app")
   require_plain_name "$APP_NAME"
-  APP_URL=$(gum input --prompt "URL> " --placeholder "https://example.com")
+  APP_URL=$(tam-prompt input --prompt "URL> " --placeholder "https://example.com")
   APP_URL=$(normalize_webapp_url "$APP_URL")
   require_http_url "$APP_URL"
 
@@ -178,7 +178,7 @@ if (( $# < 3 )); then
     gtk-update-icon-cache "${XDG_DATA_HOME:-$HOME/.local/share}/icons/hicolor" &>/dev/null || true
     ICON_REF="$ICON_VALUE"
   else
-    ICON_REF=$(gum input --prompt "Icon URL/name> " --placeholder "Could not fetch favicon automatically. Enter PNG icon URL or icon name")
+    ICON_REF=$(tam-prompt input --prompt "Icon URL/name> " --placeholder "Could not fetch favicon automatically. Enter PNG icon URL or icon name")
   fi
 
   CUSTOM_EXEC=""

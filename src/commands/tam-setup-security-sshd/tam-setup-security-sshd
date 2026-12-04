@@ -126,7 +126,7 @@ authorize_key() {
 authorize_keys_from_github() {
   local username keys added=0
 
-  username=$(gum input --prompt "GitHub username> " --placeholder "octocat") || exit 1
+  username=$(tam-prompt input --prompt "GitHub username> " --placeholder "octocat") || exit 1
   if [[ -z $username ]]; then
     echo -e "\e[31mNo GitHub username given.\e[0m" >&2
     exit 1
@@ -152,7 +152,7 @@ authorize_keys_from_github() {
 authorize_pasted_key() {
   local key
 
-  key=$(gum input --prompt "Public key> " --placeholder "ssh-ed25519 AAAA... user@host") || exit 1
+  key=$(tam-prompt input --prompt "Public key> " --placeholder "ssh-ed25519 AAAA... user@host") || exit 1
   if [[ -z $key ]]; then
     echo -e "\e[31mNo SSH key given.\e[0m" >&2
     exit 1
@@ -216,7 +216,7 @@ echo
 if [[ -n $KEY ]]; then
   authorize_key "$KEY" || exit 1
 else
-  case $(gum choose "Grab key from GitHub" "Paste key manually" --header "How would you like to add your SSH key?") in
+  case $(tam-prompt choose "Grab key from GitHub" "Paste key manually" --header "How would you like to add your SSH key?") in
   "Grab key from GitHub") authorize_keys_from_github ;;
   "Paste key manually") authorize_pasted_key ;;
   *) exit 1 ;;

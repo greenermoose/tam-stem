@@ -16,7 +16,7 @@ ga() {
 
 # Remove worktree and branch from within active worktree directory.
 gd() {
-  if gum confirm "Remove worktree and branch?"; then
+  if tam-prompt confirm "Remove worktree and branch?"; then
     local cwd base branch root worktree
 
     cwd="$(pwd)"

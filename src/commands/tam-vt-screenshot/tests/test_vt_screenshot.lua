@@ -8,14 +8,14 @@ local function fixture(fn)
         local bin, dev = root .. "/bin", root .. "/dev"
         C.checked({ "mkdir", "-p", bin, dev })
         P.write(root .. "/fb0", "fake-fb")
-        P.write(bin .. "/ffmpeg", [[#!/usr/bin/env luajit
+        P.write(bin .. "/tam-fb-png", [[#!/usr/bin/env luajit
 io.write("PNG_BYTES_FROM_", table.concat(arg, " "))
 ]])
         P.write(bin .. "/stat", [[#!/usr/bin/env luajit
 local path = assert(arg[3])
 if path:match("/tty1$") then print("0") else print("1001") end
 ]])
-        C.checked({ "chmod", "+x", bin .. "/ffmpeg", bin .. "/stat" })
+        C.checked({ "chmod", "+x", bin .. "/tam-fb-png", bin .. "/stat" })
         local env = {
             PATH = bin .. ":" .. os.getenv("PATH"),
             TAMLINUX_VT_ACTIVE_PATH = root .. "/active",
@@ -72,6 +72,18 @@ S.test("rejects an invalid active VT name", function()
         local result = capture()
         T.ok(result.code ~= 0)
         T.contains(result.stderr, "invalid active VT")
+    end)
+end)
+
+S.test("tam-fb-png encodes raw BGRX pixels to a valid PNG", function()
+    T.with_tempdir(function(root)
+        local raw = root .. "/fb.raw"
+        -- 2x2 BGRX pixels (4 bytes each = 16 bytes)
+        P.write(raw, "\255\0\0\0\0\255\0\0\0\0\255\0\255\255\255\0")
+        local res = P.run({ "./build/tam-fb-png", "--raw", "2x2:32", raw }, { timeout = 5 })
+        T.eq(res.code, 0, res.stderr)
+        T.eq(res.stdout:sub(1, 8), "\137PNG\r\n\26\n", "expected PNG signature")
+        T.ok(#res.stdout > 24, "expected non-empty PNG payload")
     end)
 end)
 

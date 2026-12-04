@@ -58,12 +58,117 @@ resolve_env_shell() {
   fi
 }
 
-if [[ $# == 1 && $1 == --tam-last ]]; then
+selected_desktop_id() {
+  local config_dir="${XDG_CONFIG_HOME:-$HOME/.config}"
+  local line
+  if [[ -r "$config_dir/xdg-terminals.list" ]]; then
+    while IFS= read -r line || [[ -n $line ]]; do
+      line="${line#"${line%%[![:space:]]*}"}"
+      line="${line%"${line##*[![:space:]]}"}"
+      [[ -z $line || $line == \#* ]] && continue
+      printf '%s\n' "${line%%:*}"
+      return 0
+    done <"$config_dir/xdg-terminals.list"
+  fi
+  printf 'tamlinux-tam-last.desktop\n'
+}
+
+force_tam_last=0
+dir=""
+app_id=""
+title=""
+while (($# > 0)); do
+  case "$1" in
+  --tam-last)
+    force_tam_last=1
+    shift
+    ;;
+  --dir=*)
+    dir="${1#--dir=}"
+    shift
+    ;;
+  --app-id=*)
+    app_id="${1#--app-id=}"
+    shift
+    ;;
+  --title=*)
+    title="${1#--title=}"
+    shift
+    ;;
+  -e)
+    shift
+    break
+    ;;
+  --)
+    shift
+    break
+    ;;
+  *)
+    break
+    ;;
+  esac
+done
+
+if [[ -z $dir ]]; then
+  dir=$(tam-cmd-terminal-cwd)
+fi
+
+desktop_id="tamlinux-tam-last.desktop"
+if ((force_tam_last == 0)); then
+  desktop_id=$(selected_desktop_id)
+fi
+
+if [[ $desktop_id == tamlinux-tam-last.desktop ]]; then
   shell=$(resolve_tam_bin tam-clam)
   env_shell=$(resolve_env_shell)
   terminal=$(resolve_tam_bin tam-last)
-  exec setsid tam-app -- /usr/bin/env -C "$(tam-cmd-terminal-cwd)" \
+  if (($# > 0)); then
+    exec setsid tam-app -- /usr/bin/env -C "$dir" \
+      "SHELL=$env_shell" "$terminal" -e "$@"
+  fi
+  exec setsid tam-app -- /usr/bin/env -C "$dir" \
     "SHELL=$env_shell" "$terminal" -e "$shell"
 fi
 
-exec setsid tam-app -- xdg-terminal-exec --dir="$(tam-cmd-terminal-cwd)" "$@"
+if command -v xdg-terminal-exec >/dev/null 2>&1; then
+  extra=(--dir="$dir")
+  [[ -n $app_id ]] && extra+=(--app-id="$app_id")
+  [[ -n $title ]] && extra+=(--title="$title")
+  if (($# > 0)); then
+    exec setsid tam-app -- xdg-terminal-exec "${extra[@]}" -e "$@"
+  fi
+  exec setsid tam-app -- xdg-terminal-exec "${extra[@]}"
+fi
+
+case "$desktop_id" in
+Alacritty.desktop)
+  cmd=(alacritty --working-directory "$dir")
+  [[ -n $app_id ]] && cmd+=(--class "$app_id")
+  [[ -n $title ]] && cmd+=(--title "$title")
+  (($# > 0)) && cmd+=(-e "$@")
+  ;;
+foot.desktop)
+  cmd=(foot --working-directory "$dir")
+  [[ -n $app_id ]] && cmd+=(--app-id "$app_id")
+  [[ -n $title ]] && cmd+=(--title "$title")
+  (($# > 0)) && cmd+=(-- "$@")
+  ;;
+com.mitchellh.ghostty.desktop)
+  cmd=(ghostty --working-directory="$dir")
+  [[ -n $app_id ]] && cmd+=(--class="$app_id")
+  [[ -n $title ]] && cmd+=(--title="$title")
+  (($# > 0)) && cmd+=(-e "$@")
+  ;;
+kitty.desktop)
+  cmd=(kitty --directory "$dir")
+  [[ -n $app_id ]] && cmd+=(--class "$app_id")
+  [[ -n $title ]] && cmd+=(--title "$title")
+  (($# > 0)) && cmd+=(-- "$@")
+  ;;
+*)
+  echo "tam-launch-terminal: unsupported terminal $desktop_id (install xdg-terminal-exec or select tam-last)" >&2
+  exit 1
+  ;;
+esac
+
+exec setsid tam-app -- "${cmd[@]}"

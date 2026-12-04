@@ -13,7 +13,7 @@ LEGACY_COMMANDS := tam-dev tam-hyprland-monitor-internal-mirror tam-hyprland-tog
 INSTALL_COMMANDS := $(filter-out $(addprefix src/commands/,$(LEGACY_COMMANDS)), \
 	$(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile)))
 
-NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-sleep-watch
+NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-sleep-watch tam-vt-screenshot
 
 .PHONY: all test clean install uninstall install-product install-capture-portal install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
 

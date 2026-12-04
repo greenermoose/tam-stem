@@ -103,7 +103,7 @@ if [[ $exec_line =~ $WEBAPP_EXEC ]]; then
   exit 0
 fi
 
-if [[ $exec_line =~ (^|[[:space:]])(\$TERMINAL|xdg-terminal-exec)[[:space:]].*-e([[:space:]]|$) ]]; then
+if [[ $exec_line =~ (^|[[:space:]])(tam-launch-tui|(\$TERMINAL|xdg-terminal-exec)[[:space:]].*-e)([[:space:]]|$) ]]; then
   TAMLINUX_REMOVE_NOTIFY=false tam-tui-remove "$desktop_name"
   exit 0
 fi

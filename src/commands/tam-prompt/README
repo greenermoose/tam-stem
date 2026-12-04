@@ -1,0 +1,9 @@
+tam-prompt — lightweight native terminal prompts for Tamlinux scripts.
+
+Subcommands:
+  tam-prompt confirm <question>
+  tam-prompt input [--password] [--prompt STR] [--placeholder STR] [--header STR]
+  tam-prompt choose [--header STR] [item...]
+
+Replaces the external gum dependency for interactive confirmation, text/password
+input, and single-item selection.

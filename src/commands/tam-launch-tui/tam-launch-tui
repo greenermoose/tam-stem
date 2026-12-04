@@ -38,4 +38,4 @@ else
   APP_ID="org.tamlinux.$(basename -- "$1")"
 fi
 
-exec setsid tam-app -- xdg-terminal-exec --app-id="$APP_ID" -e "$1" "${@:2}"
+exec tam-launch-terminal --app-id="$APP_ID" -e "$1" "${@:2}"

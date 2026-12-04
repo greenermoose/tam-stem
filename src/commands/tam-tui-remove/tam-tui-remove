@@ -38,7 +38,7 @@ DESKTOP_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/applications/"
 if (( $# == 0 )); then
   # Find all TUIs
   while IFS= read -r -d '' file; do
-    if grep -qE '^Exec=.*(\$TERMINAL|xdg-terminal-exec).*-e' "$file"; then
+    if grep -qE '^Exec=.*((tam-launch-tui)|(\$TERMINAL|xdg-terminal-exec).*-e)' "$file"; then
       TUIS+=("$(basename "${file%.desktop}")")
     fi
   done < <(find "$DESKTOP_DIR" -name '*.desktop' -print0)
