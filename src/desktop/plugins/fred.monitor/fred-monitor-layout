@@ -680,6 +680,8 @@ def preview():
         spawn_guard(token)
         try:
             apply_layout(proposed)
+            if live_actions() and not layouts_match(proposed, capture_layout()):
+                raise LayoutError("preview readback does not match requested layout")
         except LayoutError:
             apply_layout(before)
             clear_state(dir_fd)

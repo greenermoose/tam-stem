@@ -5,6 +5,7 @@ import os
 import stat
 import tempfile
 import unittest
+from unittest import mock
 
 
 PLUGIN = pathlib.Path(__file__).resolve().parents[1]
@@ -27,6 +28,26 @@ SAMPLE = [
 
 
 class LayoutTests(unittest.TestCase):
+    def test_preview_reverts_when_live_readback_differs(self):
+        before = LAYOUT.validate_layout(SAMPLE)
+        proposed = [dict(item) for item in before]
+        proposed[0]["x"] += 10
+        with mock.patch.object(LAYOUT, "read_stdin_layout", return_value=proposed), \
+             mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=None), \
+             mock.patch.object(LAYOUT, "capture_layout", side_effect=[before, before]), \
+             mock.patch.object(LAYOUT, "write_json_at"), \
+             mock.patch.object(LAYOUT, "spawn_guard"), \
+             mock.patch.object(LAYOUT, "clear_state") as clear, \
+             mock.patch.object(LAYOUT, "apply_layout") as apply, \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "emit") as emit:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "readback"):
+                LAYOUT.preview()
+            self.assertEqual(apply.call_args_list, [mock.call(proposed), mock.call(before)])
+            clear.assert_called_once_with(1)
+            emit.assert_not_called()
+
     def test_validation_and_rule(self):
         validated = LAYOUT.validate_layout(SAMPLE)
         self.assertEqual(validated[1]["name"], "DP-1")

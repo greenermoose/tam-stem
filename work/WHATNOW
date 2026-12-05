@@ -2,6 +2,8 @@ WHATNOW
 
 STATE
 
+  W20 checks live preview readback and reverts mismatches before success.
+
   W19 rejects unsupported live monitor rules and preserves output enabled
   state in readback. Live monitor layout preview remains to be implemented.
 

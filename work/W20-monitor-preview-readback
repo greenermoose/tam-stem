@@ -1,0 +1,19 @@
+W20 MONITOR PREVIEW READBACK
+
+Date: 2026-12-05
+AI harness: codex 0.174.0
+AI model: gpt-6.1-terra
+
+GUIDANCE
+
+  Fred: "commit, then continue"
+
+DONE
+
+  Verify a live preview against output readback before reporting success.
+  A mismatch restores the previous layout. The monitor layout suite passed
+  with TAM_PANE_SOCKET unset; its Hyprland fixtures require that setting.
+
+HANDOFF
+
+  Implement the output-management client and prove live changes headlessly.
