@@ -41,6 +41,22 @@ local function errclass(fn, args, kwargs)
   return r
 end
 
+T("tam-pane rejects unsupported live monitor rules", function()
+  local r = call("_tam_pane_commands", { "monitor-rule", { "DP-1", "disabled" } }, nil, "backend")
+  H.eq(r.error, "CompositorCommandError")
+end)
+
+T("tam-pane monitor readback preserves disabled outputs", function()
+  local lines = { "monitor\tname=DP-1\tenabled=0\tdpms=0",
+    "monitor\tname=DP-2\tenabled=1\tdpms=0" }
+  local result = call("_tam_pane_monitors_json", { lines }, nil, "backend")
+  H.is_nil(result.error)
+  local monitors = H.json_decode(result.ok)
+  H.eq(monitors[1].disabled, true)
+  H.eq(monitors[2].disabled, false)
+  H.eq(monitors[2].dpmsStatus, false)
+end)
+
 T("read commands are fixed", function()
   H.eq(argv("binds_argv"), { "/usr/bin/hyprctl", "binds" })
   H.eq(argv("devices_argv"), { "/usr/bin/hyprctl", "-j", "devices" })

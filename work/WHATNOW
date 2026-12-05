@@ -2,6 +2,9 @@ WHATNOW
 
 STATE
 
+  W19 rejects unsupported live monitor rules and preserves output enabled
+  state in readback. Live monitor layout preview remains to be implemented.
+
   W18 replaces the legacy desktop acceptance battery with native checks.
   All seven phases passed in an isolated headless session.
 

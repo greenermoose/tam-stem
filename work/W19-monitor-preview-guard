@@ -1,0 +1,21 @@
+W19 MONITOR PREVIEW GUARD
+
+Date: 2026-12-05
+AI harness: codex 0.174.0
+AI model: gpt-6.1-terra
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Plan 67 from [redacted: private repository]."
+  Fred: "commit, then continue"
+
+DONE
+
+  Reject unsupported tam-pane monitor rules instead of reporting success.
+  Preserve reported output enabled state separately from DPMS in readback.
+  The focused compositor suite passed.
+
+HANDOFF
+
+  Implement live output management and verify headless output readback.
+  A disabled preview remains unsupported until that work lands.

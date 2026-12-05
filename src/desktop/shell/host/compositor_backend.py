@@ -299,7 +299,7 @@ def _tam_pane_monitors_json(lines: list[str]) -> str:
             "transform": int(f.get("transform", "0") or 0),
             "focused": f.get("focused") == "1",
             "dpmsStatus": f.get("dpms") != "0",
-            "disabled": False,
+            "disabled": f.get("enabled", "1") == "0",
             "activeWorkspace": {"id": active_id, "name": str(active_id)},
         })
     return json.dumps(monitors)
@@ -399,8 +399,9 @@ def _tam_pane_commands(operation: str, payload: object) -> list[str]:
         action = "on" if (on is True or on == "on") else "off"
         return [f"dispatch dpms {action} {commands.require_output(str(output))}"]
     if operation == "monitor-rule":
-        # Live monitor updates on tam-pane are persisted to tam-pane/monitors.lua and applied via reload.
-        return []
+        # No live output-management client is wired up yet. Reporting success
+        # here would let callers claim a preview that never changed the output.
+        raise commands.CompositorCommandError("monitor-rule unsupported on tam-pane")
     if operation == "batch":
         cmds: list[str] = []
         assert isinstance(payload, list)
