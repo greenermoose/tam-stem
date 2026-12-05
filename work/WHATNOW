@@ -2,6 +2,9 @@ WHATNOW
 
 STATE
 
+  W18 replaces the legacy desktop acceptance battery with native checks.
+  All seven phases passed in an isolated headless session.
+
   Ported desktop data installation and console greetings to LuaJIT.
   Staged data matched across 545 paths at umask 022 and 077.
   The install and console welcome suites passed.

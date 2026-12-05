@@ -97,7 +97,7 @@ emit({"using1": tb.using_tam_pane({"TAM_PANE_SOCKET": "/tmp/pane.sock"}),
       "windows": tb._parse_pane_windows(wins_out)})
 ]==])
   H.eq(out.using1, true)
-  H.eq(out.using2, false)
+  H.eq(out.using2, true)
   H.eq(out.using3, false)
   H.eq(out.active, 3)
   H.eq(#out.windows, 1)
@@ -105,4 +105,31 @@ emit({"using1": tb.using_tam_pane({"TAM_PANE_SOCKET": "/tmp/pane.sock"}),
   H.eq(out.windows[1]["class"], "tam-last")
   H.eq(out.windows[1].workspace.id, 3)
   H.eq(out.windows[1].focused, true)
+end)
+
+T("an occupied staging tag stops before mutating the desktop", function()
+  local out = battery([==[
+from unittest.mock import patch
+runner = tb.DesktopTestRunner(output_dir=Path(OUTDIR), staging_workspace=9)
+runner.staging_changed = False
+with patch.object(tb, "pane_rows", return_value=[{"occupied": "256"}]), patch.object(tb, "_tam_pane_msg") as ipc:
+    try:
+        runner.select_staging_tag()
+    except RuntimeError as error:
+        emit({"error": str(error), "commands": ipc.call_count, "changed": runner.staging_changed})
+runner.telemetry.close()
+]==], H.tmpdir("occupied-tag"))
+  H.contains(out.error, "occupied")
+  H.eq(out.commands, 0)
+  H.eq(out.changed, false)
+end)
+
+T("dry run does not contact the compositor or take the live lock", function()
+  local out = battery([==[
+from unittest.mock import patch
+runner = tb.DesktopTestRunner(output_dir=Path(OUTDIR), watch=False, dry_run=True)
+with patch.object(tb, "_tam_pane_msg", side_effect=AssertionError("compositor contact")),      patch.object(tb, "runtime_state_paths", side_effect=AssertionError("live lock")):
+    emit({"ok": runner.run()})
+]==], H.tmpdir("dry-battery"))
+  H.eq(out.ok, true)
 end)

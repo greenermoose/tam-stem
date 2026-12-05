@@ -1,0 +1,23 @@
+W18 NATIVE ACCEPTANCE BATTERY
+
+Date: 2026-12-05
+AI harness: codex 0.174.0
+AI model: gpt-6.2-sol
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Implement the plan."
+
+DONE
+
+  Replaced the installed legacy test phases with native desktop checks.
+  The launcher uses LuaJIT. The existing Python runner handles child
+  lifetime, cleanup and reporting. The installed battery no longer
+  needs the old virtual-input helper.
+  Focused tests, staged launcher and all seven headless phases passed.
+
+HANDOFF
+
+  Verify the installed battery and hardware cases on the final candidate.

@@ -11,4 +11,3 @@ check:
 install:
 	install -Dm755 tam-desktop-test $(DESTDIR)$(PREFIX)/bin/tam-desktop-test
 	install -Dm755 ../../../tests/test-battery $(DESTDIR)$(PREFIX)/share/tamlinux/desktop/test-battery
-	install -Dm644 ../../desktop/virtual_input.py $(DESTDIR)$(PREFIX)/share/tamlinux/desktop/virtual_input.py
