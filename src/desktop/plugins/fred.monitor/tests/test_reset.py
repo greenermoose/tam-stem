@@ -93,6 +93,103 @@ class ResetTests(unittest.TestCase):
             self.assertIn("cannot read monitors", result.stderr)
             self.assertNotIn("not connected", result.stderr)
 
+    def _make_tam_pane_backend(self, host, mode="ok"):
+        (host / "compositor_commands.py").write_text("", encoding="utf-8")
+        (host / "compositor_backend.py").write_text(textwrap.dedent(f'''
+            import json, os, sys
+
+            MODE = {mode!r}
+
+            def load_dpms(state_file):
+                if os.path.exists(state_file):
+                    return open(state_file).read().strip() == "on"
+                return True
+
+            def main(argv):
+                state_file = os.environ["FAKE_STATE"]
+                log_file = os.environ["FAKE_LOG"]
+                op = argv[1]
+                if op in ("monitors", "monitors-all"):
+                    mon = {{
+                        "name": "DP-2", "width": 1920, "height": 1080, "refreshRate": 60.0,
+                        "x": 0, "y": 0, "scale": 1.0,
+                        "dpmsStatus": load_dpms(state_file),
+                        "disabled": MODE == "disabled",
+                        "availableModes": ["1920x1080@60.00Hz", "1920x1080@59.94Hz"],
+                    }}
+                    print(json.dumps([] if MODE == "disconnected" else [mon]))
+                    return 0
+                if op == "dpms":
+                    action = argv[3]
+                    with open(log_file, "a") as h:
+                        h.write(f"dpms {{argv[2]}} {{action}}\\n")
+                    if MODE == "fail-off" and action == "off":
+                        return 1
+                    if MODE == "fail-on" and action == "on":
+                        return 1
+                    if MODE == "stuck-off" and action == "on":
+                        return 0
+                    with open(state_file, "w") as h:
+                        h.write(action)
+                    return 0
+                if op == "monitor-rule":
+                    sys.stderr.write("monitor-rule unsupported on tam-pane\\n")
+                    return 2
+                return 2
+
+            if __name__ == "__main__":
+                raise SystemExit(main(sys.argv))
+        '''), encoding="utf-8")
+
+    def _run_tam_pane_reset(self, host, state, log):
+        env = {
+            "PATH": "/usr/bin",
+            "HOME": os.environ.get("HOME", "/tmp"),
+            "TAMLINUX_COMPOSITOR_COMMANDS": str(host),
+            "TAM_PANE_SOCKET": "/tmp/fake-tam-pane.sock",
+            "FAKE_STATE": str(state),
+            "FAKE_LOG": str(log),
+        }
+        return subprocess.run(
+            ["/usr/bin/bash", str(RESET), "DP-2"],
+            env=env,
+            capture_output=True,
+            text=True,
+            timeout=30,
+            check=False,
+        )
+
+    def test_tam_pane_retrain_uses_verified_dpms_power_cycle(self):
+        with tempfile.TemporaryDirectory() as temp:
+            host = pathlib.Path(temp) / "host"
+            host.mkdir()
+            self._make_tam_pane_backend(host, mode="ok")
+            state = pathlib.Path(temp) / "dpms.state"
+            log = pathlib.Path(temp) / "dpms.log"
+            result = self._run_tam_pane_reset(host, state, log)
+            self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+            self.assertEqual(log.read_text().splitlines(), ["dpms DP-2 off", "dpms DP-2 on"])
+            self.assertEqual(state.read_text().strip(), "on")
+
+    def test_tam_pane_retrain_rejects_unavailable_and_failing_hardware(self):
+        for mode, expected_err in (
+            ("disabled", "disabled"),
+            ("disconnected", "not connected"),
+            ("fail-off", "DPMS off failed"),
+            ("fail-on", "DPMS wake failed"),
+            ("stuck-off", "did not wake"),
+        ):
+            with self.subTest(mode=mode):
+                with tempfile.TemporaryDirectory() as temp:
+                    host = pathlib.Path(temp) / "host"
+                    host.mkdir()
+                    self._make_tam_pane_backend(host, mode=mode)
+                    state = pathlib.Path(temp) / "dpms.state"
+                    log = pathlib.Path(temp) / "dpms.log"
+                    result = self._run_tam_pane_reset(host, state, log)
+                    self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+                    self.assertIn(expected_err, result.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()

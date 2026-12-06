@@ -146,7 +146,40 @@ modeset_and_verify() {
   return 1
 }
 
-if [[ -n "$retrain_info" && "$retrain_info" != "null" ]]; then
+is_tam_pane=0
+if [[ -z "${HYPRLAND_INSTANCE_SIGNATURE:-}" && -n "${TAM_PANE_SOCKET:-}" ]]; then
+  is_tam_pane=1
+fi
+
+power_cycle_retrain() {
+  local live_dpms deadline
+
+  echo "Cycling power on ${output}..."
+  if ! compositor dpms "$output" off >/dev/null 2>&1; then
+    echo "Error: DPMS off failed on ${output}" >&2
+    exit 1
+  fi
+  sleep 1
+  if ! compositor dpms "$output" on >/dev/null 2>&1; then
+    echo "Error: DPMS wake failed on ${output}" >&2
+    exit 1
+  fi
+
+  deadline=$((SECONDS + 4))
+  while (( SECONDS <= deadline )); do
+    live_dpms=$(compositor monitors-all 2>/dev/null | jq -r --arg o "$output" '[.[] | select(.name == $o)][0].dpmsStatus // false')
+    if [[ "$live_dpms" == "true" ]]; then
+      echo "Power cycle completed on ${output}"
+      exit 0
+    fi
+    sleep 0.2
+  done
+
+  echo "Error: Monitor '${output}' did not wake after DPMS power cycle" >&2
+  exit 1
+}
+
+if (( is_tam_pane == 0 )) && [[ -n "$retrain_info" && "$retrain_info" != "null" ]]; then
   retrain_hz=$(printf '%s\n' "$retrain_info" | jq -r '.hz')
   retrain_hz_fmt=$(printf '%.2f' "$retrain_hz")
   retrain_mode="${width}x${height}@${retrain_hz_fmt}"
@@ -168,11 +201,5 @@ if [[ -n "$retrain_info" && "$retrain_info" != "null" ]]; then
   echo "Retrained ${output} successfully"
   exit 0
 else
-  echo "Single mode detected: cycling power on ${output}..."
-  compositor dpms "$output" off >/dev/null 2>&1 || true
-  sleep 1
-  compositor dpms "$output" on >/dev/null 2>&1 || true
-  sleep 1
-  echo "Power cycle completed on ${output}"
-  exit 0
+  power_cycle_retrain
 fi

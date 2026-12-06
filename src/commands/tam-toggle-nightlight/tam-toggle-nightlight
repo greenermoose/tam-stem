@@ -34,10 +34,28 @@ ON_TEMP=4000
 OFF_TEMP=6500
 IDENTITY_TEMP=6000
 
+SELF_DIR="$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0")")"
+
+resolve_tam_cmd() {
+  local name="$1"
+  if [[ -n ${TAMLINUX_BIN:-} && ${TAMLINUX_BIN} == /* && -x "${TAMLINUX_BIN}/${name}" ]]; then
+    printf '%s\n' "${TAMLINUX_BIN}/${name}"
+    return 0
+  fi
+  if [[ -n $SELF_DIR && -x "${SELF_DIR}/${name}" ]]; then
+    printf '%s\n' "${SELF_DIR}/${name}"
+    return 0
+  fi
+  printf '%s\n' "$name"
+}
+
+TAM_PANE_CMD="$(resolve_tam_cmd tam-pane)"
+TAM_SHELL_CMD="$(resolve_tam_cmd tam-shell)"
+
 current_temp() {
   local output
 
-  output=$(tam-pane msg gamma 2>/dev/null) || { echo "$OFF_TEMP"; return; }
+  output=$("$TAM_PANE_CMD" msg gamma 2>/dev/null) || { echo "$OFF_TEMP"; return; }
   awk -F'\t' '
     $1 == "gamma" {
       for (i = 2; i <= NF; i++) {
@@ -71,8 +89,8 @@ fi
 
 CURRENT_TEMP=$(current_temp)
 if [[ -z $CURRENT_TEMP || $CURRENT_TEMP == "$OFF_TEMP" ]]; then
-  tam-pane msg dispatch gamma "$ON_TEMP" >/dev/null 2>&1 || exit 1
+  "$TAM_PANE_CMD" msg dispatch gamma "$ON_TEMP" >/dev/null 2>&1 || exit 1
 else
-  tam-pane msg dispatch gamma reset >/dev/null 2>&1 || exit 1
+  "$TAM_PANE_CMD" msg dispatch gamma reset >/dev/null 2>&1 || exit 1
 fi
-tam-shell -q nightlight refresh || true
+"$TAM_SHELL_CMD" -q nightlight refresh || true

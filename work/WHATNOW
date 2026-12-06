@@ -2,6 +2,14 @@ WHATNOW
 
 STATE
 
+  W23 adds verified DPMS power-cycle link retrain on tam-pane in
+  fred-monitor-reset, installed-prefix command resolution in fred-monitor-state,
+  tam-toggle-nightlight, and tam-brightness-display, available/unavailable
+  hardware fixture tests, and an end-to-end staged headless proof
+  (test_monitor_actions_staged.py) covering Monitors and Display panel routing
+  and hardware actions. test_compositor.lua (20/20) and fred.monitor unittest
+  discover (57/57) pass.
+
   W22 proves explicit Keep and Revert, the 15-second automatic revert timeout,
   output disconnect during preview, managed-block monitors.lua persistence and
   reload verification, surrounding config and saved profile preservation, and

@@ -28,6 +28,17 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 set -o pipefail
+
+# Ensure sibling installed Tamlinux helpers resolve even under a closed PATH.
+self_dir="$(dirname -- "$(realpath -- "${BASH_SOURCE[0]}" 2>/dev/null || printf '%s' "$0")")"
+if [[ -n $self_dir && $self_dir == /* ]]; then
+  PATH="${self_dir}:${PATH}"
+fi
+if [[ -n ${TAMLINUX_BIN:-} && ${TAMLINUX_BIN} == /* && -d ${TAMLINUX_BIN} ]]; then
+  PATH="${TAMLINUX_BIN}:${PATH}"
+fi
+export PATH
+
 no_osd=0
 monitor=""
 

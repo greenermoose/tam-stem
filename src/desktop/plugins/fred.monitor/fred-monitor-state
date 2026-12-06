@@ -9,6 +9,7 @@ import importlib.util
 import json
 import fcntl
 import os
+from pathlib import Path
 import re
 import secrets
 import stat
@@ -68,9 +69,33 @@ def read_monitors():
 
 
 def tam_command(name):
-    """A Tamlinux command by absolute path: TAMLINUX_BIN, else ~/.local/bin."""
-    base = os.environ.get("TAMLINUX_BIN") or os.path.join(os.path.expanduser("~"), ".local", "bin")
-    return os.path.join(base, name)
+    """Resolve an installed Tamlinux command without checkout fallback."""
+    tam_bin = os.environ.get("TAMLINUX_BIN", "")
+    if tam_bin:
+        if not os.path.isabs(tam_bin):
+            raise ValueError("TAMLINUX_BIN must be an absolute path")
+        return os.path.join(tam_bin, name)
+    candidates = []
+    here = Path(os.path.realpath(__file__))
+    if (
+        len(here.parents) >= 5
+        and here.parents[0].name == "fred.monitor"
+        and here.parents[1].name == "plugins"
+        and here.parents[2].name == "tamlinux"
+        and here.parents[3].name == "share"
+    ):
+        candidates.append(str(here.parents[4] / "bin" / name))
+    candidates.extend([
+        os.path.join("/usr/bin/tamlinux", name),
+        os.path.join("/usr/lib/tamlinux/current/bin", name),
+        os.path.join("/usr/bin", name),
+    ])
+    local_bin = os.path.join(os.path.expanduser("~"), ".local", "bin", name)
+    candidates.append(local_bin)
+    for candidate in candidates:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    return local_bin
 
 
 def command_output(argv, timeout):

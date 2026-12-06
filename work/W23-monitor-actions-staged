@@ -1,0 +1,38 @@
+W23 MONITOR ACTIONS AND STAGED HELPERS
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: Gemini 4 Neon (Medium)
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Plan 67 from [redacted: private repository]."
+  Fred approved the implementation plan.
+
+DONE
+
+  - Updated fred-monitor-reset to perform a verified DPMS off/wake power cycle
+    on tam-pane (and single-mode outputs) instead of calling unsupported
+    monitor-rule/rollinglog or swallowing DPMS errors, while keeping the
+    Hyprland two-modeset path intact.
+  - Updated fred-monitor-state tam_command() to resolve installed prefix paths
+    (<prefix>/bin relative to <prefix>/share/tamlinux/plugins/fred.monitor,
+    /usr/bin/tamlinux, /usr/lib/tamlinux/current/bin, /usr/bin) without
+    checkout fallback.
+  - Updated tam-toggle-nightlight and tam-brightness-display to resolve sibling
+    tam-* helpers from TAMLINUX_BIN or their own installed bin directory so
+    they work under closed PATH=/usr/bin:/bin in staged prefixes.
+  - Added available/unavailable hardware fixture tests in test_state.py and
+    test_reset.py, plus an end-to-end staged headless suite in
+    test_monitor_actions_staged.py covering independent fred.monitor and
+    tamlinux.display panel open/close without override env vars, live DPMS/wake,
+    link retrain, DDC brightness fixtures, and live night-light toggling.
+  - Verified bash -n, test_compositor.lua (20/20 pass), and fred.monitor
+    unittest discover (57/57 pass).
+
+HANDOFF
+
+  Exercise desktop modes and indicators next, and observe real monitor/display
+  hardware actions on physical hosts during fleet testing.
