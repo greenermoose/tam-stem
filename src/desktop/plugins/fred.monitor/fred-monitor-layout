@@ -19,6 +19,7 @@ MAX_MONITORS = 16
 MAX_BACKUPS = 5
 MAX_PROFILES = 20
 MAX_PROFILE_NAME = 40
+OUTPUT_CLIENT_DEADLINE = 8.0
 STATE_FILE = "layout-transaction.json"
 LOCK_FILE = "layout-transaction.lock"
 PROFILES_FILE = "profiles.json"
@@ -200,6 +201,8 @@ def replace_managed_block(text, layout):
 
 def layouts_match(expected, actual):
     actual_by_name = {item["name"]: item for item in actual}
+    if len(actual_by_name) != len(expected):
+        return False
     for wanted in expected:
         found = actual_by_name.get(wanted["name"])
         if not found or bool(found["enabled"]) != bool(wanted["enabled"]):
@@ -238,10 +241,100 @@ def capture_layout():
     return validate_layout(layout)
 
 
+def find_tam_pane_output():
+    tam_bin = os.environ.get("TAMLINUX_BIN", "")
+    if tam_bin:
+        if not os.path.isabs(tam_bin):
+            raise LayoutError("TAMLINUX_BIN must be an absolute path")
+        candidates = [os.path.join(tam_bin, "tam-pane-output")]
+    else:
+        candidates = []
+        here = Path(os.path.realpath(__file__))
+        if (
+            len(here.parents) >= 5
+            and here.parents[0].name == "fred.monitor"
+            and here.parents[1].name == "plugins"
+            and here.parents[2].name == "tamlinux"
+            and here.parents[3].name == "share"
+        ):
+            candidates.append(str(here.parents[4] / "bin" / "tam-pane-output"))
+        candidates.extend([
+            "/usr/bin/tamlinux/tam-pane-output",
+            "/usr/lib/tamlinux/current/bin/tam-pane-output",
+        ])
+        home = os.environ.get("HOME", "")
+        if home and os.path.isabs(home):
+            candidates.append(os.path.join(home, ".local", "bin", "tam-pane-output"))
+    for candidate in candidates:
+        if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
+            return candidate
+    raise LayoutError("tam-pane-output helper unavailable")
+
+
+def tam_pane_output_env():
+    runtime_dir = os.environ.get("XDG_RUNTIME_DIR", "")
+    if not runtime_dir or not os.path.isabs(runtime_dir):
+        raise LayoutError("XDG_RUNTIME_DIR is unavailable")
+    wayland_display = os.environ.get("WAYLAND_DISPLAY", "")
+    if not wayland_display or not NAME_RE.fullmatch(wayland_display):
+        raise LayoutError("WAYLAND_DISPLAY is unavailable")
+    return {
+        "XDG_RUNTIME_DIR": runtime_dir,
+        "WAYLAND_DISPLAY": wayland_display,
+    }
+
+
+def tam_pane_output_args(layout):
+    validated = validate_layout(layout)
+    args = []
+    for display in validated:
+        enabled = 1 if display["enabled"] else 0
+        width = int(display["width"]) if enabled else 0
+        height = int(display["height"]) if enabled else 0
+        refresh_mhz = int(round(float(display["refreshRate"]) * 1000)) if enabled else 0
+        x = int(display["x"])
+        y = int(display["y"])
+        scale = number_text(display["scale"], precision=3)
+        transform = int(display["transform"])
+        args.append(
+            f'{display["name"]},{enabled},{width},{height},{refresh_mhz},{x},{y},{scale},{transform}'
+        )
+    return args
+
+
+def apply_tam_pane_layout(layout):
+    helper = find_tam_pane_output()
+    argv = [helper] + tam_pane_output_args(layout)
+    env = tam_pane_output_env()
+    try:
+        result = subprocess.run(
+            argv,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            env=env,
+            timeout=OUTPUT_CLIENT_DEADLINE,
+            check=False,
+        )
+    except subprocess.TimeoutExpired as error:
+        raise LayoutError("tam-pane-output timed out") from error
+    except OSError as error:
+        raise LayoutError(f"could not run tam-pane-output: {error}") from error
+    stdout = result.stdout or ""
+    stderr = result.stderr or ""
+    if len(stdout) > MAX_OUTPUT or len(stderr) > MAX_OUTPUT:
+        raise LayoutError("command output too large")
+    if result.returncode != 0:
+        raise LayoutError(stderr.strip() or f"tam-pane-output failed ({result.returncode})")
+
+
 def apply_layout(layout):
     # Establish every enabled output before disabling any old output, so the
     # compositor always retains a visible confirmation surface.
     if not live_actions():
+        return
+    if using_tam_pane():
+        apply_tam_pane_layout(layout)
         return
     ordered = [item for item in layout if item["enabled"]] + [item for item in layout if not item["enabled"]]
     for display in ordered:
@@ -249,6 +342,12 @@ def apply_layout(layout):
             command_text("monitor-rule", rule_fields(display))
         except LayoutError as error:
             raise LayoutError(f'could not apply {display["name"]}: {error}') from error
+
+
+def apply_and_verify(layout, label="layout"):
+    apply_layout(layout)
+    if live_actions() and not layouts_match(layout, capture_layout()):
+        raise LayoutError(f"{label} readback does not match requested layout")
 
 
 def runtime_directory():
@@ -666,7 +765,7 @@ def preview():
     def operation(dir_fd):
         existing = read_json_at(dir_fd, STATE_FILE)
         if existing:
-            apply_layout(validate_layout(existing.get("before")))
+            apply_and_verify(validate_layout(existing.get("before")), "restoration")
             clear_state(dir_fd)
         before = capture_layout()
         token = secrets.token_urlsafe(18)
@@ -679,11 +778,14 @@ def preview():
         write_json_at(dir_fd, STATE_FILE, state)
         spawn_guard(token)
         try:
-            apply_layout(proposed)
-            if live_actions() and not layouts_match(proposed, capture_layout()):
-                raise LayoutError("preview readback does not match requested layout")
-        except LayoutError:
-            apply_layout(before)
+            apply_and_verify(proposed, "preview")
+        except LayoutError as preview_error:
+            try:
+                apply_and_verify(before, "restoration")
+            except LayoutError as restore_error:
+                raise LayoutError(
+                    f"{preview_error}; restoration failed (recovery state preserved): {restore_error}"
+                ) from restore_error
             clear_state(dir_fd)
             raise
         emit(True, action="preview", token=token, seconds=15)
@@ -726,7 +828,7 @@ def revert(token, quiet=False):
             if not quiet:
                 raise LayoutError("preview transaction not found")
             return
-        apply_layout(validate_layout(state.get("before")))
+        apply_and_verify(validate_layout(state.get("before")), "restoration")
         clear_state(dir_fd)
         if not quiet:
             emit(True, action="revert")

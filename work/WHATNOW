@@ -2,6 +2,11 @@ WHATNOW
 
 STATE
 
+  W21 connects fred-monitor-layout preview and restoration on tam-pane to the
+  installed tam-pane-output client in one protocol transaction, preserves
+  recovery state on restoration failure, and proves multi-output preview,
+  failure recovery, staged helper resolution, and shortcut routing headlessly.
+
   W20 checks live preview readback and reverts mismatches before success.
 
   W19 rejects unsupported live monitor rules and preserves output enabled

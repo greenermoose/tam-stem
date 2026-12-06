@@ -399,8 +399,8 @@ def _tam_pane_commands(operation: str, payload: object) -> list[str]:
         action = "on" if (on is True or on == "on") else "off"
         return [f"dispatch dpms {action} {commands.require_output(str(output))}"]
     if operation == "monitor-rule":
-        # No live output-management client is wired up yet. Reporting success
-        # here would let callers claim a preview that never changed the output.
+        # tam-pane display layouts apply as a complete Wayland output-management
+        # transaction through tam-pane-output rather than per-output rules.
         raise commands.CompositorCommandError("monitor-rule unsupported on tam-pane")
     if operation == "batch":
         cmds: list[str] = []

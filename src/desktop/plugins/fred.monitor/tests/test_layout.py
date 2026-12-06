@@ -3,6 +3,7 @@ import importlib.machinery
 import pathlib
 import os
 import stat
+import subprocess
 import tempfile
 import unittest
 from unittest import mock
@@ -35,7 +36,7 @@ class LayoutTests(unittest.TestCase):
         with mock.patch.object(LAYOUT, "read_stdin_layout", return_value=proposed), \
              mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
              mock.patch.object(LAYOUT, "read_json_at", return_value=None), \
-             mock.patch.object(LAYOUT, "capture_layout", side_effect=[before, before]), \
+             mock.patch.object(LAYOUT, "capture_layout", side_effect=[before, before, before]), \
              mock.patch.object(LAYOUT, "write_json_at"), \
              mock.patch.object(LAYOUT, "spawn_guard"), \
              mock.patch.object(LAYOUT, "clear_state") as clear, \
@@ -48,13 +49,136 @@ class LayoutTests(unittest.TestCase):
             clear.assert_called_once_with(1)
             emit.assert_not_called()
 
+    def test_preview_preserves_recovery_state_when_restoration_fails(self):
+        before = LAYOUT.validate_layout(SAMPLE)
+        proposed = [dict(item) for item in before]
+        proposed[0]["x"] += 10
+        with mock.patch.object(LAYOUT, "read_stdin_layout", return_value=proposed), \
+             mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=None), \
+             mock.patch.object(LAYOUT, "capture_layout", return_value=before), \
+             mock.patch.object(LAYOUT, "write_json_at"), \
+             mock.patch.object(LAYOUT, "spawn_guard"), \
+             mock.patch.object(LAYOUT, "clear_state") as clear, \
+             mock.patch.object(
+                 LAYOUT,
+                 "apply_layout",
+                 side_effect=[LAYOUT.LayoutError("rejected"), LAYOUT.LayoutError("restore failed")],
+             ) as apply, \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "emit") as emit:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "recovery state preserved"):
+                LAYOUT.preview()
+            self.assertEqual(apply.call_args_list, [mock.call(proposed), mock.call(before)])
+            clear.assert_not_called()
+            emit.assert_not_called()
+
+    def test_preview_preserves_recovery_state_when_restoration_readback_mismatches(self):
+        before = LAYOUT.validate_layout(SAMPLE)
+        proposed = [dict(item) for item in before]
+        proposed[0]["x"] += 10
+        drifted = [dict(item) for item in before]
+        drifted[0]["y"] += 50
+        with mock.patch.object(LAYOUT, "read_stdin_layout", return_value=proposed), \
+             mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=None), \
+             mock.patch.object(LAYOUT, "capture_layout", side_effect=[before, drifted, drifted]), \
+             mock.patch.object(LAYOUT, "write_json_at"), \
+             mock.patch.object(LAYOUT, "spawn_guard"), \
+             mock.patch.object(LAYOUT, "clear_state") as clear, \
+             mock.patch.object(LAYOUT, "apply_layout") as apply, \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "emit") as emit:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "recovery state preserved"):
+                LAYOUT.preview()
+            self.assertEqual(apply.call_args_list, [mock.call(proposed), mock.call(before)])
+            clear.assert_not_called()
+            emit.assert_not_called()
+
+    def test_revert_preserves_recovery_state_when_restoration_fails(self):
+        before = LAYOUT.validate_layout(SAMPLE)
+        state = {"token": "tok-1", "before": before, "proposed": before, "deadline": 0}
+        with mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=state), \
+             mock.patch.object(LAYOUT, "apply_layout", side_effect=LAYOUT.LayoutError("restore failed")), \
+             mock.patch.object(LAYOUT, "clear_state") as clear, \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True):
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "restore failed"):
+                LAYOUT.revert("tok-1")
+            clear.assert_not_called()
+
+    def test_tam_pane_apply_layout_uses_single_transaction_and_closed_env(self):
+        layout = LAYOUT.validate_layout([
+            dict(SAMPLE[0], transform=1),
+            dict(SAMPLE[1], enabled=False, width=0, height=0, refreshRate=0),
+        ])
+        with tempfile.TemporaryDirectory() as temp:
+            bin_dir = pathlib.Path(temp) / "bin"
+            bin_dir.mkdir()
+            helper = bin_dir / "tam-pane-output"
+            helper.write_text("#!/bin/sh\nexit 0\n")
+            helper.chmod(0o755)
+            env = {
+                "TAM_PANE_SOCKET": "/run/user/1000/tam-pane/wayland-0.sock",
+                "HYPRLAND_INSTANCE_SIGNATURE": "",
+                "TAMLINUX_COMPOSITOR_LIVE_ACTIONS": "1",
+                "TAMLINUX_BIN": str(bin_dir),
+                "XDG_RUNTIME_DIR": "/run/user/1000",
+                "WAYLAND_DISPLAY": "wayland-0",
+                "UNRELATED_SECRET": "do-not-pass",
+            }
+            completed = subprocess.CompletedProcess([], 0, "", "")
+            with mock.patch.dict(os.environ, env, clear=False), \
+                 mock.patch.object(subprocess, "run", return_value=completed) as run_mock:
+                LAYOUT.apply_layout(layout)
+            run_mock.assert_called_once()
+            args, kwargs = run_mock.call_args
+            self.assertEqual(
+                args[0],
+                [
+                    str(helper),
+                    "DP-2,1,1920,1080,60000,0,720,1.5,1",
+                    "DP-1,0,0,0,0,1280,0,1,0",
+                ],
+            )
+            self.assertEqual(
+                kwargs["env"],
+                {"XDG_RUNTIME_DIR": "/run/user/1000", "WAYLAND_DISPLAY": "wayland-0"},
+            )
+            self.assertEqual(kwargs["timeout"], LAYOUT.OUTPUT_CLIENT_DEADLINE)
+            self.assertEqual(kwargs["stdin"], subprocess.DEVNULL)
+
+    def test_find_tam_pane_output_enforces_installed_paths(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = pathlib.Path(temp)
+            with mock.patch.dict(os.environ, {"TAMLINUX_BIN": "relative/bin"}, clear=False):
+                with self.assertRaisesRegex(LAYOUT.LayoutError, "absolute"):
+                    LAYOUT.find_tam_pane_output()
+            empty_bin = root / "empty-bin"
+            empty_bin.mkdir()
+            with mock.patch.dict(os.environ, {"TAMLINUX_BIN": str(empty_bin)}, clear=False):
+                with self.assertRaisesRegex(LAYOUT.LayoutError, "unavailable"):
+                    LAYOUT.find_tam_pane_output()
+            staged_script = root / "share" / "tamlinux" / "plugins" / "fred.monitor" / "fred-monitor-layout"
+            staged_script.parent.mkdir(parents=True)
+            staged_script.write_text("#!/usr/bin/env python3\n")
+            staged_bin = root / "bin"
+            staged_bin.mkdir()
+            staged_helper = staged_bin / "tam-pane-output"
+            staged_helper.write_text("#!/bin/sh\nexit 0\n")
+            staged_helper.chmod(0o755)
+            with mock.patch.dict(os.environ, {"TAMLINUX_BIN": ""}, clear=False), \
+                 mock.patch.object(LAYOUT, "__file__", str(staged_script)):
+                self.assertEqual(LAYOUT.find_tam_pane_output(), str(staged_helper))
+
     def test_validation_and_rule(self):
         validated = LAYOUT.validate_layout(SAMPLE)
         self.assertEqual(validated[1]["name"], "DP-1")
-        self.assertEqual(
-            LAYOUT.lua_rule(validated[1]),
-            'hl.monitor({ output = "DP-1", mode = "2560x1440@59.951", position = "1280x0", scale = 1, transform = 0, disabled = false })',
-        )
+        with mock.patch.dict(os.environ, {"TAM_PANE_SOCKET": ""}, clear=False):
+            self.assertEqual(
+                LAYOUT.lua_rule(validated[1]),
+                'hl.monitor({ output = "DP-1", mode = "2560x1440@59.951", position = "1280x0", scale = 1, transform = 0, disabled = false })',
+            )
 
     def test_rejects_unsafe_name_and_all_disabled(self):
         unsafe = [dict(SAMPLE[0], name='DP-1" }) os.execute("bad") --')]
@@ -84,6 +208,7 @@ class LayoutTests(unittest.TestCase):
         moved = [dict(item) for item in rounded]
         moved[1]["x"] += 1
         self.assertFalse(LAYOUT.layouts_match(expected, moved))
+        self.assertFalse(LAYOUT.layouts_match(expected[:-1], rounded))
 
     def test_persist_layout_only_replaces_managed_block(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -92,23 +217,17 @@ class LayoutTests(unittest.TestCase):
             hypr.mkdir(parents=True)
             target = hypr / "monitors.lua"
             target.write_text("before\n" + LAYOUT.START_MARKER + "\nold\n" + LAYOUT.END_MARKER + "\nafter\n")
-            previous = os.environ.get("XDG_CONFIG_HOME")
-            previous_state = os.environ.get("XDG_STATE_HOME")
-            os.environ["XDG_CONFIG_HOME"] = temp
-            os.environ["XDG_STATE_HOME"] = str(config / "state")
-            os.environ["TAMLINUX_COMPOSITOR_LIVE_ACTIONS"] = "1"
-            try:
+            with mock.patch.dict(
+                os.environ,
+                {
+                    "TAM_PANE_SOCKET": "",
+                    "XDG_CONFIG_HOME": temp,
+                    "XDG_STATE_HOME": str(config / "state"),
+                    "TAMLINUX_COMPOSITOR_LIVE_ACTIONS": "1",
+                },
+                clear=False,
+            ):
                 LAYOUT.persist_layout(LAYOUT.validate_layout(SAMPLE))
-            finally:
-                os.environ.pop("TAMLINUX_COMPOSITOR_LIVE_ACTIONS", None)
-                if previous is None:
-                    os.environ.pop("XDG_CONFIG_HOME", None)
-                else:
-                    os.environ["XDG_CONFIG_HOME"] = previous
-                if previous_state is None:
-                    os.environ.pop("XDG_STATE_HOME", None)
-                else:
-                    os.environ["XDG_STATE_HOME"] = previous_state
             updated = target.read_text()
             self.assertTrue(updated.startswith("before\n"))
             self.assertTrue(updated.endswith("\nafter\n"))

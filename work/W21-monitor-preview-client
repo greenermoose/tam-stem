@@ -1,0 +1,37 @@
+W21 MONITOR PREVIEW CLIENT
+
+Date: 2026-12-05
+AI harness: agy 1.5.25
+AI model: Gemini 4 Neon (Medium)
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Plan 67 from [redacted: private repository]."
+  Fred approved the implementation plan.
+
+DONE
+
+  - Connected fred-monitor-layout on tam-pane to the installed tam-pane-output
+    client in one Wayland output-management transaction for both preview and
+    restoration, with bounded arguments, a closed environment
+    (XDG_RUNTIME_DIR and WAYLAND_DISPLAY), and an 8-second deadline.
+  - Resolved tam-pane-output from TAMLINUX_BIN or installed package locations
+    without checkout fallback, while keeping non-tam-pane monitor-rule callers
+    and the compositor backend's monitor-rule rejection on tam-pane intact.
+  - Tightened readback verification on both preview and restoration, preserving
+    layout-transaction.json recovery state whenever restoration fails or
+    mismatches readback.
+  - Added unit tests in test_layout.py and an end-to-end headless multi-output
+    proof in test_tam_pane_preview_headless.py covering mode, position, scale,
+    rotation, enablement, unknown/stale/rejected layouts, readback mismatch,
+    restoration failure, staged helpers from a separate working directory, and
+    the tam-shell toggle fred.monitor shortcut route.
+  - Passed test_compositor.lua (20/20), fred.monitor unittest discover (39/39),
+    and tam-pane check-output-client.
+
+HANDOFF
+
+  Prove explicit Keep, Revert, 15-second timeout, output disconnect during
+  preview, and monitors.lua persistence and rollback next.
