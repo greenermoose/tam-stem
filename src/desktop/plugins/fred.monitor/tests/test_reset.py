@@ -10,42 +10,39 @@ import unittest
 PLUGIN = pathlib.Path(__file__).resolve().parents[1]
 RESET = PLUGIN / "fred-monitor-reset"
 
-# A stand-in for Tamlinux's host directory. Like the real backend, it imports
-# its sibling module, so it only runs if that directory is on sys.path.
-COMMANDS = 'MODESET = "Modesetting {} with {}Hz"\n'
+# A stand-in for Tamlinux's host directory. Like the real Lua backend, it
+# requires its sibling module from its own directory.
+COMMANDS = 'return { MODESET = "Modesetting %s with %sHz" }\n'
 BACKEND = textwrap.dedent('''
-    import json
-    import os
-    import sys
+    local dir = arg[0]:match("^(.*)/[^/]+$") or "."
+    package.path = dir .. "/?.lua"
+    package.cpath = ""
+    local compositor_commands = require("compositor_commands")
 
-    import compositor_commands
-
-    MONITOR = {
-        "name": "DP-2", "width": 1920, "height": 1080, "refreshRate": 60.0,
-        "x": 0, "y": 288, "scale": 1.25, "dpmsStatus": True, "disabled": False,
-        "availableModes": ["1920x1080@60.00Hz", "1920x1080@59.94Hz"],
-    }
-
-    def main(argv):
-        state = os.environ["FAKE_STATE"]
-        operation = argv[1]
-        if operation in ("monitors", "monitors-all"):
-            print(json.dumps([MONITOR]))
-        elif operation == "monitor-rule":
-            with open(state, "a") as handle:
-                handle.write(json.dumps(argv[2:]) + "\\n")
-        elif operation == "rollinglog":
-            if os.path.exists(state):
-                with open(state) as handle:
-                    for line in handle:
-                        rule = json.loads(line)
-                        print(compositor_commands.MODESET.format(rule[0], rule[1]))
-        else:
-            return 2
-        return 0
-
-    if __name__ == "__main__":
-        raise SystemExit(main(sys.argv))
+    local state = os.getenv("FAKE_STATE")
+    local op = arg[1]
+    if op == "monitors" or op == "monitors-all" then
+        print('[{"name":"DP-2","width":1920,"height":1080,"refreshRate":60.0,"x":0,"y":288,"scale":1.25,"dpmsStatus":true,"disabled":false,"availableModes":["1920x1080@60.00Hz","1920x1080@59.94Hz"]}]')
+        os.exit(0)
+    elseif op == "monitor-rule" then
+        local f = assert(io.open(state, "a"))
+        f:write(string.format('["%s","%s","%s","%s"]\\n', arg[2], arg[3], arg[4], arg[5]))
+        f:close()
+        os.exit(0)
+    elseif op == "rollinglog" then
+        local f = io.open(state, "r")
+        if f then
+            for line in f:lines() do
+                local out, mode = line:match('^%["([^"]+)","([^"]+)"')
+                if out and mode then
+                    print(string.format(compositor_commands.MODESET, out, mode))
+                end
+            end
+            f:close()
+        end
+        os.exit(0)
+    end
+    os.exit(2)
 ''')
 
 
@@ -70,8 +67,8 @@ class ResetTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             host = pathlib.Path(temp) / "host"
             host.mkdir()
-            (host / "compositor_commands.py").write_text(COMMANDS)
-            (host / "compositor_backend.py").write_text(BACKEND)
+            (host / "compositor_commands.lua").write_text(COMMANDS)
+            (host / "compositor_backend.lua").write_text(BACKEND)
             state = pathlib.Path(temp) / "rules"
             result = self.run_reset(host, state)
             self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -80,65 +77,63 @@ class ResetTests(unittest.TestCase):
                 ["DP-2", "1920x1080@59.94", "0x288", "1.25"],
                 ["DP-2", "1920x1080@60.00", "0x288", "1.25"],
             ])
-            self.assertFalse((host / "__pycache__").exists())
 
     def test_backend_failure_is_not_reported_as_a_disconnected_monitor(self):
         with tempfile.TemporaryDirectory() as temp:
             host = pathlib.Path(temp) / "host"
             host.mkdir()
-            (host / "compositor_commands.py").write_text("raise ImportError\n")
-            (host / "compositor_backend.py").write_text(BACKEND)
+            (host / "compositor_commands.lua").write_text('error("broken")\n')
+            (host / "compositor_backend.lua").write_text(BACKEND)
             result = self.run_reset(host, pathlib.Path(temp) / "rules")
             self.assertEqual(result.returncode, 1)
             self.assertIn("cannot read monitors", result.stderr)
             self.assertNotIn("not connected", result.stderr)
 
     def _make_tam_pane_backend(self, host, mode="ok"):
-        (host / "compositor_commands.py").write_text("", encoding="utf-8")
-        (host / "compositor_backend.py").write_text(textwrap.dedent(f'''
-            import json, os, sys
+        (host / "compositor_commands.lua").write_text("return {}\n", encoding="utf-8")
+        (host / "compositor_backend.lua").write_text(textwrap.dedent(f'''
+            local MODE = {mode!r}
+            local state_file = os.getenv("FAKE_STATE")
+            local log_file = os.getenv("FAKE_LOG")
+            local op = arg[1]
 
-            MODE = {mode!r}
+            local function load_dpms()
+                local f = io.open(state_file, "r")
+                if not f then return true end
+                local v = (f:read("*a") or ""):match("^%s*(.-)%s*$")
+                f:close()
+                return v == "on"
+            end
 
-            def load_dpms(state_file):
-                if os.path.exists(state_file):
-                    return open(state_file).read().strip() == "on"
-                return True
-
-            def main(argv):
-                state_file = os.environ["FAKE_STATE"]
-                log_file = os.environ["FAKE_LOG"]
-                op = argv[1]
-                if op in ("monitors", "monitors-all"):
-                    mon = {{
-                        "name": "DP-2", "width": 1920, "height": 1080, "refreshRate": 60.0,
-                        "x": 0, "y": 0, "scale": 1.0,
-                        "dpmsStatus": load_dpms(state_file),
-                        "disabled": MODE == "disabled",
-                        "availableModes": ["1920x1080@60.00Hz", "1920x1080@59.94Hz"],
-                    }}
-                    print(json.dumps([] if MODE == "disconnected" else [mon]))
-                    return 0
-                if op == "dpms":
-                    action = argv[3]
-                    with open(log_file, "a") as h:
-                        h.write(f"dpms {{argv[2]}} {{action}}\\n")
-                    if MODE == "fail-off" and action == "off":
-                        return 1
-                    if MODE == "fail-on" and action == "on":
-                        return 1
-                    if MODE == "stuck-off" and action == "on":
-                        return 0
-                    with open(state_file, "w") as h:
-                        h.write(action)
-                    return 0
-                if op == "monitor-rule":
-                    sys.stderr.write("monitor-rule unsupported on tam-pane\\n")
-                    return 2
-                return 2
-
-            if __name__ == "__main__":
-                raise SystemExit(main(sys.argv))
+            if op == "monitors" or op == "monitors-all" then
+                if MODE == "disconnected" then
+                    print("[]")
+                else
+                    local dpms = load_dpms() and "true" or "false"
+                    local disabled = (MODE == "disabled") and "true" or "false"
+                    print(string.format(
+                        '[{{"name":"DP-2","width":1920,"height":1080,"refreshRate":60.0,"x":0,"y":0,"scale":1.0,"dpmsStatus":%s,"disabled":%s,"availableModes":["1920x1080@60.00Hz","1920x1080@59.94Hz"]}}]',
+                        dpms, disabled
+                    ))
+                end
+                os.exit(0)
+            elseif op == "dpms" then
+                local action = arg[3]
+                local lf = assert(io.open(log_file, "a"))
+                lf:write(string.format("dpms %s %s\\n", arg[2], action))
+                lf:close()
+                if MODE == "fail-off" and action == "off" then os.exit(1) end
+                if MODE == "fail-on" and action == "on" then os.exit(1) end
+                if MODE == "stuck-off" and action == "on" then os.exit(0) end
+                local sf = assert(io.open(state_file, "w"))
+                sf:write(action)
+                sf:close()
+                os.exit(0)
+            elseif op == "monitor-rule" then
+                io.stderr:write("monitor-rule unsupported on tam-pane\\n")
+                os.exit(2)
+            end
+            os.exit(2)
         '''), encoding="utf-8")
 
     def _run_tam_pane_reset(self, host, state, log):

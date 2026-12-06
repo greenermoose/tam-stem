@@ -18,22 +18,16 @@ fi
 
 backend_dir="${TAMLINUX_COMPOSITOR_COMMANDS:-}"
 if [[ "$backend_dir" != /* \
-  || ! -f "${backend_dir}/compositor_backend.py" \
-  || ! -f "${backend_dir}/compositor_commands.py" ]]; then
+  || -L "${backend_dir}/compositor_backend.lua" \
+  || ! -f "${backend_dir}/compositor_backend.lua" \
+  || -L "${backend_dir}/compositor_commands.lua" \
+  || ! -f "${backend_dir}/compositor_commands.lua" ]]; then
   echo "Error: compositor commands unavailable" >&2
   exit 1
 fi
 
-# Isolated mode leaves the script's own directory off sys.path, so running
-# compositor_backend.py by path cannot import its sibling compositor_commands.
-# Put only the backend directory on the path, then run the backend's main.
 compositor() {
-  /usr/bin/python3 -I -B -c '
-import sys
-sys.path.insert(0, sys.argv.pop(1))
-import compositor_backend
-raise SystemExit(compositor_backend.main(sys.argv))
-' "$backend_dir" "$@"
+  /usr/bin/luajit -E "${backend_dir}/compositor_backend.lua" "$@"
 }
 
 if ! monitors_json=$(compositor monitors-all); then

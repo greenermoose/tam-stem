@@ -1,0 +1,42 @@
+W25 LUAJIT COMPOSITOR BACKEND
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: Gemini 4 Neon (Medium)
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Rewrite compositor_backend.py in lua."
+  Fred chose to rewrite both compositor_commands.py and compositor_backend.py
+  into LuaJIT modules/CLI, switch fred-monitor-reset and test_compositor.lua
+  to Lua, have the Python callers invoke compositor_backend.lua as a
+  subprocess, and retire the Python backend files.
+
+DONE
+
+  - Rewrote src/desktop/shell/host/compositor_commands.py as
+    src/desktop/shell/host/compositor_commands.lua (pure LuaJIT module,
+    zero process launches, built-in JSON encode/decode, full validation and
+    argv-builder parity).
+  - Rewrote src/desktop/shell/host/compositor_backend.py as
+    src/desktop/shell/host/compositor_backend.lua (LuaJIT module + standalone
+    CLI with FFI Unix-domain socket IPC for tam-pane and closed-env fork/execve
+    for Hyprland fallback, --timeout support, and batch JSON CLI support).
+  - Updated fred-monitor-reset, tam-desktop-mode-helper, fred-monitor-state,
+    fred-monitor-layout, and src/commands/tam-desktop-mode/Makefile to invoke
+    compositor_backend.lua via `/usr/bin/luajit -E`.
+  - Migrated tests/test_compositor.lua to require compositor_commands and
+    compositor_backend directly in LuaJIT, updated tests/test_host.lua,
+    tests/check-live, and fred.monitor test fixtures (test_reset.py,
+    test_state.py), and retired compositor_backend.py, compositor_commands.py,
+    and tests/lua/compositor_driver.py.
+  - Verified test_compositor.lua (21/21), test_host.lua (16/16),
+    test_product_install.lua, tam-desktop-mode headless suite (3/3), and
+    fred.monitor suite (57/57).
+
+HANDOFF
+
+  The compositor host backend is now pure LuaJIT with all callers and tests
+  migrated and passing.

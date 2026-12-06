@@ -223,8 +223,8 @@ T("usage and missing directory", function()
 end)
 
 T("compositor host backend files exist", function()
-  H.ok(H.isfile(DESKTOP .. "/shell/host/compositor_backend.py"))
-  H.ok(H.isfile(DESKTOP .. "/shell/host/compositor_commands.py"))
+  H.ok(H.isfile(DESKTOP .. "/shell/host/compositor_backend.lua"))
+  H.ok(H.isfile(DESKTOP .. "/shell/host/compositor_commands.lua"))
 end)
 
 T("settings round trip and rejection", function()

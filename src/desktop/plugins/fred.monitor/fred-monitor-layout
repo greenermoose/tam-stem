@@ -40,6 +40,101 @@ def live_actions():
     return os.environ.get("TAMLINUX_COMPOSITOR_LIVE_ACTIONS") == "1"
 
 
+MODE_RE = re.compile(
+    r"^(?:preferred|[1-9]\d{0,4}x[1-9]\d{0,4}@[1-9]\d{0,3}(?:\.\d{1,3})?(?:Hz)?)$"
+)
+POSITION_RE = re.compile(r"^-?\d{1,6}x-?\d{1,6}$")
+
+
+class _LuaCommands:
+    @staticmethod
+    def require_output(name):
+        if not isinstance(name, str) or not NAME_RE.fullmatch(name):
+            raise ValueError("output")
+        return name
+
+    @staticmethod
+    def require_mode(mode):
+        if not isinstance(mode, str) or not MODE_RE.fullmatch(mode):
+            raise ValueError("mode")
+        return mode
+
+    @staticmethod
+    def require_position(position):
+        if not isinstance(position, str) or not POSITION_RE.fullmatch(position):
+            raise ValueError("position")
+        return position
+
+    @staticmethod
+    def format_scale(value):
+        if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+            raise ValueError("scale")
+        if isinstance(value, str):
+            if not re.fullmatch(r"\d+(?:\.\d+)?", value):
+                raise ValueError("scale")
+            number = float(value)
+        else:
+            number = float(value)
+        if number != number or number < 0.1 or number > 10:
+            raise ValueError("scale")
+        text = f"{number:.3f}".rstrip("0").rstrip(".")
+        if text in ("", "-0"):
+            raise ValueError("scale")
+        return text
+
+    @staticmethod
+    def require_transform(value):
+        if isinstance(value, bool):
+            raise ValueError("transform")
+        if isinstance(value, str) and value.isdigit():
+            value = int(value)
+        if not isinstance(value, int) or value < 0 or value > 7:
+            raise ValueError("transform")
+        return value
+
+    @classmethod
+    def monitor_rule_text(cls, output, *, disabled, mode=None, position=None, scale=None, transform=None):
+        name = cls.require_output(output)
+        if not isinstance(disabled, bool):
+            raise ValueError("monitor-rule")
+        if disabled:
+            return f'hl.monitor({{ output = "{name}", disabled = true }})'
+        shown_mode = cls.require_mode(mode)
+        shown_position = cls.require_position(position)
+        shown_scale = cls.format_scale(scale)
+        if transform is None:
+            return (
+                f'hl.monitor({{ output = "{name}", mode = "{shown_mode}", '
+                f'position = "{shown_position}", scale = {shown_scale} }})'
+            )
+        shown_transform = cls.require_transform(transform)
+        return (
+            f'hl.monitor({{ output = "{name}", mode = "{shown_mode}", '
+            f'position = "{shown_position}", scale = {shown_scale}, '
+            f"transform = {shown_transform}, disabled = false }})"
+        )
+
+
+class _LuaBackend:
+    commands = _LuaCommands
+
+    def __init__(self, backend_path):
+        self.backend_path = backend_path
+
+    def run(self, operation, payload=None):
+        argv = ["/usr/bin/luajit", "-E", self.backend_path, operation]
+        if payload is not None:
+            if isinstance(payload, (list, tuple)):
+                for item in payload:
+                    if isinstance(item, bool):
+                        argv.append("on" if item else "off")
+                    else:
+                        argv.append(str(item))
+            else:
+                argv.append(str(payload))
+        return subprocess.run(argv, capture_output=True, text=True, timeout=12.0, check=False)
+
+
 def load_backend():
     global _BACKEND
     if _BACKEND is not None:
@@ -47,28 +142,13 @@ def load_backend():
     root = os.environ.get("TAMLINUX_COMPOSITOR_COMMANDS", "")
     if not root or not os.path.isabs(root):
         raise LayoutError("compositor commands unavailable")
-    backend_path = os.path.join(root, "compositor_backend.py")
-    commands_path = os.path.join(root, "compositor_commands.py")
+    backend_path = os.path.join(root, "compositor_backend.lua")
+    commands_path = os.path.join(root, "compositor_commands.lua")
     for path in (backend_path, commands_path):
         if os.path.islink(path) or not os.path.isfile(path):
             raise LayoutError("compositor commands unavailable")
-    commands_spec = importlib.util.spec_from_file_location("compositor_commands", commands_path)
-    backend_spec = importlib.util.spec_from_file_location("tamlinux_compositor_backend", backend_path)
-    if (
-        commands_spec is None
-        or commands_spec.loader is None
-        or backend_spec is None
-        or backend_spec.loader is None
-    ):
-        raise LayoutError("compositor commands unavailable")
-    commands_module = importlib.util.module_from_spec(commands_spec)
-    sys.modules["compositor_commands"] = commands_module
-    commands_spec.loader.exec_module(commands_module)
-    module = importlib.util.module_from_spec(backend_spec)
-    sys.modules["tamlinux_compositor_backend"] = module
-    backend_spec.loader.exec_module(module)
-    _BACKEND = module
-    return module
+    _BACKEND = _LuaBackend(backend_path)
+    return _BACKEND
 
 
 def run_named(operation, payload=None):

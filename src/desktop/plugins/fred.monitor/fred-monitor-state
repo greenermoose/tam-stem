@@ -29,6 +29,20 @@ BRIGHTNESS_LOCK_WAIT = 4.0
 _BACKEND = None
 
 
+class _LuaBackend:
+    def __init__(self, backend_path):
+        self.backend_path = backend_path
+
+    def run(self, operation, payload=None):
+        argv = ["/usr/bin/luajit", "-E", self.backend_path, operation]
+        if payload is not None:
+            if isinstance(payload, (list, tuple)):
+                argv.extend(str(item) for item in payload)
+            else:
+                argv.append(str(payload))
+        return subprocess.run(argv, capture_output=True, text=True, timeout=10.0, check=False)
+
+
 def load_backend():
     global _BACKEND
     if _BACKEND is not None:
@@ -36,28 +50,13 @@ def load_backend():
     root = os.environ.get("TAMLINUX_COMPOSITOR_COMMANDS", "")
     if not root or not os.path.isabs(root):
         raise ValueError("compositor commands unavailable")
-    backend_path = os.path.join(root, "compositor_backend.py")
-    commands_path = os.path.join(root, "compositor_commands.py")
+    backend_path = os.path.join(root, "compositor_backend.lua")
+    commands_path = os.path.join(root, "compositor_commands.lua")
     for path in (backend_path, commands_path):
         if os.path.islink(path) or not os.path.isfile(path):
             raise ValueError("compositor commands unavailable")
-    commands_spec = importlib.util.spec_from_file_location("compositor_commands", commands_path)
-    backend_spec = importlib.util.spec_from_file_location("tamlinux_compositor_backend", backend_path)
-    if (
-        commands_spec is None
-        or commands_spec.loader is None
-        or backend_spec is None
-        or backend_spec.loader is None
-    ):
-        raise ValueError("compositor commands unavailable")
-    commands_module = importlib.util.module_from_spec(commands_spec)
-    sys.modules["compositor_commands"] = commands_module
-    commands_spec.loader.exec_module(commands_module)
-    module = importlib.util.module_from_spec(backend_spec)
-    sys.modules["tamlinux_compositor_backend"] = module
-    backend_spec.loader.exec_module(module)
-    _BACKEND = module
-    return module
+    _BACKEND = _LuaBackend(backend_path)
+    return _BACKEND
 
 
 def read_monitors():

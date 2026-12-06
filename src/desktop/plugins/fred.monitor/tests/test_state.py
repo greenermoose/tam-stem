@@ -146,19 +146,16 @@ class StateCacheTests(unittest.TestCase):
             staged_state.write_text((PLUGIN / "fred-monitor-state").read_text(encoding="utf-8"), encoding="utf-8")
             staged_state.chmod(0o755)
 
-            (stage_host / "compositor_commands.py").write_text("", encoding="utf-8")
-            (stage_host / "compositor_backend.py").write_text(
-                "import json, subprocess\n"
-                "MONITORS = [\n"
-                "  {'id': 0, 'name': 'DP-1', 'description': 'Dell', 'width': 2560, 'height': 1440,\n"
-                "   'refreshRate': 60.0, 'x': 0, 'y': 0, 'scale': 1.0, 'transform': 0,\n"
-                "   'focused': True, 'dpmsStatus': True, 'disabled': False, 'availableModes': []},\n"
-                "  {'id': 1, 'name': 'DP-2', 'description': 'NoDDC', 'width': 1920, 'height': 1080,\n"
-                "   'refreshRate': 60.0, 'x': 2560, 'y': 0, 'scale': 1.0, 'transform': 0,\n"
-                "   'focused': False, 'dpmsStatus': True, 'disabled': False, 'availableModes': []},\n"
-                "]\n"
-                "def run(op, payload=None):\n"
-                "  return subprocess.CompletedProcess([op], 0, json.dumps(MONITORS), '')\n",
+            (stage_host / "compositor_commands.lua").write_text("return {}\n", encoding="utf-8")
+            (stage_host / "compositor_backend.lua").write_text(
+                'print(\'['
+                '{"id":0,"name":"DP-1","description":"Dell","width":2560,"height":1440,'
+                '"refreshRate":60.0,"x":0,"y":0,"scale":1.0,"transform":0,'
+                '"focused":true,"dpmsStatus":true,"disabled":false,"availableModes":[]},'
+                '{"id":1,"name":"DP-2","description":"NoDDC","width":1920,"height":1080,'
+                '"refreshRate":60.0,"x":2560,"y":0,"scale":1.0,"transform":0,'
+                '"focused":false,"dpmsStatus":true,"disabled":false,"availableModes":[]}'
+                ']\')\n',
                 encoding="utf-8",
             )
 

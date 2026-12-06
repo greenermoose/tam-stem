@@ -2,6 +2,14 @@ WHATNOW
 
 STATE
 
+  W25 rewrites compositor_backend.py and compositor_commands.py into LuaJIT
+  modules/CLI (src/desktop/shell/host/compositor_backend.lua and
+  compositor_commands.lua), migrates fred-monitor-reset, tam-desktop-mode,
+  fred-monitor-state, fred-monitor-layout, and tests to the Lua backend, and
+  retires the Python backend files and compositor_driver.py.
+  test_compositor.lua (21/21), test_host.lua (16/16), test_product_install.lua,
+  tam-desktop-mode headless (3/3), and fred.monitor (57/57) all pass.
+
   W24 fixes tam-desktop-mode and compositor_backend.py on tam-pane (`dispatch
   tag move`, `desktop-state`/`desktop-cycle` IPC, `tam-pane/monitors.lua`
   parsing, clean `monitor-rule` skip in reconcile, and independent-mode

@@ -391,7 +391,7 @@ def stage_passive(run, ctx):
     run.check(os.path.exists(os.path.join(runtime, env.get("WAYLAND_DISPLAY", "-"))),
               "WAYLAND_DISPLAY socket exists", env.get("WAYLAND_DISPLAY"))
     cc = env.get("TAMLINUX_COMPOSITOR_COMMANDS", "")
-    run.check(bool(cc) and os.path.isfile(os.path.join(cc, "compositor_backend.py")),
+    run.check(bool(cc) and os.path.isfile(os.path.join(cc, "compositor_backend.lua")),
               "TAMLINUX_COMPOSITOR_COMMANDS reaches the backend", cc)
     run.check(env.get("TAMLINUX_HOST_ACTIONS") == "1", "host actions live")
     run.check(env.get("TAMLINUX_COMPOSITOR_LIVE_ACTIONS") == "1", "compositor live actions on")
