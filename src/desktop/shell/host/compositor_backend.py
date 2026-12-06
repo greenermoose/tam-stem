@@ -16,6 +16,7 @@ import compositor_commands as commands
 
 READS = frozenset({
     "binds",
+    "desktop-state",
     "devices",
     "monitors",
     "monitors-all",
@@ -25,6 +26,7 @@ READS = frozenset({
     "rollinglog",
 })
 MUTATIONS = frozenset({
+    "desktop-cycle",
     "select-output-workspace",
     "focus-workspace",
     "focus-workspace-fallback",
@@ -80,6 +82,10 @@ def _follow(value: object) -> bool:
 def argv_for(operation: str, payload: object) -> list[str]:
     if operation == "binds":
         return commands.binds_argv()
+    if operation == "desktop-state":
+        return ["tam-pane", "msg", "desktop"]
+    if operation == "desktop-cycle":
+        return ["tam-pane", "msg", "desktop", "cycle"]
     if operation == "devices":
         return commands.devices_argv()
     if operation == "monitors":
@@ -375,6 +381,8 @@ def _tam_pane_binds_json(lines: list[str]) -> str:
 def _tam_pane_commands(operation: str, payload: object) -> list[str]:
     if operation == "reload":
         return ["reload"]
+    if operation == "desktop-cycle":
+        return ["desktop cycle"]
     if operation == "select-output-workspace":
         workspace, output = _pair(payload)
         return [f"dispatch tag view {commands.parse_workspace(workspace, public=False)} {commands.require_output(str(output))}"]
@@ -385,7 +393,7 @@ def _tam_pane_commands(operation: str, payload: object) -> list[str]:
     if operation in ("move-window", "move-window-fallback"):
         workspace, follow = _pair(payload)
         ws = commands.parse_workspace(workspace, public=False)
-        cmds = [f"dispatch window move_tag {ws}"]
+        cmds = [f"dispatch tag move {ws}"]
         if _follow(follow):
             cmds.append(f"dispatch tag view {ws}")
         return cmds
@@ -438,6 +446,9 @@ def _run_tam_pane(sock_path: str, operation: str, payload: object, deadline: flo
         if operation == "binds":
             rc, lines, err = _tam_pane_rpc(sock_path, "binds", deadline)
             return subprocess.CompletedProcess(argv, rc, _tam_pane_binds_json(lines) + "\n" if rc == 0 else "", err)
+        if operation == "desktop-state":
+            rc, lines, err = _tam_pane_rpc(sock_path, "desktop", deadline)
+            return subprocess.CompletedProcess(argv, rc, ("\n".join(lines) + "\n") if rc == 0 else "", err)
         if operation in ("config-errors", "rollinglog"):
             return subprocess.CompletedProcess(argv, 0, "", "")
         for cmd in _tam_pane_commands(operation, payload):
@@ -461,6 +472,8 @@ def run(operation: str, payload: object = None, *, timeout: float | None = None)
     sock = tam_pane_socket()
     if sock:
         return _run_tam_pane(sock, operation, payload, deadline)
+    if operation in ("desktop-state", "desktop-cycle"):
+        return subprocess.CompletedProcess(argv, 1, "", "tam-pane required\n")
     result = subprocess.run(
         argv,
         capture_output=True,
@@ -480,7 +493,7 @@ def main(argv: list[str]) -> int:
         return 2
     operation = argv[1]
     try:
-        if operation in ("focus-workspace", "focus-workspace-fallback", "focus-output", "focus-output-fallback", "move-workspace", "reload", "binds", "devices", "monitors", "monitors-all", "workspaces", "active-workspace", "config-errors", "rollinglog"):
+        if operation in ("desktop-state", "desktop-cycle", "focus-workspace", "focus-workspace-fallback", "focus-output", "focus-output-fallback", "move-workspace", "reload", "binds", "devices", "monitors", "monitors-all", "workspaces", "active-workspace", "config-errors", "rollinglog"):
             payload: object = argv[2] if len(argv) > 2 else None
             if operation in READS or operation == "reload":
                 payload = None

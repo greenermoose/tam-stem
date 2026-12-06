@@ -131,14 +131,53 @@ def compositor_budget(enabled=True):
 
 def run_named(operation: str, payload: object = None) -> subprocess.CompletedProcess:
     try:
+        backend = load_backend()
         if _IPC_DEADLINE is None:
-            return load_backend().run(operation, payload)
+            return backend.run(operation, payload)
         remaining = _IPC_DEADLINE - time.monotonic()
         if remaining <= 0:
             return subprocess.CompletedProcess([], 124, "", "desktop action deadline\n")
-        return load_backend().run(operation, payload, timeout=remaining)
+        return backend.run(operation, payload, timeout=remaining)
     except SystemExit:
         return subprocess.CompletedProcess([], 1, "", "compositor commands unavailable\n")
+    except ValueError as exc:
+        return subprocess.CompletedProcess([], 1, "", f"{exc}\n")
+
+
+def is_tam_pane() -> bool:
+    return bool(os.environ.get("TAM_PANE_SOCKET")) and not os.environ.get("HYPRLAND_INSTANCE_SIGNATURE")
+
+
+def tam_pane_desktop_mode() -> tuple[str, int]:
+    """Return (mode_char, output_count) from tam-pane `desktop` IPC, or ('', 0)."""
+    if not is_tam_pane():
+        return "", 0
+    res = run_named("desktop-state")
+    if res.returncode != 0 or not res.stdout:
+        return "", 0
+    first = res.stdout.splitlines()[0] if res.stdout.splitlines() else ""
+    parts = first.split("\t")
+    if len(parts) < 4 or parts[0] != "desktop":
+        return "", 0
+    try:
+        return parts[1], int(parts[3])
+    except ValueError:
+        return "", 0
+
+
+def ensure_tam_pane_independent() -> None:
+    """When running under tam-pane with 2+ outputs, ensure native mode is O
+    (independent per-output tags) so per-output tag placement and split-set
+    realignment are not overridden by tam-pane's Set or Mirror mode."""
+    if not is_tam_pane():
+        return
+    for _ in range(3):
+        mode, outputs = tam_pane_desktop_mode()
+        if outputs < 2 or mode in ("", "-", "O"):
+            return
+        res = run_named("desktop-cycle")
+        if res.returncode != 0:
+            return
 
 
 def get_state_dir_fd(create: bool = True) -> int:
@@ -456,29 +495,36 @@ def load_unused_monitor_timeout() -> int:
 
 def load_monitors_lua() -> list[dict]:
     config_dir = os.environ.get("XDG_CONFIG_HOME") or os.path.expanduser("~/.config")
-    # Read the same mutable layout as the session entry and Display panel.
-    lua_file = os.path.join(config_dir, "tamlinux", "hypr", "monitors.lua")
-    fd = -1
-    try:
-        fd = os.open(lua_file, os.O_RDONLY | os.O_NOFOLLOW)
-        st = os.fstat(fd)
-        if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size > 32768:
-            return []
-        content = os.read(fd, 32768).decode("utf-8", errors="replace")
-    except OSError:
+    # Read the same mutable layout as the session entry and Monitors panel.
+    candidates = [os.path.join(config_dir, "tamlinux", "hypr", "monitors.lua")]
+    if is_tam_pane():
+        candidates.insert(0, os.path.join(config_dir, "tamlinux", "tam-pane", "monitors.lua"))
+    content = ""
+    for lua_file in candidates:
+        fd = -1
+        try:
+            fd = os.open(lua_file, os.O_RDONLY | os.O_NOFOLLOW)
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid() or st.st_size > 32768:
+                continue
+            content = os.read(fd, 32768).decode("utf-8", errors="replace")
+            break
+        except OSError:
+            continue
+        finally:
+            if fd >= 0:
+                try:
+                    os.close(fd)
+                except OSError:
+                    pass
+    if not content:
         return []
-    finally:
-        if fd >= 0:
-            try:
-                os.close(fd)
-            except OSError:
-                pass
 
     lines = [l for l in content.splitlines() if not l.strip().startswith("--")]
     clean_content = "\n".join(lines)
     monitors: list[dict] = []
     seen: set[str] = set()
-    for block in re.findall(r"hl\.monitor\s*\(\s*\{([^}]+)\}\s*\)", clean_content):
+    for block in re.findall(r"(?:hl|tp)\.monitor\s*(?:\(\s*)?\{([^}]+)\}(?:\s*\))?", clean_content):
         out = re.search(r'output\s*=\s*"([^"]+)"', block)
         mode = re.search(r'mode\s*=\s*"([^"]+)"', block)
         pos = re.search(r'position\s*=\s*"([^"]+)"', block)
@@ -701,7 +747,7 @@ def resolve_monitors() -> tuple[list[str], str, str]:
 
 
 def ensure_contiguous_layout(active_monitors: list[str], canonical_info: list[dict] | None = None) -> None:
-    if len(active_monitors) <= 1:
+    if len(active_monitors) <= 1 or is_tam_pane():
         return
     if canonical_info is None:
         canonical_info = load_canonical_topology()
@@ -982,6 +1028,7 @@ def place_workspace(workspace: int, monitor: str) -> bool:
 
 
 def switch_mac(workspace: int, monitors: list[str], left_monitor: str, right_monitor: str) -> bool:
+    ensure_tam_pane_independent()
     if len(monitors) <= 1 or left_monitor == right_monitor:
         return dispatch_focus_workspace(workspace)
 
@@ -1045,6 +1092,8 @@ def switch_windows(
         if switched and intent is None:
             atomic_write_state("desktop-current", str(desktop) + "\n")
         return switched
+
+    ensure_tam_pane_independent()
 
     # Include absent canonical outputs: a surviving set's snapshot cannot
     # establish their completion. New connectors use the resolved slots.
@@ -1197,6 +1246,7 @@ def switch_desktop(
         elif mode == "mac":
             switched = switch_mac(number, monitors, left_monitor, right_monitor)
         else:
+            ensure_tam_pane_independent()
             switched = dispatch_focus_workspace(number)
             if switched:
                 atomic_write_state("desktop-current", str(number) + "\n")
@@ -1237,6 +1287,9 @@ def move_window(
 
     if silent:
         return
+
+    if mode != "windows":
+        ensure_tam_pane_independent()
 
     if mode == "windows" and monitors:
         if not switch_desktop(str(number), monitors, left_monitor, right_monitor, slots, topology_size,

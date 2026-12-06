@@ -1,0 +1,45 @@
+W24 DESKTOP MODES ON TAM-PANE
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: Gemini 4 Neon (Medium)
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Plan 67 from [redacted: private repository]."
+  Fred approved the implementation plan.
+
+DONE
+
+  - Fixed compositor_backend.py move-window dispatch on tam-pane to send
+    `dispatch tag move <ws>` instead of the invalid `dispatch window move_tag`.
+  - Added tam-pane `desktop-state` read and `desktop-cycle` mutation to
+    compositor_backend.py so desktop-mode helpers can inspect and align
+    tam-pane's native mode.
+  - Updated tam-desktop-mode-helper for tam-pane:
+    - load_monitors_lua() reads tamlinux/tam-pane/monitors.lua (`tp.monitor`)
+      first on tam-pane before falling back to hypr/monitors.lua.
+    - run_named() catches CompositorCommandError cleanly and
+      ensure_contiguous_layout() skips unsupported `monitor-rule` calls on
+      tam-pane.
+    - ensure_tam_pane_independent() ensures tam-pane is in O (independent)
+      mode before per-output tag placement, Mac/Omarchy switches, and split-set
+      realignment so native Set/Mirror mode does not override individual
+      output placement.
+  - Added staged headless end-to-end tests in
+    src/commands/tam-desktop-mode/tests/test_desktop_mode_headless.py covering
+    native Set/Mirror/Omarchy and single-output '-' modes, window occupancy and
+    title previews, status/indicator/preferences/monitors, dynamic monitor sets,
+    mixed scales, endpoint overrides, toggle/switch/move/move-silent/realign/
+    reconcile, and unused-output DPMS blanking/wake.
+  - Verified bash -n, py_compile, test_compositor.lua (21/21 pass),
+    tam-desktop-mode headless unittest (3/3 pass), and fred.monitor regression
+    suite (57/57 pass).
+
+HANDOFF
+
+  Desktop mode command parity and native Set/Mirror/Omarchy previews pass in
+  Develop. Observe multi-monitor mode switching, previews, and idle blanking
+  on physical hosts during fleet testing.

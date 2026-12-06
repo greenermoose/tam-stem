@@ -46,6 +46,21 @@ T("tam-pane rejects unsupported live monitor rules", function()
   H.eq(r.error, "CompositorCommandError")
 end)
 
+T("tam-pane desktop-cycle maps to desktop cycle IPC", function()
+  local r = call("_tam_pane_commands", { "desktop-cycle", H.NULL }, nil, "backend")
+  H.is_nil(r.error)
+  H.eq(r.ok, { "desktop cycle" })
+  local argv_r = call("argv_for", { "desktop-state", H.NULL }, nil, "backend")
+  H.is_nil(argv_r.error)
+  H.eq(argv_r.ok, { "tam-pane", "msg", "desktop" })
+  local mv_stay = call("_tam_pane_commands", { "move-window", { 7, false } }, nil, "backend")
+  H.is_nil(mv_stay.error)
+  H.eq(mv_stay.ok, { "dispatch tag move 7" })
+  local mv_follow = call("_tam_pane_commands", { "move-window", { 3, true } }, nil, "backend")
+  H.is_nil(mv_follow.error)
+  H.eq(mv_follow.ok, { "dispatch tag move 3", "dispatch tag view 3" })
+end)
+
 T("tam-pane monitor readback preserves disabled outputs", function()
   local lines = { "monitor\tname=DP-1\tenabled=0\tdpms=0",
     "monitor\tname=DP-2\tenabled=1\tdpms=0" }

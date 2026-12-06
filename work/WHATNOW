@@ -2,6 +2,13 @@ WHATNOW
 
 STATE
 
+  W24 fixes tam-desktop-mode and compositor_backend.py on tam-pane (`dispatch
+  tag move`, `desktop-state`/`desktop-cycle` IPC, `tam-pane/monitors.lua`
+  parsing, clean `monitor-rule` skip in reconcile, and independent-mode
+  alignment before per-output placement/realign) and adds a staged headless
+  proof (test_desktop_mode_headless.py). test_compositor.lua (21/21),
+  tam-desktop-mode headless unittest (3/3), and fred.monitor (57/57) pass.
+
   W23 adds verified DPMS power-cycle link retrain on tam-pane in
   fred-monitor-reset, installed-prefix command resolution in fred-monitor-state,
   tam-toggle-nightlight, and tam-brightness-display, available/unavailable
