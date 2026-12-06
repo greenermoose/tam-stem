@@ -104,6 +104,17 @@ class TamPanePreviewHeadlessTests(unittest.TestCase):
         cls.host_dir = cls.stage / "share" / "tamlinux" / "shell" / "host"
         cls.plugins_dir = cls.stage / "share" / "tamlinux" / "plugins"
 
+        # Configure tam-pane init.lua to include managed monitors.lua (matching session tam-pane.lua).
+        pane_cfg = cls.config_home / "tam-pane"
+        pane_cfg.mkdir(parents=True, exist_ok=True)
+        (pane_cfg / "init.lua").write_text(
+            'if tp.config_dir and tp.config_dir ~= "" then\n'
+            '  tp.include(tp.config_dir .. "/tamlinux/tam-pane/monitors.lua", true)\n'
+            '  tp.include(tp.config_dir .. "/tam-pane/extra.lua", true)\n'
+            'end\n',
+            encoding="utf-8",
+        )
+
         # Start headless tam-pane with 2 outputs.
         cls.pane_log = open(cls.root / "tam-pane.log", "w", encoding="utf-8")
         pane_env = {
@@ -160,9 +171,10 @@ class TamPanePreviewHeadlessTests(unittest.TestCase):
             env["TAMLINUX_BIN"] = str(bin_dir if bin_dir is not None else (self.stage / "bin"))
         return env
 
-    def read_monitors(self):
+    def read_monitors(self, ipc_sock=None):
+        sock = ipc_sock if ipc_sock is not None else self.ipc_sock
         res = subprocess.run(
-            [str(self.tam_pane), "msg", "-S", str(self.ipc_sock), "monitors"],
+            [str(self.tam_pane), "msg", "-S", str(sock), "monitors"],
             cwd=str(self.cwd),
             capture_output=True,
             text=True,
@@ -170,6 +182,20 @@ class TamPanePreviewHeadlessTests(unittest.TestCase):
             timeout=5,
         )
         return parse_tam_pane_monitors(res.stdout)
+
+    def monitors_lua_path(self):
+        return self.config_home / "tamlinux" / "tam-pane" / "monitors.lua"
+
+    def extra_lua_path(self):
+        return self.config_home / "tam-pane" / "extra.lua"
+
+    def profiles_path(self):
+        return self.state_home / "tamlinux" / "monitor" / "profiles.json"
+
+    def reset_extra_lua(self):
+        extra = self.extra_lua_path()
+        if extra.exists():
+            extra.unlink()
 
     def run_layout(self, args, payload=None, *, env=None):
         return subprocess.run(
@@ -179,7 +205,7 @@ class TamPanePreviewHeadlessTests(unittest.TestCase):
             capture_output=True,
             text=True,
             env=env if env is not None else self.base_env(),
-            timeout=15,
+            timeout=20,
             check=False,
         )
 
@@ -501,6 +527,351 @@ class TamPanePreviewHeadlessTests(unittest.TestCase):
                 dock_proc.kill()
                 dock_proc.wait(timeout=5)
             dock_log.close()
+
+    def test_06_explicit_revert_restores_layout_and_clears_transaction(self):
+        self.clear_transaction()
+        self.reset_extra_lua()
+        baseline = self.read_monitors()
+        monitors_lua = self.monitors_lua_path()
+        monitors_lua.parent.mkdir(parents=True, exist_ok=True)
+        original_lua = (
+            "-- user header\n"
+            "-- BEGIN fred.monitor managed displays\n"
+            "-- END fred.monitor managed displays\n"
+            "-- user footer\n"
+        )
+        monitors_lua.write_text(original_lua, encoding="utf-8")
+
+        proposed = [
+            {"name": "HEADLESS-1", "enabled": True, "width": 1280, "height": 720, "refreshRate": 60, "x": 0, "y": 0, "scale": 1.25, "transform": 1},
+            {"name": "HEADLESS-2", "enabled": True, "width": 800, "height": 600, "refreshRate": 60, "x": 576, "y": 20, "scale": 1.0, "transform": 0},
+        ]
+        res = self.run_layout(["preview"], proposed)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        preview_body = json.loads(res.stdout)
+        self.assertTrue(preview_body["ok"])
+        self.assertEqual(preview_body["seconds"], 15)
+        token = preview_body["token"]
+        self.assertNotEqual(self.read_monitors(), baseline)
+
+        st = self.run_layout(["status"])
+        self.assertEqual(st.returncode, 0, st.stdout + st.stderr)
+        st_body = json.loads(st.stdout)
+        self.assertTrue(st_body["pending"])
+        self.assertEqual(st_body["token"], token)
+
+        rev = self.run_layout(["revert", token])
+        self.assertEqual(rev.returncode, 0, rev.stdout + rev.stderr)
+        rev_body = json.loads(rev.stdout)
+        self.assertTrue(rev_body["ok"])
+        self.assertEqual(rev_body["action"], "revert")
+
+        self.assertEqual(self.read_monitors(), baseline)
+        self.assertFalse(self.transaction_file().exists())
+        self.assertEqual(monitors_lua.read_text(encoding="utf-8"), original_lua)
+        st_after = json.loads(self.run_layout(["status"]).stdout)
+        self.assertFalse(st_after["pending"])
+
+    def test_07_fifteen_second_timeout_automatically_reverts_layout(self):
+        self.clear_transaction()
+        self.reset_extra_lua()
+        baseline = self.read_monitors()
+
+        proposed = [
+            {"name": "HEADLESS-1", "enabled": True, "width": 1280, "height": 720, "refreshRate": 60, "x": 0, "y": 0, "scale": 1.5, "transform": 0},
+            {"name": "HEADLESS-2", "enabled": True, "width": 800, "height": 600, "refreshRate": 60, "x": 853, "y": 0, "scale": 1.0, "transform": 0},
+        ]
+        started = time.monotonic()
+        res = self.run_layout(["preview"], proposed)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        body = json.loads(res.stdout)
+        self.assertTrue(body["ok"])
+        self.assertEqual(body["seconds"], 15)
+        self.assertNotEqual(self.read_monitors(), baseline)
+
+        # Must still be on preview after 2 seconds (guard has not fired prematurely).
+        time.sleep(2.0)
+        self.assertTrue(self.transaction_file().exists())
+        self.assertNotEqual(self.read_monitors(), baseline)
+
+        # Wait for the real 15-second guard timer to revert and clear state.
+        deadline = started + 20.0
+        reverted = False
+        while time.monotonic() < deadline:
+            if not self.transaction_file().exists() and self.read_monitors() == baseline:
+                reverted = True
+                break
+            time.sleep(0.25)
+        elapsed = time.monotonic() - started
+        self.assertTrue(reverted, f"15s guard did not revert within {elapsed:.1f}s; mons={self.read_monitors()}")
+        self.assertGreaterEqual(elapsed, 14.0, f"guard reverted too early ({elapsed:.1f}s)")
+
+    def test_08_keep_persists_managed_block_reloads_and_preserves_surroundings_and_profiles(self):
+        self.clear_transaction()
+        self.reset_extra_lua()
+        monitors_lua = self.monitors_lua_path()
+        monitors_lua.parent.mkdir(parents=True, exist_ok=True)
+        prefix = "-- user prefix comment\nlocal keep_user_var = 42\n"
+        suffix = "\n-- user suffix comment\nassert(keep_user_var == 42)\n"
+        monitors_lua.write_text(
+            prefix
+            + "-- BEGIN fred.monitor managed displays\n"
+            + "-- old managed rule\n"
+            + "-- END fred.monitor managed displays"
+            + suffix,
+            encoding="utf-8",
+        )
+
+        # Save a named user profile before Keep to prove existing saved layouts survive.
+        save_prof = self.run_layout(["profile-save", "Desk"])
+        self.assertEqual(save_prof.returncode, 0, save_prof.stdout + save_prof.stderr)
+        self.assertTrue(json.loads(save_prof.stdout)["ok"])
+
+        proposed = [
+            {"name": "HEADLESS-1", "enabled": True, "width": 1280, "height": 720, "refreshRate": 59.95, "x": 0, "y": 0, "scale": 1.25, "transform": 1},
+            {"name": "HEADLESS-2", "enabled": True, "width": 1024, "height": 768, "refreshRate": 60, "x": 576, "y": 30, "scale": 1.0, "transform": 0},
+        ]
+        prev = self.run_layout(["preview"], proposed)
+        self.assertEqual(prev.returncode, 0, prev.stdout + prev.stderr)
+        token = json.loads(prev.stdout)["token"]
+
+        kept = self.run_layout(["keep", token])
+        self.assertEqual(kept.returncode, 0, kept.stdout + kept.stderr)
+        kept_body = json.loads(kept.stdout)
+        self.assertTrue(kept_body["ok"])
+        self.assertEqual(kept_body["action"], "keep")
+        self.assertEqual(kept_body["profileWarning"], "")
+        backup_path = Path(kept_body["backup"])
+        self.assertTrue(backup_path.is_file())
+        self.assertEqual(stat.S_IMODE(backup_path.stat().st_mode), 0o600)
+
+        # Verify only the managed block changed and surrounding Lua is preserved byte-for-byte.
+        updated = monitors_lua.read_text(encoding="utf-8")
+        self.assertTrue(updated.startswith(prefix + "-- BEGIN fred.monitor managed displays\n"))
+        self.assertTrue(updated.endswith("-- END fred.monitor managed displays" + suffix))
+        self.assertNotIn("-- old managed rule", updated)
+        self.assertIn('tp.monitor({ output = "HEADLESS-1", mode = "1280x720@59.95", position = { 0, 0 }, scale = 1.25, transform = 1 })', updated)
+        self.assertIn('tp.monitor({ output = "HEADLESS-2", mode = "1024x768@60", position = { 576, 30 }, scale = 1, transform = 0 })', updated)
+
+        # Verify live layout after tam-pane reload matches proposed.
+        mons = self.read_monitors()
+        self.assertEqual((mons["HEADLESS-1"]["width"], mons["HEADLESS-1"]["height"]), (1280, 720))
+        self.assertEqual((mons["HEADLESS-1"]["x"], mons["HEADLESS-1"]["y"]), (0, 0))
+        self.assertAlmostEqual(mons["HEADLESS-1"]["scale"], 1.25, places=2)
+        self.assertEqual(mons["HEADLESS-1"]["transform"], 1)
+        self.assertEqual((mons["HEADLESS-2"]["width"], mons["HEADLESS-2"]["height"]), (1024, 768))
+        self.assertEqual((mons["HEADLESS-2"]["x"], mons["HEADLESS-2"]["y"]), (576, 30))
+
+        # Verify transaction cleared and profiles preserved + automatic profiles recorded.
+        self.assertFalse(self.transaction_file().exists())
+        listing = json.loads(self.run_layout(["profile-list"]).stdout)
+        ids = [item["id"] for item in listing["profiles"]]
+        self.assertIn("user:Default", ids)
+        self.assertIn("user:Desk", ids)
+        self.assertIn("automatic:previous", ids)
+        self.assertIn("automatic:last-saved", ids)
+
+    def test_09_persistence_and_reload_failure_rollback_and_retry_after_failure(self):
+        self.clear_transaction()
+        self.reset_extra_lua()
+        baseline = self.read_monitors()
+        monitors_lua = self.monitors_lua_path()
+        monitors_lua.parent.mkdir(parents=True, exist_ok=True)
+        profiles_before = self.profiles_path().read_text(encoding="utf-8") if self.profiles_path().exists() else None
+
+        proposed = [
+            {"name": "HEADLESS-1", "enabled": True, "width": 1024, "height": 768, "refreshRate": 60, "x": 0, "y": 0, "scale": 1.0, "transform": 0},
+            {"name": "HEADLESS-2", "enabled": True, "width": 800, "height": 600, "refreshRate": 60, "x": 1024, "y": 0, "scale": 1.0, "transform": 0},
+        ]
+
+        # Subcase A: persistence failure (missing managed block markers).
+        broken_monitors = "-- no managed block here\n"
+        monitors_lua.write_text(broken_monitors, encoding="utf-8")
+        prev = self.run_layout(["preview"], proposed)
+        self.assertEqual(prev.returncode, 0, prev.stdout + prev.stderr)
+        token = json.loads(prev.stdout)["token"]
+
+        fail_persist = self.run_layout(["keep", token])
+        self.assertNotEqual(fail_persist.returncode, 0)
+        body = json.loads(fail_persist.stdout)
+        self.assertFalse(body["ok"])
+        self.assertIn("restored previous layout", body["error"])
+        self.assertEqual(monitors_lua.read_text(encoding="utf-8"), broken_monitors)
+        self.assertEqual(self.read_monitors(), baseline)
+        self.assertFalse(self.transaction_file().exists())
+
+        # Subcase B: reload failure (syntax error in included extra.lua) rolls back monitors.lua and live layout.
+        good_before = (
+            "-- keep me before\n"
+            "-- BEGIN fred.monitor managed displays\n"
+            "-- previous block\n"
+            "-- END fred.monitor managed displays\n"
+            "-- keep me after\n"
+        )
+        monitors_lua.write_text(good_before, encoding="utf-8")
+        self.extra_lua_path().write_text("this is invalid lua syntax !!!\n", encoding="utf-8")
+
+        prev2 = self.run_layout(["preview"], proposed)
+        self.assertEqual(prev2.returncode, 0, prev2.stdout + prev2.stderr)
+        token2 = json.loads(prev2.stdout)["token"]
+
+        fail_reload = self.run_layout(["keep", token2])
+        self.assertNotEqual(fail_reload.returncode, 0)
+        body2 = json.loads(fail_reload.stdout)
+        self.assertFalse(body2["ok"])
+        self.assertIn("save verification failed", body2["error"])
+        self.assertEqual(monitors_lua.read_text(encoding="utf-8"), good_before)
+        self.assertEqual(self.read_monitors(), baseline)
+        self.assertFalse(self.transaction_file().exists())
+        if profiles_before is not None:
+            self.assertEqual(self.profiles_path().read_text(encoding="utf-8"), profiles_before)
+
+        # Subcase C: fix failure condition and retry preview + keep immediately.
+        self.reset_extra_lua()
+        prev3 = self.run_layout(["preview"], proposed)
+        self.assertEqual(prev3.returncode, 0, prev3.stdout + prev3.stderr)
+        token3 = json.loads(prev3.stdout)["token"]
+
+        retry_keep = self.run_layout(["keep", token3])
+        self.assertEqual(retry_keep.returncode, 0, retry_keep.stdout + retry_keep.stderr)
+        self.assertTrue(json.loads(retry_keep.stdout)["ok"])
+        updated = monitors_lua.read_text(encoding="utf-8")
+        self.assertTrue(updated.startswith("-- keep me before\n-- BEGIN fred.monitor managed displays\n"))
+        self.assertTrue(updated.endswith("-- END fred.monitor managed displays\n-- keep me after\n"))
+        self.assertIn('output = "HEADLESS-2", mode = "800x600@60", position = { 1024, 0 }', updated)
+        mons = self.read_monitors()
+        self.assertEqual((mons["HEADLESS-2"]["width"], mons["HEADLESS-2"]["height"]), (800, 600))
+        self.assertEqual((mons["HEADLESS-2"]["x"], mons["HEADLESS-2"]["y"]), (1024, 0))
+        self.assertFalse(self.transaction_file().exists())
+
+    def _run_disconnect_case(self, action):
+        self.clear_transaction()
+        self.reset_extra_lua()
+        baseline_2 = self.read_monitors()
+
+        monitors_lua = self.monitors_lua_path()
+        monitors_lua.parent.mkdir(parents=True, exist_ok=True)
+        original_lua = (
+            "-- disconnect prefix\n"
+            "-- BEGIN fred.monitor managed displays\n"
+            "-- END fred.monitor managed displays\n"
+            "-- disconnect suffix\n"
+        )
+        monitors_lua.write_text(original_lua, encoding="utf-8")
+
+        proposed_2 = [
+            {"name": "HEADLESS-1", "enabled": True, "width": 1280, "height": 720, "refreshRate": 60, "x": 0, "y": 40, "scale": 1.25, "transform": 1},
+            {"name": "HEADLESS-2", "enabled": True, "width": 800, "height": 600, "refreshRate": 60, "x": 576, "y": 0, "scale": 1.0, "transform": 0},
+        ]
+        prev = self.run_layout(["preview"], proposed_2)
+        self.assertEqual(prev.returncode, 0, prev.stdout + prev.stderr)
+        token = json.loads(prev.stdout)["token"]
+
+        # Simulate HEADLESS-2 disconnecting mid-preview by pointing the session
+        # at a real 1-output headless tam-pane holding HEADLESS-1's preview state.
+        existing_sockets = {p.name for p in self.run_dir.glob("wayland-*")}
+        disc_log = open(self.root / f"disconnect-tam-pane-{action}.log", "w", encoding="utf-8")
+        disc_env = {
+            "HOME": str(self.home),
+            "PATH": "/usr/bin",
+            "XDG_RUNTIME_DIR": str(self.run_dir),
+            "XDG_CONFIG_HOME": str(self.config_home),
+            "XDG_STATE_HOME": str(self.state_home),
+            "WLR_BACKENDS": "headless",
+            "WLR_RENDERER": "pixman",
+            "WLR_HEADLESS_OUTPUTS": "1",
+        }
+        disc_proc = subprocess.Popen(
+            [str(self.tam_pane)],
+            cwd=str(self.cwd),
+            env=disc_env,
+            stdout=disc_log,
+            stderr=subprocess.STDOUT,
+        )
+        try:
+            disc_wl = None
+            disc_ipc = None
+            deadline = time.monotonic() + 5.0
+            while time.monotonic() < deadline:
+                for cand in sorted(self.run_dir.glob("wayland-*")):
+                    if cand.name not in existing_sockets and not cand.name.endswith(".lock"):
+                        ipc = self.run_dir / "tam-pane" / f"{cand.name}.sock"
+                        if ipc.exists():
+                            disc_wl = cand.name
+                            disc_ipc = ipc
+                            break
+                if disc_ipc is not None:
+                    break
+                time.sleep(0.05)
+            self.assertIsNotNone(
+                disc_ipc,
+                f"1-output headless tam-pane did not start; log:\n{(self.root / f'disconnect-tam-pane-{action}.log').read_text()}",
+            )
+
+            # Put HEADLESS-1 on the previewed layout in the 1-output compositor.
+            set_prev = subprocess.run(
+                [str(self.tam_pane_output), "HEADLESS-1,1,1280,720,60000,0,40,1.25,1"],
+                cwd=str(self.cwd),
+                env={"XDG_RUNTIME_DIR": str(self.run_dir), "WAYLAND_DISPLAY": disc_wl},
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=5,
+            )
+            self.assertEqual(set_prev.returncode, 0)
+
+            layout_env = self.base_env()
+            layout_env["WAYLAND_DISPLAY"] = disc_wl
+            layout_env["TAM_PANE_SOCKET"] = str(disc_ipc)
+
+            res = self.run_layout([action, token], env=layout_env)
+            body = json.loads(res.stdout)
+            if action == "revert":
+                self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+                self.assertTrue(body["ok"])
+                self.assertEqual(body["action"], "revert")
+            else:
+                self.assertNotEqual(res.returncode, 0, res.stdout + res.stderr)
+                self.assertFalse(body["ok"])
+                self.assertIn("connected outputs changed", body["error"])
+
+            # Surviving HEADLESS-1 must be restored to its exact pre-preview state, config untouched, tx cleared.
+            after = self.read_monitors(disc_ipc)
+            self.assertEqual(set(after.keys()), {"HEADLESS-1"})
+            self.assertEqual(after["HEADLESS-1"]["width"], baseline_2["HEADLESS-1"]["width"])
+            self.assertEqual(after["HEADLESS-1"]["height"], baseline_2["HEADLESS-1"]["height"])
+            self.assertEqual(after["HEADLESS-1"]["x"], baseline_2["HEADLESS-1"]["x"])
+            self.assertEqual(after["HEADLESS-1"]["y"], baseline_2["HEADLESS-1"]["y"])
+            self.assertAlmostEqual(after["HEADLESS-1"]["scale"], baseline_2["HEADLESS-1"]["scale"], places=2)
+            self.assertEqual(after["HEADLESS-1"]["transform"], baseline_2["HEADLESS-1"]["transform"])
+            self.assertEqual(monitors_lua.read_text(encoding="utf-8"), original_lua)
+            self.assertFalse(self.transaction_file().exists())
+        finally:
+            disc_proc.terminate()
+            try:
+                disc_proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                disc_proc.kill()
+                disc_proc.wait(timeout=5)
+            disc_log.close()
+            # Restore primary 2-output compositor back to baseline for any following test.
+            subprocess.run(
+                [
+                    str(self.tam_pane_output),
+                    f"HEADLESS-1,1,{baseline_2['HEADLESS-1']['width']},{baseline_2['HEADLESS-1']['height']},{baseline_2['HEADLESS-1']['refresh'] or 60000},{baseline_2['HEADLESS-1']['x']},{baseline_2['HEADLESS-1']['y']},{baseline_2['HEADLESS-1']['scale']},{baseline_2['HEADLESS-1']['transform']}",
+                    f"HEADLESS-2,1,{baseline_2['HEADLESS-2']['width']},{baseline_2['HEADLESS-2']['height']},{baseline_2['HEADLESS-2']['refresh'] or 60000},{baseline_2['HEADLESS-2']['x']},{baseline_2['HEADLESS-2']['y']},{baseline_2['HEADLESS-2']['scale']},{baseline_2['HEADLESS-2']['transform']}",
+                ],
+                cwd=str(self.cwd),
+                env={"XDG_RUNTIME_DIR": str(self.run_dir), "WAYLAND_DISPLAY": "wayland-0"},
+                capture_output=True,
+                text=True,
+                check=False,
+                timeout=5,
+            )
+
+    def test_10_output_disconnect_during_preview_revert_and_keep(self):
+        self._run_disconnect_case("revert")
+        self._run_disconnect_case("keep")
 
 
 if __name__ == "__main__":

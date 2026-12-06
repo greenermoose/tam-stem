@@ -2,6 +2,11 @@ WHATNOW
 
 STATE
 
+  W22 proves explicit Keep and Revert, the 15-second automatic revert timeout,
+  output disconnect during preview, managed-block monitors.lua persistence and
+  reload verification, surrounding config and saved profile preservation, and
+  persistence/reload failure rollback with clean retry headlessly on tam-pane.
+
   W21 connects fred-monitor-layout preview and restoration on tam-pane to the
   installed tam-pane-output client in one protocol transaction, preserves
   recovery state on restoration failure, and proves multi-output preview,

@@ -1,0 +1,38 @@
+W22 MONITOR KEEP AND REVERT
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: Gemini 4 Neon (Medium)
+Authorship: AI-assisted
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Plan 67 from [redacted: private repository]."
+  Fred approved the implementation plan.
+
+DONE
+
+  - Added connected-output reconciliation (reconcile_restoration_layout and
+    restore_layout) in fred-monitor-layout so explicit Revert, the 15-second
+    guard timeout, and Keep rollback restore surviving displays when an output
+    disconnects during preview, while keeping at least one display enabled.
+  - Hardened persist_layout and atomic_restore against descriptor and temp-file
+    leaks, avoided creating monitors.lua before validation/backup, and updated
+    keep() to reject disconnected topologies before writing monitors.lua and
+    to restore both monitors.lua and live layout on persistence or reload
+    verification failure (clearing layout-transaction.json on verified rollback
+    so retries succeed immediately, or preserving it on restoration failure).
+  - Added unit tests in test_layout.py and headless tam-pane proofs in
+    test_tam_pane_preview_headless.py covering explicit Revert, the real
+    15-second automatic timeout, output disconnect during preview (Revert and
+    Keep), managed-block monitors.lua persistence and reload verification with
+    surrounding config and saved profile preservation, and persistence/reload
+    failure rollback followed by a clean retry.
+  - Verified test_compositor.lua (20/20 pass) and fred.monitor unittest
+    discover (49/49 pass).
+
+HANDOFF
+
+  Exercise monitor actions (identify, DPMS/wake, DDC brightness, link retrain)
+  and staged Monitors + Display command checks next.

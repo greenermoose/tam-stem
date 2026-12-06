@@ -350,6 +350,60 @@ def apply_and_verify(layout, label="layout"):
         raise LayoutError(f"{label} readback does not match requested layout")
 
 
+def reconcile_restoration_layout(before, current):
+    before_by_name = {item["name"]: item for item in before}
+    reconciled = []
+    for cur in current:
+        prior = before_by_name.get(cur["name"])
+        reconciled.append(dict(prior) if prior is not None else dict(cur))
+    if reconciled and not any(item["enabled"] for item in reconciled):
+        first = dict(reconciled[0])
+        cur_first = current[0]
+        first["enabled"] = True
+        if int(first["width"]) < 320 or int(first["height"]) < 200 or float(first["refreshRate"]) < 20:
+            first["width"] = cur_first["width"]
+            first["height"] = cur_first["height"]
+            first["refreshRate"] = cur_first["refreshRate"]
+            first["scale"] = cur_first["scale"]
+            first["transform"] = cur_first["transform"]
+        reconciled[0] = first
+    return validate_layout(reconciled)
+
+
+def restore_layout(before, current=None):
+    if not live_actions():
+        apply_and_verify(before, "restoration")
+        return
+    if current is not None:
+        before_names = {item["name"] for item in before}
+        current_names = {item["name"] for item in current}
+        if before_names != current_names:
+            apply_and_verify(reconcile_restoration_layout(before, current), "restoration")
+            return
+    try:
+        apply_layout(before)
+    except LayoutError:
+        try:
+            live_current = capture_layout()
+        except LayoutError:
+            live_current = None
+        if live_current is not None:
+            before_names = {item["name"] for item in before}
+            current_names = {item["name"] for item in live_current}
+            if before_names != current_names:
+                apply_and_verify(reconcile_restoration_layout(before, live_current), "restoration")
+                return
+        raise
+    actual = capture_layout()
+    if not layouts_match(before, actual):
+        before_names = {item["name"] for item in before}
+        actual_names = {item["name"] for item in actual}
+        if before_names != actual_names:
+            apply_and_verify(reconcile_restoration_layout(before, actual), "restoration")
+            return
+        raise LayoutError("restoration readback does not match requested layout")
+
+
 def runtime_directory():
     base = os.environ.get("XDG_RUNTIME_DIR", "")
     if not base or not os.path.isabs(base):
@@ -447,40 +501,72 @@ def persist_layout(layout):
         if not home or not os.path.isabs(home):
             raise LayoutError("configuration home is unavailable")
         config_home = os.path.join(home, ".config")
+    created = False
     if using_tam_pane():
         requested = Path(config_home) / "tamlinux" / "tam-pane" / "monitors.lua"
-        if not requested.exists():
+        if not os.path.lexists(requested):
+            created = True
             requested.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            requested.write_text(f"{START_MARKER}\n{END_MARKER}\n", encoding="utf-8")
     else:
         requested = Path(config_home) / "tamlinux" / "hypr" / "monitors.lua"
+    dir_fd = None
+    temporary = None
     try:
-        target = requested.resolve(strict=True)
-        directory = target.parent
-        dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-        file_fd = os.open(target.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
-        info = os.fstat(file_fd)
-        if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > MAX_OUTPUT:
-            raise LayoutError("monitors.lua is not a safe regular file")
-        with os.fdopen(file_fd, "r", encoding="utf-8") as handle:
-            current = handle.read(MAX_OUTPUT + 1)
-        updated = replace_managed_block(current, layout)
-        previous_bytes = current.encode("utf-8")
-        backup = create_backup(previous_bytes)
+        if created:
+            directory = requested.parent.resolve(strict=True)
+            target = directory / requested.name
+            dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            current = f"{START_MARKER}\n{END_MARKER}\n"
+            previous_bytes = None
+            previous_mode = 0o600
+            updated = replace_managed_block(current, layout)
+            backup = create_backup(current.encode("utf-8"))
+        else:
+            target = requested.resolve(strict=True)
+            directory = target.parent
+            dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+            file_fd = os.open(target.name, os.O_RDONLY | os.O_NOFOLLOW, dir_fd=dir_fd)
+            try:
+                info = os.fstat(file_fd)
+                if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > MAX_OUTPUT:
+                    raise LayoutError("monitors.lua is not a safe regular file")
+                with os.fdopen(file_fd, "r", encoding="utf-8") as handle:
+                    file_fd = None
+                    current = handle.read(MAX_OUTPUT + 1)
+            finally:
+                if file_fd is not None:
+                    os.close(file_fd)
+            previous_bytes = current.encode("utf-8")
+            previous_mode = stat.S_IMODE(info.st_mode)
+            updated = replace_managed_block(current, layout)
+            backup = create_backup(previous_bytes)
         temporary = f".monitors.lua.{secrets.token_hex(8)}.tmp"
-        out_fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, stat.S_IMODE(info.st_mode), dir_fd=dir_fd)
-        with os.fdopen(out_fd, "w", encoding="utf-8") as handle:
-            handle.write(updated)
-            handle.flush()
-            os.fsync(handle.fileno())
+        out_fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, previous_mode, dir_fd=dir_fd)
+        try:
+            with os.fdopen(out_fd, "w", encoding="utf-8") as handle:
+                out_fd = None
+                handle.write(updated)
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            if out_fd is not None:
+                os.close(out_fd)
         os.rename(temporary, target.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        temporary = None
         os.fsync(dir_fd)
-        os.close(dir_fd)
-        return target, previous_bytes, stat.S_IMODE(info.st_mode), backup
+        return target, previous_bytes, previous_mode, backup
     except LayoutError:
         raise
     except (OSError, UnicodeError) as error:
         raise LayoutError(f"could not persist monitors.lua: {error}")
+    finally:
+        if dir_fd is not None:
+            if temporary is not None:
+                try:
+                    os.unlink(temporary, dir_fd=dir_fd)
+                except OSError:
+                    pass
+            os.close(dir_fd)
 
 
 def private_state_directory():
@@ -688,15 +774,36 @@ def create_backup(data):
 def atomic_restore(target, data, mode):
     directory = target.parent
     dir_fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
-    temporary = f".monitors.lua.restore.{secrets.token_hex(8)}.tmp"
-    fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=dir_fd)
-    with os.fdopen(fd, "wb") as handle:
-        handle.write(data)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.rename(temporary, target.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
-    os.fsync(dir_fd)
-    os.close(dir_fd)
+    temporary = None
+    try:
+        if data is None:
+            try:
+                os.unlink(target.name, dir_fd=dir_fd)
+                os.fsync(dir_fd)
+            except FileNotFoundError:
+                pass
+            return
+        temporary = f".monitors.lua.restore.{secrets.token_hex(8)}.tmp"
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, mode, dir_fd=dir_fd)
+        try:
+            with os.fdopen(fd, "wb") as handle:
+                fd = None
+                handle.write(data)
+                handle.flush()
+                os.fsync(handle.fileno())
+        finally:
+            if fd is not None:
+                os.close(fd)
+        os.rename(temporary, target.name, src_dir_fd=dir_fd, dst_dir_fd=dir_fd)
+        temporary = None
+        os.fsync(dir_fd)
+    finally:
+        if temporary is not None:
+            try:
+                os.unlink(temporary, dir_fd=dir_fd)
+            except OSError:
+                pass
+        os.close(dir_fd)
 
 
 def reload_and_verify(layout):
@@ -765,7 +872,7 @@ def preview():
     def operation(dir_fd):
         existing = read_json_at(dir_fd, STATE_FILE)
         if existing:
-            apply_and_verify(validate_layout(existing.get("before")), "restoration")
+            restore_layout(validate_layout(existing.get("before")))
             clear_state(dir_fd)
         before = capture_layout()
         token = secrets.token_urlsafe(18)
@@ -781,7 +888,7 @@ def preview():
             apply_and_verify(proposed, "preview")
         except LayoutError as preview_error:
             try:
-                apply_and_verify(before, "restoration")
+                restore_layout(before)
             except LayoutError as restore_error:
                 raise LayoutError(
                     f"{preview_error}; restoration failed (recovery state preserved): {restore_error}"
@@ -798,21 +905,49 @@ def keep(token):
         state = read_json_at(dir_fd, STATE_FILE)
         if not state or not secrets.compare_digest(str(state.get("token", "")), token):
             raise LayoutError("preview transaction not found")
+        before = validate_layout(state.get("before"))
         proposed = validate_layout(state.get("proposed"))
-        target, previous_bytes, previous_mode, backup = persist_layout(proposed)
+        if live_actions():
+            actual = capture_layout()
+            if {item["name"] for item in actual} != {item["name"] for item in proposed}:
+                try:
+                    restore_layout(before, current=actual)
+                except LayoutError as restore_error:
+                    raise LayoutError(
+                        f"connected outputs changed during preview; restoration failed (recovery state preserved): {restore_error}"
+                    ) from restore_error
+                clear_state(dir_fd)
+                raise LayoutError("connected outputs changed during preview; restored remaining displays")
+        try:
+            target, previous_bytes, previous_mode, backup = persist_layout(proposed)
+        except LayoutError as persist_error:
+            try:
+                restore_layout(before)
+            except LayoutError as restore_error:
+                raise LayoutError(
+                    f"{persist_error}; restoration failed (recovery state preserved): {restore_error}"
+                ) from restore_error
+            clear_state(dir_fd)
+            raise LayoutError(f"could not save layout; restored previous layout: {persist_error}") from persist_error
         try:
             reload_and_verify(proposed)
         except (LayoutError, subprocess.SubprocessError, OSError) as error:
             atomic_restore(target, previous_bytes, previous_mode)
             try:
                 command_text("reload")
-                apply_layout(validate_layout(state.get("before")))
             except Exception:
                 pass
+            try:
+                restore_layout(before)
+            except LayoutError as restore_error:
+                raise LayoutError(
+                    f"save verification failed; restored config {backup}, but live restoration failed (recovery state preserved): {restore_error}"
+                ) from restore_error
+            clear_state(dir_fd)
             raise LayoutError(f"save verification failed; restored {backup}: {error}")
         profile_warning = ""
         try:
-            remember_automatic_profiles(state.get("before"), proposed)
+            remember_automatic_profiles(before, proposed)
         except (LayoutError, OSError, ValueError) as error:
             profile_warning = str(error)
         clear_state(dir_fd)
@@ -828,7 +963,7 @@ def revert(token, quiet=False):
             if not quiet:
                 raise LayoutError("preview transaction not found")
             return
-        apply_and_verify(validate_layout(state.get("before")), "restoration")
+        restore_layout(validate_layout(state.get("before")))
         clear_state(dir_fd)
         if not quiet:
             emit(True, action="revert")

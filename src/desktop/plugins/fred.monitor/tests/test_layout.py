@@ -340,6 +340,113 @@ class LayoutTests(unittest.TestCase):
         with self.assertRaises(LAYOUT.LayoutError):
             LAYOUT.validate_profile_name("x" * (LAYOUT.MAX_PROFILE_NAME + 1))
 
+    def test_tam_pane_lua_rule_formats_enabled_and_disabled(self):
+        validated = LAYOUT.validate_layout([
+            dict(SAMPLE[1], transform=2),
+            dict(SAMPLE[0], enabled=False, width=0, height=0, refreshRate=0),
+        ])
+        with mock.patch.dict(
+            os.environ,
+            {"TAM_PANE_SOCKET": "/run/user/1000/tam-pane/wayland-0.sock", "HYPRLAND_INSTANCE_SIGNATURE": ""},
+            clear=False,
+        ):
+            self.assertEqual(
+                LAYOUT.lua_rule(validated[0]),
+                'tp.monitor({ output = "DP-1", mode = "2560x1440@59.951", position = { 1280, 0 }, scale = 1, transform = 2 })',
+            )
+            self.assertEqual(
+                LAYOUT.lua_rule(validated[1]),
+                'tp.monitor({ output = "DP-2", disabled = true })',
+            )
+
+    def test_reconcile_restoration_layout_drops_disconnected_and_keeps_one_enabled(self):
+        before = LAYOUT.validate_layout([
+            dict(SAMPLE[0], enabled=False, width=0, height=0, refreshRate=0),
+            dict(SAMPLE[1], enabled=True),
+        ])
+        current_remaining = LAYOUT.validate_layout([
+            dict(SAMPLE[0], enabled=True, width=1280, height=720, refreshRate=60, x=0, y=0, scale=1, transform=0),
+        ])
+        reconciled = LAYOUT.reconcile_restoration_layout(before, current_remaining)
+        self.assertEqual(len(reconciled), 1)
+        self.assertEqual(reconciled[0]["name"], "DP-2")
+        self.assertTrue(reconciled[0]["enabled"])
+        self.assertEqual((reconciled[0]["width"], reconciled[0]["height"]), (1280, 720))
+
+    def test_keep_rejects_disconnect_without_writing_config_and_restores_surviving(self):
+        before = LAYOUT.validate_layout(SAMPLE[:2])
+        proposed = [dict(item, x=item["x"] + 20) for item in before]
+        surviving = [dict(proposed[0])]
+        expected_restore = [dict(before[0])]
+        state = {"token": "tok-disc", "before": before, "proposed": proposed, "deadline": 0}
+        with mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=state), \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "capture_layout", side_effect=[surviving, expected_restore]), \
+             mock.patch.object(LAYOUT, "persist_layout") as persist, \
+             mock.patch.object(LAYOUT, "apply_layout") as apply, \
+             mock.patch.object(LAYOUT, "clear_state") as clear:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "connected outputs changed"):
+                LAYOUT.keep("tok-disc")
+            persist.assert_not_called()
+            apply.assert_called_once_with(expected_restore)
+            clear.assert_called_once_with(1)
+
+    def test_keep_restores_live_layout_when_persist_fails(self):
+        before = LAYOUT.validate_layout(SAMPLE[:2])
+        proposed = [dict(item, x=item["x"] + 20) for item in before]
+        state = {"token": "tok-pfail", "before": before, "proposed": proposed, "deadline": 0}
+        with mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=state), \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "capture_layout", side_effect=[proposed, before]), \
+             mock.patch.object(LAYOUT, "persist_layout", side_effect=LAYOUT.LayoutError("missing block")), \
+             mock.patch.object(LAYOUT, "apply_layout") as apply, \
+             mock.patch.object(LAYOUT, "clear_state") as clear:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "restored previous layout"):
+                LAYOUT.keep("tok-pfail")
+            apply.assert_called_once_with(before)
+            clear.assert_called_once_with(1)
+
+    def test_keep_reload_failure_restores_config_and_live_layout_or_preserves_state(self):
+        before = LAYOUT.validate_layout(SAMPLE[:2])
+        proposed = [dict(item, x=item["x"] + 20) for item in before]
+        state = {"token": "tok-rfail", "before": before, "proposed": proposed, "deadline": 0}
+        target = pathlib.Path("/tmp/monitors.lua")
+        # Verified live rollback clears transaction state.
+        with mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=state), \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "capture_layout", side_effect=[proposed, before]), \
+             mock.patch.object(LAYOUT, "persist_layout", return_value=(target, b"old", 0o600, "/tmp/b.lua")), \
+             mock.patch.object(LAYOUT, "reload_and_verify", side_effect=LAYOUT.LayoutError("bad lua")), \
+             mock.patch.object(LAYOUT, "atomic_restore") as restore_file, \
+             mock.patch.object(LAYOUT, "command_text") as cmd, \
+             mock.patch.object(LAYOUT, "apply_layout") as apply, \
+             mock.patch.object(LAYOUT, "clear_state") as clear:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "save verification failed"):
+                LAYOUT.keep("tok-rfail")
+            restore_file.assert_called_once_with(target, b"old", 0o600)
+            cmd.assert_called_once_with("reload")
+            apply.assert_called_once_with(before)
+            clear.assert_called_once_with(1)
+
+        # Failed live rollback preserves transaction state.
+        with mock.patch.object(LAYOUT, "with_transaction", side_effect=lambda fn: fn(1)), \
+             mock.patch.object(LAYOUT, "read_json_at", return_value=state), \
+             mock.patch.object(LAYOUT, "live_actions", return_value=True), \
+             mock.patch.object(LAYOUT, "capture_layout", return_value=proposed), \
+             mock.patch.object(LAYOUT, "persist_layout", return_value=(target, b"old", 0o600, "/tmp/b.lua")), \
+             mock.patch.object(LAYOUT, "reload_and_verify", side_effect=LAYOUT.LayoutError("bad lua")), \
+             mock.patch.object(LAYOUT, "atomic_restore") as restore_file, \
+             mock.patch.object(LAYOUT, "command_text"), \
+             mock.patch.object(LAYOUT, "apply_layout", side_effect=LAYOUT.LayoutError("ipc down")), \
+             mock.patch.object(LAYOUT, "clear_state") as clear:
+            with self.assertRaisesRegex(LAYOUT.LayoutError, "recovery state preserved"):
+                LAYOUT.keep("tok-rfail")
+            restore_file.assert_called_once_with(target, b"old", 0o600)
+            clear.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
