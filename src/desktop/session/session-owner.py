@@ -9,6 +9,10 @@ import time
 
 TARGET = "tam-pane-session.target"
 SCOPE = "tam-pane-session.scope"
+# tam-pane and the programs it starts write their messages to stderr. Through
+# systemd-cat they reach the journal with a timestamp and libtam's priority
+# prefixes, instead of the console behind the desktop where nothing keeps them.
+JOURNAL = ("/usr/bin/systemd-cat", "--identifier=tam-pane", "--level-prefix=true", "--")
 SYSTEMCTL = ("/usr/bin/systemctl", "--user")
 SESSION_ENV = (
     "WAYLAND_DISPLAY", "TAM_PANE_SOCKET", "DISPLAY", "TAMLINUX_SESSION",
@@ -83,7 +87,7 @@ def run(argv):
             child = subprocess.Popen((
                 "/usr/bin/systemd-run", "--user", "--scope", "--quiet", "--collect",
                 "--slice=session.slice", f"--unit={SCOPE}",
-                f"--property=PartOf={TARGET}", "--", *argv,
+                f"--property=PartOf={TARGET}", "--", *JOURNAL, *argv,
             ))
             deadline = time.monotonic() + 30
             active = False

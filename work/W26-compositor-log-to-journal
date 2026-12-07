@@ -1,0 +1,30 @@
+W26 COMPOSITOR LOG TO JOURNAL
+
+Date: 2026-12-06
+AI harness: Claude Code 2.1.337
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Please instrument tam-pane and whatever other programs you
+  think might be able to catch this bug. It has happened twice now."
+
+DONE
+
+  - 0.2.7: session-owner.py starts tam-pane through systemd-cat
+    (identifier tam-pane, level prefixes on) inside the same scope.
+    Before, tam-pane and the programs it starts wrote to the VT behind
+    the desktop, so their messages had no time and were soon lost.
+    libtam already prints journal priorities when JOURNAL_STREAM
+    matches stderr, which systemd-cat sets.
+  - New test in test_session_launcher.lua checks the exact command line.
+    The file passed (9 tests).
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Takes effect at the next graphical login with an installed build.
+    Children's stderr goes to the journal too; watch its volume.

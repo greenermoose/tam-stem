@@ -2,6 +2,10 @@ WHATNOW
 
 STATE
 
+  W26 (0.2.7) starts tam-pane through systemd-cat so its messages and
+  its children's reach the journal (tam-pane B13). Takes effect at the
+  next graphical login with an installed build.
+
   W25 rewrites compositor_backend.py and compositor_commands.py into LuaJIT
   modules/CLI (src/desktop/shell/host/compositor_backend.lua and
   compositor_commands.lua), migrates fred-monitor-reset, tam-desktop-mode,

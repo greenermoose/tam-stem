@@ -63,6 +63,35 @@ finally:
   H.eq(out.calls[4], { "/usr/bin/systemctl", "--user", "start", "tam-pane-session.target" })
 end)
 
+T("run sends the compositor's messages to the journal", function()
+  local out = run([==[
+import os as _os, tempfile
+saved = dict(_os.environ)
+try:
+    _os.environ["XDG_RUNTIME_DIR"] = tempfile.mkdtemp()
+    with patch.object(owner.subprocess, "run") as run_mock, \
+         patch.object(owner.subprocess, "Popen") as popen_mock, \
+         patch.object(owner, "initialize"), patch.object(owner, "clear_environment"):
+        run_mock.return_value.returncode = 0
+        popen_mock.return_value.poll.return_value = 0
+        popen_mock.return_value.returncode = 0
+        owner.run(["/usr/bin/tam-pane", "-c", "/cfg/tam-pane.lua"])
+        argv = [str(x) for x in popen_mock.call_args.args[0]]
+    emit({"argv": argv})
+finally:
+    _os.environ.clear()
+    _os.environ.update(saved)
+]==])
+  local tail = {}
+  local seen = false
+  for _, v in ipairs(out.argv) do
+    if seen then tail[#tail + 1] = v end
+    if v == "--" and not seen then seen = true end
+  end
+  H.eq(tail, { "/usr/bin/systemd-cat", "--identifier=tam-pane", "--level-prefix=true", "--",
+    "/usr/bin/tam-pane", "-c", "/cfg/tam-pane.lua" })
+end)
+
 T("ready refuses missing socket without changing user manager", function()
   local out = run([==[
 import os as _os
