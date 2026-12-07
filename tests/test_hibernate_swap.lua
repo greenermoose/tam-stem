@@ -79,6 +79,11 @@ case $1 in
     [[ ${SYSTEMD_START_HANGS:-0} == 1 ]] && sleep 180
     dev=${2#dev-}; name=${dev%.swap}; dev=/dev/$name
     initstate_file="$TAMLINUX_SYS_BLOCK_PATH/$name/initstate"
+    # Model the manager waiting for the device unit of a removed device.
+    if [[ ! -e $TAMLINUX_SYS_BLOCK_PATH/$name ]] &&
+      ! awk -v dev="$dev" 'NR > 1 && $1 == dev { f = 1 } END { exit !f }' "$TAMLINUX_SWAPS_PATH"; then
+      [[ ${SYSTEMD_START_MISSING_OK:-0} == 1 ]] || sleep 180
+    fi
     # Model zram-generator failing with EBUSY when initstate=1 on an inactive device.
     if ! awk -v dev="$dev" 'NR > 1 && $1 == dev { f = 1 } END { exit !f }' "$TAMLINUX_SWAPS_PATH"; then
       if [[ -r $initstate_file && $(<"$initstate_file") == 1 ]]; then
@@ -100,13 +105,35 @@ case $1 in
     ;;
 esac
 ]===],
+  -- Like util-linux 2.42: --reset also hot-removes the device; --find prints
+  -- the lowest unused device, hot-adding a missing one uninitialized.
   zramctl = [===[
 echo "zramctl $*" >> "$CALLS"
-[[ ${ZRAMCTL_FAILS:-0} == 1 ]] && exit 1
-[[ $1 == --reset ]] || exit 1
-name=${2#/dev/}
-mkdir -p "$TAMLINUX_SYS_BLOCK_PATH/$name"
-printf '0\n' > "$TAMLINUX_SYS_BLOCK_PATH/$name/initstate"
+case $1 in
+  --reset)
+    [[ ${ZRAMCTL_FAILS:-0} == 1 ]] && exit 1
+    rm -rf "$TAMLINUX_SYS_BLOCK_PATH/${2#/dev/}"
+    ;;
+  --find)
+    [[ ${ZRAMCTL_FIND_FAILS:-0} == 1 ]] && exit 1
+    for ((i = 0; ; i++)); do
+      dir="$TAMLINUX_SYS_BLOCK_PATH/zram$i"
+      if [[ ! -e $dir ]]; then
+        mkdir -p "$dir"
+        printf '0\n' > "$dir/initstate"
+        echo "/dev/zram$i"
+        exit 0
+      fi
+      if [[ -r $dir/initstate && $(<"$dir/initstate") == 0 ]]; then
+        echo "/dev/zram$i"
+        exit 0
+      fi
+    done
+    ;;
+  *)
+    exit 1
+    ;;
+esac
 exit 0
 ]===],
   logger = [===[
@@ -479,9 +506,11 @@ T("post resets stuck initialized device and retries start", function()
   H.eq(calls_made(), {
     "systemctl start dev-zram0.swap",
     "zramctl --reset /dev/zram0",
+    "zramctl --find",
     "systemctl reset-failed dev-zram0.swap systemd-zram-setup@zram0.service",
     "systemctl start dev-zram0.swap",
   })
+  H.contains(logged(), "recreated removed /dev/zram0")
   H.contains(logged(), "reset stuck /dev/zram0 before retrying dev-zram0.swap")
   H.contains(logged(), "turned /dev/zram0 back on at priority 100")
   H.ok(not H.exists(state_path()))
@@ -529,6 +558,67 @@ T("post retains state if zramctl reset fails", function()
   })
   H.ok(H.exists(state_path()))
   H.eq(initstate("zram0"), "1")
+end)
+
+T("post recreates a removed device before starting its swap unit", function()
+  setup()
+  -- 2026-12-07: the reset removed zram0 and every later restore waited
+  -- 30 s for a device that never came back, with user.slice frozen.
+  write_swaps({ "/swap/swapfile", "file", 28 * GIB, 0, 0 })
+  H.write(state_path(), "/dev/zram0 100\n")
+  local started = H.now()
+  hook({ "post", "hibernate" }, nil, managed())
+  H.less(H.now() - started, 10)
+  H.eq(calls_made(), { "zramctl --find", "systemctl start dev-zram0.swap" })
+  H.contains(logged(), "recreated removed /dev/zram0")
+  H.contains(logged(), "turned /dev/zram0 back on at priority 100")
+  H.ok(not H.exists(state_path()))
+  H.contains(H.read(S.swaps), "/dev/zram0")
+end)
+
+T("post fails fast when a removed device cannot be recreated", function()
+  setup()
+  write_swaps({ "/swap/swapfile", "file", 28 * GIB, 0, 0 })
+  H.write(state_path(), "/dev/zram0 100\n")
+  local started = H.now()
+  hook({ "post", "hibernate" }, nil, managed({ ZRAMCTL_FIND_FAILS = "1" }))
+  H.less(H.now() - started, 10)
+  H.eq(calls_made(), { "zramctl --find" })
+  H.contains(logged(), "could not recreate removed /dev/zram0")
+  H.contains(logged(), "could not verify /dev/zram0")
+  H.eq(H.read(state_path()), "/dev/zram0 100\n")
+  hook({ "post", "hibernate" }, nil, managed())
+  H.ok(not H.exists(state_path()))
+end)
+
+T("post never starts a removed device's unit on another device", function()
+  setup()
+  write_swaps({ "/swap/swapfile", "file", 28 * GIB, 0, 0 })
+  set_initstate("zram0", "0")
+  H.write(state_path(), "/dev/zram1 100\n")
+  hook({ "post", "hibernate" }, nil, managed())
+  H.eq(calls_made(), { "zramctl --find" })
+  H.contains(logged(), "zramctl --find gave /dev/zram0")
+  H.ok(H.exists(state_path()))
+  H.ok(initstate("zram1") == nil)
+end)
+
+T("reset that removes the device recreates it before retrying start", function()
+  setup()
+  write_swaps({ "/swap/swapfile", "file", 28 * GIB, 0, 0 })
+  set_initstate("zram0", "1")
+  H.write(state_path(), "/dev/zram0 100\n")
+  hook({ "post", "hibernate" }, nil, managed({ ZRAMCTL_FIND_FAILS = "1" }))
+  H.eq(calls_made(), {
+    "systemctl start dev-zram0.swap",
+    "zramctl --reset /dev/zram0",
+    "zramctl --find",
+  })
+  H.ok(H.exists(state_path()))
+  H.ok(initstate("zram0") == nil)
+  hook({ "post", "hibernate" }, nil, managed())
+  H.ok(not H.exists(state_path()))
+  H.contains(H.read(S.swaps), "/dev/zram0")
 end)
 
 T("existing retry state clears after manager already restored swap", function()

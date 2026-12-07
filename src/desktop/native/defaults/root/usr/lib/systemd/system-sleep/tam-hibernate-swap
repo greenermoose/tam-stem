@@ -145,6 +145,31 @@ unit_idle() {
   return 0
 }
 
+# A removed zram device never comes back by itself: zramctl --reset removes
+# the device it resets (hot_remove). The generated swap unit then waits for a
+# device unit that never appears, and the hook spends its whole restore budget
+# while systemd-sleep keeps user.slice frozen, before and after every later
+# sleep. zramctl --find hot-adds the lowest missing device, uninitialized, so
+# the swap unit can set it up again. Fail fast when that is not the device.
+ensure_zram_device() {
+  local dev=$1 deadline=$2 name left found
+  name=${dev#/dev/}
+  swap_present "$dev" && return 0
+  [[ -e $sys_block/$name ]] && return 0
+  left=$((deadline - SECONDS))
+  ((left > 0)) || return 1
+  found=$(timeout --kill-after=2 "$left" zramctl --find < /dev/null) || {
+    log "could not recreate removed $dev"
+    return 1
+  }
+  if [[ $found != "$dev" ]]; then
+    log "could not recreate removed $dev: zramctl --find gave ${found:-nothing}"
+    return 1
+  fi
+  [[ -e $sys_block/$name ]] || return 1
+  log "recreated removed $dev"
+}
+
 reset_stuck_zram() {
   local dev=$1 unit=$2 setup_unit=$3 deadline=$4 name initstate_path left
   name=${dev#/dev/}
@@ -158,6 +183,8 @@ reset_stuck_zram() {
   left=$((deadline - SECONDS))
   ((left > 0)) || return 1
   timeout --kill-after=2 "$left" zramctl --reset "$dev" < /dev/null || return 1
+  # zramctl --reset also hot-removes the device; bring it back uninitialized.
+  ensure_zram_device "$dev" "$deadline" || return 1
   [[ -r $initstate_path && $(<"$initstate_path") == 0 ]] || return 1
   left=$((deadline - SECONDS))
   ((left > 0)) || return 1
@@ -178,6 +205,7 @@ restore_device() {
     # device. Raw swapon races that teardown and may find no swap header.
     # Starting the swap unit orders setup/formatting before activation and
     # waits for the manager's job, including a pending setup stop, to settle.
+    ensure_zram_device "$dev" "$deadline" || return 1
     left=$((deadline - SECONDS))
     ((left > 0)) || return 1
     if ! timeout --kill-after=2 "$left" systemctl start "$unit" < /dev/null; then

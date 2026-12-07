@@ -2,6 +2,10 @@ WHATNOW
 
 STATE
 
+  W28 (0.2.8) makes tam-hibernate-swap recreate a zram device that
+  zramctl --reset removed, instead of waiting 30 s with the desktop
+  frozen on every suspend (Fault G follow-up, 2026-12-07).
+
   W27 resolves all seven tam-stem suite failure groups (application
   defaults, session defaults, session launcher, browser command, region
   capture, monitor, and shell), rewrites dock_start.py in LuaJIT as

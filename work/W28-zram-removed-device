@@ -1,0 +1,40 @@
+W28 ZRAM REMOVED DEVICE
+
+Date: 2026-12-07
+AI harness: Claude Code 2.1.337
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Why did it take so long to recover from that last suspend?"
+  then "Yes, do both" (restore zram now and fix the sleep hook).
+
+DONE
+
+  - 0.2.8: tam-hibernate-swap recreates a removed zram device with
+    zramctl --find before starting its swap unit, and after its own
+    stuck-device reset. zramctl --reset also hot-removes the device
+    (checked on bosgame with util-linux 2.42.4 on a spare zram1).
+    After the 06:29 hibernate on 2026-12-07 the reset removed zram0;
+    every later restore then waited its whole 30 s budget for a device
+    that never returned, with user.slice frozen before and after each
+    suspend. When the device cannot be recreated the hook now fails
+    at once and keeps its retry record.
+  - Test fakes model the real zramctl (reset removes, find hot-adds)
+    and a manager that waits for a missing device. Four new tests;
+    test_hibernate_swap.lua passes (31 tests). Against the old hook
+    five tests fail.
+  - origins.json carries the hook's new digest.
+  - bosgame's live zram0 was brought back by hand at 10:06 with
+    ~/zram-on.sh (undo: ~/zram-off.sh); the hook cleared its record.
+
+FAILED
+
+  - test_native_defaults.lua fails on file modes in this checkout
+    (umask 002 gives 0664/0775 to 21 of 24 files). Unrelated; all
+    digests match.
+
+HANDOFF
+
+  - The installed hook on bosgame is still the old one. It reaches
+    the host only with a Tamlinux candidate (Test on Fred's word).

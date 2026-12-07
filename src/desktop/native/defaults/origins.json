@@ -37,7 +37,7 @@
     "usr/lib/systemd/system-sleep/tam-hibernate-swap": {
       "mode": "0755",
       "origin": "Tamlinux hibernate-time zram drain; developed in this repository",
-      "sha256": "9b61ef0df5cbeab7fd6095acbd60ba2be26696d693ca2813781ac3136eba26fe"
+      "sha256": "0b7abfd0e18c2e66f7cbd43a76de6bf2c8e7c073990de9cface3504af55ac7ae"
     },
     "usr/lib/systemd/system-sleep/tamlinux-unmount-fuse": {
       "derivedFrom": "/usr/lib/systemd/system-sleep/unmount-fuse",
