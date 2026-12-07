@@ -123,7 +123,7 @@
       "derivedFrom": "/usr/share/fontconfig/conf.avail/50-omarchy.conf",
       "derivedFromSha256": "d572d3dc9c31b9ca127f2ee32550fad9e9e5932bb2b7d718a997624e9f806516",
       "mode": "0644",
-      "sha256": "d572d3dc9c31b9ca127f2ee32550fad9e9e5932bb2b7d718a997624e9f806516"
+      "sha256": "ebd3a244f2fa670ffa5c855dc3a0faa7aa327cf3b4ec3921168ab7aa9ff50e0a"
     },
     "usr/share/fontconfig/conf.default/50-tamlinux.conf": {
       "link": "../conf.avail/50-tamlinux.conf"
