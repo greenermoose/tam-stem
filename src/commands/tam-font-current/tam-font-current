@@ -32,6 +32,6 @@
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
 # fontconfig is the source of truth. fc-match returns a comma-separated
-# alias list (e.g. "JetBrainsMono Nerd Font,JetBrainsMono NF") so take
+# alias list (e.g. "JetBrains Mono,JetBrains Mono Thin") so take
 # the first entry.
 fc-match monospace -f '%{family}\n' | head -n1 | cut -d, -f1

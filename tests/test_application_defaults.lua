@@ -38,7 +38,7 @@ T("empty configuration pairs custom state theme editor and kitty socket", functi
   H.contains(H.read(config .. "/kitty/kitty.conf"), "tamlinux-kitty-{kitty_pid}")
   for _, relative in ipairs({ "alacritty/alacritty.toml", "kitty/kitty.conf",
     "ghostty/config", "fontconfig/conf.d/99-tamlinux-monospace.conf" }) do
-    H.contains(H.read(config .. "/" .. relative), "JetBrainsMono Nerd Font", relative)
+    H.contains(H.read(config .. "/" .. relative), "JetBrains Mono", relative)
   end
   H.eq(H.read(config .. "/helix/config.toml"), 'theme = "tamlinux"\n')
   H.eq(H.readlink(config .. "/helix/themes/tamlinux.toml"),

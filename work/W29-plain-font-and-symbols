@@ -1,0 +1,41 @@
+W29 PLAIN FONT AND SYMBOLS
+
+Date: 2026-12-07
+AI harness: Claude Code 2.1.337
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Yes, plan the switch to plain JetBrains Mono plus the separate
+  symbols font."
+  Fred: "plan approved proceed"
+
+DONE
+
+  - Version 0.2.9.
+  - 50-tamlinux.conf assigns monospace to JetBrains Mono. JetBrains Mono,
+    Liberation Sans and sans-serif accept Symbols Nerd Font Mono for Nerd
+    Font icons; no rule names the full Nerd Font now.
+  - The alacritty, kitty, ghostty and user fontconfig defaults name
+    JetBrains Mono. The tam-font-current comment shows the new family.
+  - test_native_defaults checks the new rules, and with real fontconfig
+    checks that monospace text is JetBrains Mono and that icons resolve
+    to the symbols font. That check skips until a host has both fonts.
+  - Manual check before commit: the two Arch packages unpacked in a
+    scratch folder with a private fontconfig setup. monospace and bold
+    resolved to JetBrains Mono; U+F015, U+F0EC2, U+E30D and U+F185
+    resolved to Symbols Nerd Font Mono from monospace, sans-serif,
+    JetBrains Mono and Liberation Sans.
+
+FAILED
+
+  - In this shared working copy, test_native_defaults "origins record
+    every entry exactly" fails on a file mode (0664 for
+    tamlinux-wifi-powersave.conf). check-all, which uses a clean
+    checkout with umask 022, passes it. Not caused by this change.
+
+HANDOFF
+
+  - tam-font-set refuses a family that is not installed, so on each host
+    install the new packages before running tam-font-set 'JetBrains
+    Mono' (private plan 69, F6).

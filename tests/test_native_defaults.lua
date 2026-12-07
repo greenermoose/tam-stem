@@ -200,7 +200,7 @@ end
 T("font rules", function()
   local strong, aliases = fontconf()
   H.eq(strong, { ["sans-serif"] = "Liberation Sans", serif = "Liberation Serif",
-    monospace = "JetBrainsMono Nerd Font" })
+    monospace = "JetBrains Mono" })
   for _, family in ipairs({ "system-ui", "-apple-system", "BlinkMacSystemFont" }) do
     H.eq(aliases[family].prefer, "Liberation Sans", family)
   end
@@ -209,13 +209,20 @@ T("font rules", function()
     if f == "Noto Color Emoji" then found = true end
   end
   H.ok(found)
+  -- Nerd Font icons come from the symbols-only font, never from a second
+  -- copy of a full text font.
+  for _, family in ipairs({ "JetBrains Mono", "Liberation Sans", "sans-serif" }) do
+    H.eq(aliases[family].accept[1], "Symbols Nerd Font Mono", family)
+  end
+  H.ok(not H.read(NATIVE_ROOT .. "/usr/share/fontconfig/conf.avail/50-tamlinux.conf")
+    :find("Nerd Font</", 1, true), "no full Nerd Font family is named")
   H.eq(H.readlink(NATIVE_ROOT .. "/usr/share/fontconfig/conf.default/50-tamlinux.conf"),
     "../conf.avail/50-tamlinux.conf")
 end)
 
-T("font rules resolve with real fontconfig", function()
-  H.skip_unless(H.which("fc-match") and H.isdir("/usr/share/fontconfig/conf.default"),
-    "fontconfig not installed")
+-- A private fontconfig setup: the system defaults with this checkout's
+-- 50-tamlinux.conf in place of any installed copy.
+local function fontconfig_env()
   local dir = H.tmpdir("tamlinux-fonts")
   local confd = dir .. "/conf.d"
   H.mkdirp(confd)
@@ -232,7 +239,19 @@ T("font rules resolve with real fontconfig", function()
     .. "<cachedir>" .. dir .. "/cache</cachedir>"
     .. "<include>" .. confd .. "</include>"
     .. "</fontconfig>")
-  local env = { FONTCONFIG_FILE = config, PATH = "/usr/bin", HOME = dir }
+  return { FONTCONFIG_FILE = config, PATH = "/usr/bin", HOME = dir }
+end
+
+local function installed(env, family)
+  local r = H.run({ "fc-list", ":family=" .. family, "family" }, { env = env })
+  H.eq(r.code, 0, r.err)
+  return r.out:gsub("%s+", "") ~= ""
+end
+
+T("font rules resolve with real fontconfig", function()
+  H.skip_unless(H.which("fc-match") and H.isdir("/usr/share/fontconfig/conf.default"),
+    "fontconfig not installed")
+  local env = fontconfig_env()
   local available = H.run({ "fc-list", ":family=Liberation Sans", "family" }, { env = env })
   H.eq(available.code, 0, available.err)
   if available.out:gsub("%s+", "") == "" then H.skip("Liberation Sans not installed") end
@@ -240,5 +259,26 @@ T("font rules resolve with real fontconfig", function()
     local r = H.run({ "fc-match", "-f", "%{family[0]}", ":family=" .. family }, { env = env })
     H.eq(r.code, 0, r.err)
     H.eq(r.out, "Liberation Sans", family)
+  end
+end)
+
+T("monospace text and Nerd Font icons resolve with real fontconfig", function()
+  H.skip_unless(H.which("fc-match") and H.isdir("/usr/share/fontconfig/conf.default"),
+    "fontconfig not installed")
+  local env = fontconfig_env()
+  if not (installed(env, "JetBrains Mono") and installed(env, "Symbols Nerd Font Mono")) then
+    H.skip("JetBrains Mono or Symbols Nerd Font Mono not installed")
+  end
+  local text = H.run({ "fc-match", "-f", "%{family[0]}", "monospace" }, { env = env })
+  H.eq(text.code, 0, text.err)
+  H.eq(text.out, "JetBrains Mono")
+  -- U+F015 (home) and U+F0EC2 (a Material Design icon the dock draws).
+  for _, cp in ipairs({ "f015", "f0ec2" }) do
+    for _, family in ipairs({ "monospace", "sans-serif" }) do
+      local r = H.run({ "fc-match", "-f", "%{family[0]}", family .. ":charset=" .. cp },
+        { env = env })
+      H.eq(r.code, 0, r.err)
+      H.eq(r.out, "Symbols Nerd Font Mono", family .. " " .. cp)
+    end
   end
 end)
