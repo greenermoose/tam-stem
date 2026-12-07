@@ -752,7 +752,13 @@ def font_set(family):
             default = ET.SubElement(tree, 'include', {'ignore_missing': 'yes'})
             default.text = 'conf.d'
         for node in list(tree):
-            if node.tag == 'include' and node.text == 'conf.d/99-tamlinux-monospace.conf': tree.remove(node)
+            if node.tag == 'include' and node.text == 'conf.d/99-tamlinux-monospace.conf':
+                tree.remove(node)
+            elif node.tag == 'match' and node.attrib.get('target', 'pattern') == 'pattern':
+                if any(t.tag == 'test' and t.attrib.get('name') == 'family'
+                       and any(s.tag == 'string' and (s.text or '').strip() == 'monospace' for s in t)
+                       for t in node):
+                    tree.remove(node)
         node = ET.SubElement(tree, 'include', {'ignore_missing': 'yes'})
         node.text = 'conf.d/99-tamlinux-monospace.conf'
         atomic(paths[-1], '<?xml version="1.0"?>\n' + ET.tostring(tree, encoding='unicode') + '\n')

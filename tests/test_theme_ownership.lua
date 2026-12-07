@@ -324,7 +324,7 @@ T("active directory background survives switch and failure", function()
   local background = fx.current .. "/background"
   os.remove(background)
   H.symlink(image, background)
-  fx:stub("tam-theme-set-foot", "exit 7")
+  fx:stub("tam-theme-set-gnome", "exit 7")
   fx:call("set", { "tamarack-dark" }, { success = false, env = { TAMLINUX_THEME_OFFLINE = "" } })
   H.eq(H.read(background), original)
   H.eq(H.read(fx.current .. "/theme.name"), "tokyo-night\n")
