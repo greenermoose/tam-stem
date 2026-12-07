@@ -12,9 +12,8 @@ NAMES = '''tam-brightness-display tam-brightness-display-ddc tam-brightness-disp
  tam-monitor-focused tam-monitor-focused-apple tam-system-lock
  tam-system-sleep-lock tam-system-wake tam-suspend-unless-stay-awake
  tam-monitor-clamshell tam-monitor-laptop tam-monitor-internal
- tam-monitor-internal-mirror tam-monitor-external-active
- tam-hw-clamshell tam-toggle tam-toggle-enabled tam-hyprland-toggle
- tam-hyprland-toggle-enabled tam-hyprland-toggle-disabled tam-hw-laptop-closed
+ tam-monitor-external-active
+ tam-hw-clamshell tam-toggle tam-toggle-enabled tam-hw-laptop-closed
  tam-hw-external-monitors tam-toggle-idle tam-settings-preserve'''.split()
 MONITORS = [dict(name='eDP-1',focused=True,disabled=False,dpmsStatus=True,scale=2,make='Fixture',model='LCD'),
             dict(name='DP-2',focused=False,disabled=False,dpmsStatus=True,scale=1,make='Fixture',model='LCD')]
@@ -48,7 +47,23 @@ class DisplayPower(unittest.TestCase):
 import json,os,pathlib,sys
 name=pathlib.Path(sys.argv[0]).name; args=sys.argv[1:]
 with open(os.environ['TEST_LOG'],'a') as out: out.write(json.dumps({'name':name,'args':args})+'\\n')
-if name=='hyprctl':
+if name=='tam-pane':
+    if args[:2]==['msg','monitors']:
+        for m in json.loads(os.environ['TEST_MONITORS']):
+            en=0 if m.get('disabled') else 1
+            dpms=1 if m.get('dpmsStatus',True) else 0
+            foc=1 if m.get('focused') else 0
+            print(f"monitor\tname={m['name']}\tenabled={en}\tdpms={dpms}\tfocused={foc}\tscale={m.get('scale',1)}")
+    elif args[:2]==['msg','lock']:
+        sys.exit(int(os.environ.get('TEST_LOCK_STATUS','0')))
+    elif args[:2]==['msg','lock_state']:
+        if os.environ.get('TEST_LOCKED'):
+            print('lock\tlocked=1\tactive=1\tlocker_running=1\tsurfaces=1\toutputs=1')
+        else:
+            print('lock\tlocked=0\tactive=0\tlocker_running=0\tsurfaces=0\toutputs=1')
+    elif args[:2]==['msg','dispatch']:
+        sys.exit(int(os.environ.get('TEST_PANE_STATUS','0')))
+elif name=='hyprctl':
     if args[0]=='monitors': print(os.environ['TEST_MONITORS'])
     elif args[0]=='activewindow': print('{"class":"fixture"}')
     else: sys.exit(int(os.environ.get('TEST_HYPR_STATUS','0')))
@@ -72,7 +87,7 @@ elif name=='systemctl': pass
 elif name=='logger': sys.stdin.read()
 elif name=='xdg-terminal-exec': print('foot.desktop')
 '''
-        for name in ('hyprctl','brightnessctl','ddcutil','pidof','pgrep','pidwait','pkill','setsid','hyprlock','busctl','systemctl','logger','xdg-terminal-exec'):
+        for name in ('tam-pane','hyprctl','brightnessctl','ddcutil','pidof','pgrep','pidwait','pkill','setsid','hyprlock','busctl','systemctl','logger','xdg-terminal-exec'):
             path=self.bin/name
             if path.exists() or path.is_symlink(): path.unlink()
             path.write_text(source); path.chmod(0o755)
@@ -92,8 +107,8 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
 
     def test_display_dpms_skip_lit_and_propagate_dispatch_failure(self):
         self.assertEqual(self.run_command('tam-brightness-display','on').returncode,0)
-        self.assertFalse([c for c in self.calls('hyprctl') if c['args'][0]=='dispatch'])
-        self.assertNotEqual(self.run_command('tam-brightness-display','off',TEST_HYPR_STATUS='1').returncode,0)
+        self.assertFalse([c for c in self.calls('tam-pane') if c['args'][:2]==['msg','dispatch']])
+        self.assertNotEqual(self.run_command('tam-brightness-display','off',TEST_PANE_STATUS='1').returncode,0)
         self.assertFalse(self.calls('brightnessctl'))
 
     def test_ddc_cache_and_failed_write_invalidation(self):
@@ -142,43 +157,29 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
         self.assertTrue((self.temp/'state/tamlinux/stay-awake').exists())
         self.assertFalse((self.home/'relative').exists())
 
-    def test_lock_missing_pam_stops_before_locker_or_cleanup(self):
-        self.assertNotEqual(self.run_command('tam-system-lock').returncode,0)
-        self.assertFalse(self.calls('setsid')); self.assertFalse(self.calls('pkill'))
-
-    def test_lock_selects_packaged_default_and_user_config(self):
-        self.pam(); self.assertEqual(self.run_command('tam-system-lock').returncode,0)
-        self.assertTrue(self.calls('setsid')[0]['args'][-1].endswith('/share/tamlinux/lock/hyprlock.conf'))
-        config=self.config/'hypr/hyprlock.conf'; config.parent.mkdir(parents=True); config.write_text('user')
-        self.run_command('tam-system-lock')
-        self.assertEqual(self.calls('setsid')[-1]['args'][-1],str(config))
-
-    def test_sleep_lock_missing_pam_and_deadline_failure(self):
-        self.assertNotEqual(self.run_command('tam-system-sleep-lock','50').returncode,0)
+    def test_lock_calls_compositor_and_propagates_failure(self):
+        self.assertEqual(self.run_command('tam-system-lock').returncode,0)
+        self.assertEqual(self.calls('tam-pane')[-1]['args'],['msg','lock'])
+        self.assertNotEqual(self.run_command('tam-system-lock',TEST_LOCK_STATUS='1').returncode,0)
         self.assertFalse(self.calls('setsid'))
-        self.pam(); result=self.run_command('tam-system-sleep-lock','100')
-        self.assertNotEqual(result.returncode,0); self.assertIn('did not start',result.stderr)
-        # A contended builder may consume the 100 ms budget before starting
-        # the locker. Both paths must refuse suspension; launch coverage is
-        # provided independently by test_lock_selects_packaged_default_and_user_config.
+
+    def test_sleep_lock_deadline_failure(self):
+        result=self.run_command('tam-system-sleep-lock','100')
+        self.assertNotEqual(result.returncode,0); self.assertIn('did not secure',result.stderr)
         self.assertFalse(self.calls('systemctl'))
 
     def test_sleep_lock_running_process_is_only_recorded_observation(self):
-        # The Python IPC recorders run under build contention; this case checks
-        # the observed process, while the preceding case checks the deadline.
-        self.pam(); result=self.run_command('tam-system-sleep-lock','2000',TEST_LOCKED='1')
+        result=self.run_command('tam-system-sleep-lock','2000',TEST_LOCKED='1')
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertFalse(self.calls('setsid')); self.assertFalse(self.calls('systemctl'))
 
-    def test_monitor_backup_failure_prevents_disable_and_reload(self):
-        self.block_recovery()
-        self.assertNotEqual(self.run_command('tam-monitor-internal','off').returncode,0)
-        self.assertFalse((self.temp/'state/tamlinux/toggles/hypr/internal-monitor-disable.lua').exists())
-        self.assertFalse([c for c in self.calls('hyprctl') if c['args'][0]=='reload'])
+    def test_monitor_internal_disable_requires_external_and_dispatches(self):
+        self.assertEqual(self.run_command('tam-monitor-internal','off').returncode,0)
+        self.assertIn(['msg','dispatch','monitor','disable','eDP-1'],[c['args'] for c in self.calls('tam-pane')])
+        only_internal=[MONITORS[0]]
+        self.assertNotEqual(self.run_command('tam-monitor-internal','off',TEST_MONITORS=json.dumps(only_internal)).returncode,0)
 
     def test_unsafe_monitor_and_flag_names_rejected(self):
-        monitors=[dict(MONITORS[0],name='eDP-1"; unsafe') ,MONITORS[1]]
-        self.assertNotEqual(self.run_command('tam-monitor-internal','off',TEST_MONITORS=json.dumps(monitors)).returncode,0)
         self.assertNotEqual(self.run_command('tam-toggle','../escape').returncode,0)
         self.assertFalse((self.temp/'state/tamlinux/escape').exists())
 
@@ -186,7 +187,6 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
         result=self.run_command('tam-system-wake')
         self.assertEqual(result.returncode,0,result.stderr)
         self.assertTrue(self.calls('brightnessctl')); self.assertFalse(self.calls('systemctl'))
-        self.assertFalse([c for c in self.calls('hyprctl') if c['args'][0]=='reload'])
 
     def test_invalid_apple_brightness_stops_before_native_authorization(self):
         result=self.run_command('tam-brightness-display-apple','$(unsafe)')
@@ -195,28 +195,22 @@ elif name=='xdg-terminal-exec': print('foot.desktop')
         self.assertNotIn('sudo ',body)
         self.assertIn('/usr/bin/pkexec /usr/lib/tamlinux/asdcontrol',body)
 
-    def test_clamshell_preserves_scale_and_flag_then_reopens(self):
+    def test_clamshell_disables_internal_when_closed_with_external_then_reopens(self):
         lid=self.temp/'lid/LID0/state'; lid.parent.mkdir(parents=True); lid.write_text('state: closed')
         drm=self.temp/'drm/card0-DP-2/status'; drm.parent.mkdir(parents=True); drm.write_text('connected')
         result=self.run_command('tam-monitor-clamshell')
         self.assertEqual(result.returncode,0,result.stderr)
-        flag=self.temp/'state/tamlinux/toggles/hypr/internal-monitor-clamshell.lua'
-        self.assertIn('disabled = true',flag.read_text())
-        self.assertEqual((flag.parent/'internal-monitor-scale').read_text(),'2\n')
+        self.assertIn(['msg','dispatch','monitor','disable','eDP-1'],[c['args'] for c in self.calls('tam-pane')])
         lid.write_text('state: open')
         self.assertEqual(self.run_command('tam-monitor-clamshell').returncode,0)
-        self.assertFalse(flag.exists())
-        self.assertEqual(len(list((self.temp/'state/tamlinux/settings-recovery').glob('monitor.*/manifest.json'))),3)
+        self.assertEqual(self.calls('tam-pane')[-1]['args'],['msg','dispatch','monitor','enable','eDP-1'])
 
-    def test_clamshell_blocked_snapshot_does_not_replace_old_flag(self):
+    def test_clamshell_keeps_internal_enabled_without_external_monitor(self):
         lid=self.temp/'lid/LID0/state'; lid.parent.mkdir(parents=True); lid.write_text('state: closed')
-        drm=self.temp/'drm/card0-DP-2/status'; drm.parent.mkdir(parents=True); drm.write_text('connected')
-        flag=self.temp/'state/tamlinux/toggles/hypr/internal-monitor-clamshell.lua'
-        flag.parent.mkdir(parents=True); flag.write_text('original')
-        self.block_recovery()
-        self.assertNotEqual(self.run_command('tam-monitor-clamshell').returncode,0)
-        self.assertEqual(flag.read_text(),'original')
-        self.assertFalse([c for c in self.calls('hyprctl') if c['args'][0]=='reload'])
+        only_internal=[MONITORS[0]]
+        result=self.run_command('tam-monitor-clamshell',TEST_MONITORS=json.dumps(only_internal))
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(self.calls('tam-pane')[-1]['args'],['msg','dispatch','monitor','enable','eDP-1'])
 
     def test_apple_denial_and_failed_retry_in_disposable_instrumented_body(self):
         # Fixed native paths and HID predicates are substituted only in a copy.

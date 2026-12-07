@@ -1,0 +1,57 @@
+W27 RESOLVE SEVEN TAM-STEM SUITE FAILURES AND REWRITE DOCK_START IN LUAJIT
+
+Date: 2026-12-06
+AI harness: agy 1.5.25
+AI model: gemini-4-neon-medium
+Commits: included in this commit
+
+GUIDANCE
+
+  Fred: "Do the next work slice of Plan 67 from [redacted: private repo]."
+  Fred: "1 okay / 2 rewrite dock_start.py in lua"
+
+DONE
+
+  - Application defaults (tests/test_application_defaults.lua): updated
+    expected created file count from 15 to 14 and removed foot/foot.ini
+    after Foot retirement (0.2.5).
+  - Session defaults (tests/test_session_defaults.lua): replaced retired
+    uwsm-env checks with staged tam-pane-session environment checks
+    (EDITOR default and preservation, desktop identity, user roots, and
+    stale socket clearing).
+  - Session launcher (src/desktop/shell/host/dock_start.lua): rewrote
+    dock_start.py in LuaJIT 2.1 using POSIX FFI (atomic mkstemp/fsync/
+    link/unlink defaults, OMARCHY_* stripping, execve, and
+    TAMLINUX_DEFAULT_BAR_LAYOUT override for isolated checkouts);
+    removed dock_start.py and updated tamlinux-dock.service,
+    tests/run-nested-tam-pane-session, tests/test_host.lua,
+    tests/test_product_install.lua, and tests/test_session_launcher.lua
+    (plus tam-twig tests/rehearse.lua).
+  - Browser command (src/commands/tam-browser-command/tests/
+    test_browser_chain.py): added awk, tam-pane, and tam-launch-terminal
+    fixtures and updated focus/TUI assertions to current contracts.
+  - Region capture (src/commands/tam-capture-region/tests/
+    test_capture.py): replaced legacy hyprctl/hyprpicker stubs with a
+    tam-pane IPC stub (monitors, windows, cursor, freeze, capture,
+    resize_exact, move_exact) and passed stdin=DEVNULL in run_helper.
+  - Monitor (tests/lua/check_all.lua): verified tam-monitor passes 73
+    Python tests plus test-native-events against matching libtam;
+    updated prepare_libtam() to validate libtam-display-session >= 0.4.1
+    via pkg-config and fall back to staging sibling ../libtam HEAD when
+    components.lock is absent.
+  - Shell (src/commands/tam-brightness-display/tam-brightness-display
+    and src/commands/tam-shell/tests/): fixed a real DPMS regression in
+    tam-brightness-display where off/on loops swallowed tam-pane errors
+    and exited 0; updated test_desktop_helpers.py,
+    test_control_helpers.py, and test_display_power_helpers.py to
+    current tam-pane, tam-hide, and tam-launch-terminal contracts and
+    removed deleted commands from NAMES.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - All seven suite failure groups are resolved; full tests/check-all
+    passes on the committed tree. Ready for integration and freeze.

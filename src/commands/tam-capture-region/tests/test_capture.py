@@ -15,21 +15,36 @@ import unittest
 
 COMMANDS = Path(__file__).resolve().parents[2]
 STUB = r'''
-import json, os, pathlib, signal, sys, time
+import json, os, pathlib, signal, subprocess, sys, time
 name = pathlib.Path(sys.argv[0]).name
 args = sys.argv[1:]
 with open(os.environ['CALLS'], 'a') as out:
     out.write(json.dumps([name, args]) + '\n')
-if name == 'hyprctl':
+if name == 'tam-pane':
+    if args[:2] == ['msg', 'monitors']:
+        for m in json.loads(os.environ['MONITORS']):
+            scale = m.get('scale', 1)
+            w = int(m['width'] / scale)
+            h = int(m['height'] / scale)
+            focused = 1 if m.get('focused') else 0
+            print(f"monitor\tname={m['name']}\tx={m['x']}\ty={m['y']}\tw={w}\th={h}\tscale={scale}\tfocused={focused}")
+    elif args[:2] == ['msg', 'windows']:
+        for c in json.loads(os.environ.get('CLIENTS', '[]')):
+            size = c.get('size', [0, 0])
+            print(f"window\tid={c.get('id', c.get('address', '0x1'))}\tapp_id={c.get('app_id', c.get('class', ''))}\ttitle={c.get('title', '')}\tx={c.get('x', 0)}\ty={c.get('y', 0)}\tw={c.get('w', size[0])}\th={c.get('h', size[1])}\tmonitor={c.get('monitor', '')}")
+    elif args[:2] == ['msg', 'cursor']:
+        print('cursor\tx=20\ty=20')
+    elif args[:3] == ['msg', 'dispatch', 'freeze']:
+        pathlib.Path(os.environ['TEST_FREEZE_STATE']).write_text(args[3])
+    elif args[:3] == ['msg', 'dispatch', 'capture']:
+        sys.exit(subprocess.run(['/bin/sh', '-c', args[3]]).returncode)
+elif name == 'hyprctl':
     if args[0] == 'monitors': print(os.environ['MONITORS'])
     elif args[0] == 'clients': print(os.environ.get('CLIENTS', '[]'))
     elif args[0] == 'getoption': print('{"int":2}')
     elif args[0] == 'cursorpos': print('20, 20')
 elif name == 'slurp':
     sys.stdin.read()
-    for _ in range(100):
-        if pathlib.Path(os.environ['TEST_FREEZE_PID']).exists(): break
-        time.sleep(.01)
     print(os.environ.get('SELECTION', '20,30 640x480'))
 elif name == 'hyprpicker':
     pathlib.Path(os.environ['TEST_FREEZE_PID']).write_text(str(os.getpid()))
@@ -78,7 +93,7 @@ class Capture(unittest.TestCase):
         self.root = Path(self.tmp.name)
         self.bin = self.root / 'bin'
         self.bin.mkdir()
-        names = ('hyprctl', 'slurp', 'hyprpicker', 'grim', 'tesseract', 'zbarimg',
+        names = ('tam-pane', 'hyprctl', 'slurp', 'hyprpicker', 'grim', 'tesseract', 'zbarimg',
                  'tam-copy', 'gpu-screen-recorder', 'ffmpeg', 'ffprobe', 'mpv',
                  'v4l2-ctl', 'pkill', 'pgrep', 'tam-notification-send', 'tam-shell',
                  'tam-menu-select', 'tensaku')
@@ -100,6 +115,7 @@ class Capture(unittest.TestCase):
             'PATH': str(self.bin) + ':' + os.environ.get('PATH', os.defpath),
             'CALLS': str(self.root / 'calls'), 'CLIPBOARD': str(self.root / 'clipboard'),
             'TEST_FREEZE_PID': str(self.root / 'freeze-pid'),
+            'TEST_FREEZE_STATE': str(self.root / 'freeze-state'),
             'RECORDER_PID': str(self.root / 'recorder-pid'),
             'MONITORS': json.dumps([monitor]),
             'TAMLINUX_SCREENSHOT_DIR': str(self.root / 'Pictures'),
@@ -121,6 +137,7 @@ class Capture(unittest.TestCase):
     def run_helper(self, name, *args, extra=None, ok=True, timeout=15):
         result = subprocess.run([str(self.bin / ('tam-capture-' + name)), *args],
                                 env=self.env | (extra or {}), cwd=self.root,
+                                stdin=subprocess.DEVNULL,
                                 capture_output=True, text=True, timeout=timeout)
         if ok: self.assertEqual(result.returncode, 0, result.stderr)
         return result
@@ -139,21 +156,23 @@ class Capture(unittest.TestCase):
             time.sleep(.01)
         self.fail(f'child {pid} survived cleanup')
 
+    def assert_unfrozen(self):
+        self.assertEqual((self.root / 'freeze-state').read_text(), 'off')
+
     def test_fullscreen_and_monitor_match(self):
         self.assertEqual(self.run_helper('region', 'fullscreen').stdout, '-1280,0 1280x720\n')
         self.assertEqual(self.run_helper('region', 'fullscreen', '--match-monitor').stdout, 'monitor:DP-fixture\n')
 
     def test_cancel_keep_freeze_does_not_leak(self):
         self.assertNotEqual(self.run_helper('region', 'region', '--keep-freeze', extra={'SELECTION': ''}, ok=False).returncode, 0)
-        self.assert_dead('freeze-pid')
+        self.assert_unfrozen()
 
     def test_screenshot_save_and_copy(self):
         saved = Path(self.run_helper('screenshot', 'region', 'save').stdout.strip())
         self.assertEqual(saved.read_text(), 'image bytes')
-        self.assert_dead('freeze-pid')
+        self.assert_unfrozen()
         self.run_helper('screenshot', 'fullscreen', 'copy')
         self.assertEqual((self.root / 'clipboard').read_text(), 'image bytes')
-        self.assertEqual(self.calls('hyprctl')[-1], ['eval', 'hl.config({ cursor = { no_hardware_cursors = 2 } })'])
 
     def test_screenshot_collision_and_notification_failure(self):
         one = self.run_helper('screenshot', 'fullscreen', extra={'NOTIFY_FAIL': '1'}).stdout.strip()
@@ -163,7 +182,7 @@ class Capture(unittest.TestCase):
 
     def test_screenshot_invalid_processing(self):
         self.assertNotEqual(self.run_helper('screenshot', 'region', 'invalid', ok=False).returncode, 0)
-        self.assertFalse(self.calls('hyprctl'))
+        self.assertFalse(self.calls('tam-pane'))
 
     def test_capture_failures_do_not_copy_or_claim_success(self):
         for name, args in [('screenshot', ('fullscreen', 'copy')), ('text', ()), ('qr', ())]:
@@ -179,7 +198,7 @@ class Capture(unittest.TestCase):
         self.assertEqual((self.root / 'clipboard').read_text(), text)
         self.assertIn('eng+fra', self.calls('tesseract')[-1])
         self.assertFalse((self.root / 'NEVER').exists())
-        self.assert_dead('freeze-pid')
+        self.assert_unfrozen()
 
     def test_qr_sensitive_and_no_secret_in_output(self):
         secret = 'otpauth://fixture-secret'
@@ -189,7 +208,7 @@ class Capture(unittest.TestCase):
         self.assertIn('-Sdisable', self.calls('zbarimg')[-1])
         self.assertIn('-Sqrcode.enable', self.calls('zbarimg')[-1])
         self.assertEqual((self.root / 'clipboard').read_text(), secret)
-        self.assert_dead('freeze-pid')
+        self.assert_unfrozen()
 
     def test_decoder_failure(self):
         for name in ('text', 'qr'):
@@ -285,12 +304,12 @@ class Capture(unittest.TestCase):
         directory.mkdir(mode=0o700)
         (directory / 'region').write_text('640x480+20+30')
         monitors = json.loads(self.env['MONITORS'])
-        monitors[0]['id'] = 0
-        clients = [dict(title='WebcamOverlay', address='0x123', size=[320, 360], monitor=0)]
+        clients = [dict(id='0x123', app_id='WebcamOverlay-medium', title='WebcamOverlay',
+                        w=320, h=360, monitor='DP-fixture')]
         self.run_helper('webcam-resize', 'medium', extra={'CLIENTS': json.dumps(clients), 'MONITORS': json.dumps(monitors)})
-        dispatch = [args for args in self.calls('hyprctl') if args[0] == 'dispatch']
-        self.assertIn('x = 107, y = 120', dispatch[0][1])
-        self.assertIn('x = 513, y = 350', dispatch[1][1])
+        dispatch = [args for args in self.calls('tam-pane') if args[:2] == ['msg', 'dispatch']]
+        self.assertEqual(dispatch[0], ['msg', 'dispatch', 'resize_exact', '107', '120', '0x123'])
+        self.assertEqual(dispatch[1], ['msg', 'dispatch', 'move_exact', '513', '350', '0x123'])
 
 
 if __name__ == '__main__': unittest.main()

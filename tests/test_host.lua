@@ -5,6 +5,8 @@ local P = require("pydriver")
 local ROOT = H.ROOT
 local DESKTOP = ROOT .. "/src/desktop"
 local SHELL_HOST = DESKTOP .. "/shell/host"
+package.path = SHELL_HOST .. "/?.lua;" .. package.path
+local dock_start = require("dock_start")
 
 local T = H.suite("test_host")
 
@@ -13,7 +15,6 @@ import importlib.util, json, os, sys
 from pathlib import Path
 sys.path.insert(0, "HOSTDIR")
 import registry
-import dock_start
 import settings_store
 from unittest.mock import patch
 ]==]):gsub("HOSTDIR", SHELL_HOST)
@@ -39,13 +40,11 @@ T("bundle version wins over legacy version file", function()
   H.mkdirp(tmp .. "/share/tamlinux/shell")
   H.write(tmp .. "/share/tamlinux/version", "0.1.0\n")
   H.write(tmp .. "/BUNDLE", "format 1\nname tamlinux\nversion 1.2.3-dev\n")
-  local out = ev(([==[
-v1 = dock_start.shell_version(Path("SHELLDIR"))
-Path("ROOTDIR/BUNDLE").write_text("format 99\nname tamlinux\nversion 9.9.9\n")
-emit({"v1": v1, "v2": dock_start.shell_version(Path("SHELLDIR"))})
-]==]):gsub("SHELLDIR", tmp .. "/share/tamlinux/shell"):gsub("ROOTDIR", tmp))
-  H.eq(out.v1, "1.2.3-dev")
-  H.eq(out.v2, "0.1.0")
+  local v1 = dock_start.shell_version(tmp .. "/share/tamlinux/shell")
+  H.write(tmp .. "/BUNDLE", "format 99\nname tamlinux\nversion 9.9.9\n")
+  local v2 = dock_start.shell_version(tmp .. "/share/tamlinux/shell")
+  H.eq(v1, "1.2.3-dev")
+  H.eq(v2, "0.1.0")
 end)
 
 T("accepts a contained entry", function()
@@ -305,12 +304,10 @@ end)
 T("source version and missing metadata", function()
   local tmp = H.tmpdir("host-srcver")
   H.mkdirp(tmp .. "/src/desktop/shell")
-  local out = ev(([==[
-shell = Path("SHELLDIR/src/desktop/shell")
-before = dock_start.shell_version(shell)
-(Path("ROOTDIR/VERSION")).write_text("0.4.4-a\n")
-emit({"before": before, "after": dock_start.shell_version(shell)})
-]==]):gsub("SHELLDIR", tmp):gsub("ROOTDIR", tmp))
-  H.eq(out.before, "unknown")
-  H.eq(out.after, "0.4.4-a")
+  local shell = tmp .. "/src/desktop/shell"
+  local before = dock_start.shell_version(shell)
+  H.write(tmp .. "/VERSION", "0.4.4-a\n")
+  local after = dock_start.shell_version(shell)
+  H.eq(before, "unknown")
+  H.eq(after, "0.4.4-a")
 end)

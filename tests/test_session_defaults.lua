@@ -8,68 +8,82 @@ local LUAJIT = os.getenv("LUAJIT") or "luajit"
 
 local T = H.suite("test_session_defaults")
 
-T("editor default replaces inherited launcher and preserves personal choices", function()
+local function stage_pane_session()
+  local tmp = H.tmpdir("pane-session-env")
+  local bin = tmp .. "/package/bin"
+  local session = tmp .. "/package/share/tamlinux/session"
+  local config = tmp .. "/config/tamlinux/session/tam-pane.lua"
+  H.mkdirp(bin)
+  H.mkdirp(session)
+  H.mkdirp(tmp .. "/config/tamlinux/session")
+  H.mkdirp(tmp .. "/home")
+  H.write(config, "")
+  local pane = bin .. "/tam-pane"
+  H.write(pane, "#!/bin/sh\nexit 0\n")
+  H.chmod("755", pane)
+  local theme_init = bin .. "/tam-theme-init"
+  H.write(theme_init, "#!/bin/sh\nexit 0\n")
+  H.chmod("755", theme_init)
+  H.write(session .. "/session-owner.py",
+    'import json, os\nprint(json.dumps(dict(os.environ)))\n')
+  local start = bin .. "/tam-pane-session"
+  H.write(start, H.read(SESSION .. "/tam-pane-session"))
+  H.chmod("755", start)
+  return tmp, start
+end
+
+T("editor default uses tam-launch-editor and preserves personal choices", function()
+  local tmp, start = stage_pane_session()
   for _, c in ipairs({
     { nil, "tam-launch-editor --inline" },
     { "", "tam-launch-editor --inline" },
-    { "omarchy-launch-editor --inline", "tam-launch-editor --inline" },
     { "micro", "micro" },
     { "/personal/editor --wait", "/personal/editor --wait" },
   }) do
     local old, expected = c[1], c[2]
-    local env = { HOME = "/user-home", PATH = "/usr/bin" }
+    local env = {
+      HOME = tmp .. "/home",
+      PATH = "/usr/bin:/bin",
+      XDG_CONFIG_HOME = tmp .. "/config",
+    }
     if old ~= nil then env.EDITOR = old end
-    local r = H.run({ "/bin/bash", "-c", '. "$1"; printf %s "$EDITOR"',
-      "test", SESSION .. "/uwsm-env" }, { env = env, timeout = 10 })
+    local r = H.run({ start }, { env = env, timeout = 10 })
     H.eq(r.code, 0, r.err)
-    H.eq(r.out, expected, "editor=" .. tostring(old))
+    local got = H.json_decode(r.out)
+    H.eq(got.EDITOR, expected, "editor=" .. tostring(old))
   end
 end)
 
-T("uwsm boundary discards prior owner variables and keeps user roots", function()
+T("tam pane session sets desktop defaults, keeps user roots, and clears stale sockets", function()
+  local tmp, start = stage_pane_session()
   local env = {
-    HOME = "/user-home", PATH = "/usr/bin", XDG_CONFIG_HOME = "/personal-config",
-    OMARCHY_PATH = "/prior-owner", OMARCHY_CUSTOM = "/prior-choice",
+    HOME = tmp .. "/home",
+    PATH = "/usr/bin:/bin",
+    XDG_CONFIG_HOME = tmp .. "/config",
+    XDG_STATE_HOME = tmp .. "/state",
     TAMLINUX_MENU_EXTENSION = "/personal-menu",
+    WAYLAND_DISPLAY = "wayland-stale",
+    WAYLAND_SOCKET = "99",
+    DISPLAY = ":99",
+    TAM_PANE_SOCKET = "/tmp/stale-pane.sock",
+    HYPRLAND_INSTANCE_SIGNATURE = "stale-hypr",
   }
-  local r = H.run({ "/bin/bash", "-c", '. "$1"; /usr/bin/env', "test", SESSION .. "/uwsm-env" },
-    { env = env, timeout = 10 })
+  local r = H.run({ start }, { env = env, timeout = 10 })
   H.eq(r.code, 0, r.err)
-  local got = {}
-  for _, line in ipairs(H.splitlines(r.out)) do
-    local k, v = line:match("^([^=]*)=(.*)$")
-    if k then got[k] = v end
-  end
-  for k in pairs(got) do H.ok(k:sub(1, 8) ~= "OMARCHY_", "leaked " .. k) end
-  H.eq(got.XDG_CONFIG_HOME, "/personal-config")
+  local got = H.json_decode(r.out)
+  H.eq(got.XDG_CONFIG_HOME, tmp .. "/config")
   H.eq(got.TAMLINUX_MENU_EXTENSION, "/personal-menu")
   H.eq(got.TAMLINUX_SESSION, "1")
   H.eq(got.XDG_CURRENT_DESKTOP, "tam-pane")
   H.eq(got.XDG_SESSION_DESKTOP, "tam-pane")
-  H.contains(got.UWSM_FINALIZE_VARNAMES or "", "TAM_PANE_SOCKET")
-  H.contains(got.UWSM_WAIT_VARNAMES or "", "TAM_PANE_SOCKET")
-end)
-
-T("uwsm env preserves tam pane identity and wait finalise vars", function()
-  local env = { HOME = "/user-home", PATH = "/usr/bin", XDG_CURRENT_DESKTOP = "tam-pane" }
-  local r = H.run({ "/bin/bash", "-c", '. "$1"; /usr/bin/env', "test", SESSION .. "/uwsm-env" },
-    { env = env, timeout = 10 })
-  H.eq(r.code, 0, r.err)
-  local got = {}
-  for _, line in ipairs(H.splitlines(r.out)) do
-    local k, v = line:match("^([^=]*)=(.*)$")
-    if k then got[k] = v end
-  end
-  H.eq(got.XDG_CURRENT_DESKTOP, "tam-pane")
-  H.eq(got.XDG_SESSION_DESKTOP, "tam-pane")
-  local function has(var)
-    for w in (got[var] or ""):gmatch("%S+") do
-      if w == "TAM_PANE_SOCKET" then return true end
-    end
-    return false
-  end
-  H.ok(has("UWSM_FINALIZE_VARNAMES"))
-  H.ok(has("UWSM_WAIT_VARNAMES"))
+  H.eq(got.XDG_SESSION_TYPE, "wayland")
+  H.eq(got.TERMINAL, "tam-launch-terminal")
+  H.eq(got.TAMLINUX_STAY_AWAKE_FILE, tmp .. "/state/tamlinux/stay-awake")
+  H.eq(got.WAYLAND_DISPLAY, nil)
+  H.eq(got.WAYLAND_SOCKET, nil)
+  H.eq(got.DISPLAY, nil)
+  H.eq(got.TAM_PANE_SOCKET, nil)
+  H.eq(got.HYPRLAND_INSTANCE_SIGNATURE, nil)
 end)
 
 T("tam pane session defaults evaluate in sandbox contract", function()

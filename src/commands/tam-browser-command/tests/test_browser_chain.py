@@ -39,7 +39,7 @@ class BrowserChain(unittest.TestCase):
                     'XDG_DATA_HOME': str(self.data), 'XDG_DATA_DIRS': str(self.root / 'system-data'),
                     'XDG_CONFIG_HOME': str(self.root / 'config'), 'TEST_LOG': str(self.log),
                     'TEST_DEFAULT': 'chromium.desktop', 'BROWSER': 'must-be-unset', 'LANG': 'C'}
-        for name in ('python3', 'bash', 'env', 'jq', 'grep', 'date', 'basename', 'head'):
+        for name in ('python3', 'bash', 'env', 'jq', 'grep', 'date', 'basename', 'head', 'awk'):
             (self.bin / name).symlink_to(shutil.which(name))
         self.recorder = f'#!{sys.executable}\n' + '''
 import json, os, pathlib, sys
@@ -64,10 +64,17 @@ elif name in ('setsid', 'tam-app'):
 elif name == 'hyprctl':
     if args[:2] == ['clients', '-j']: print(os.environ.get('TEST_CLIENTS', '[]'))
     elif os.environ.get('TEST_LUA_FAIL') and args[1].startswith('hl.'): sys.exit(1)
+elif name == 'tam-pane':
+    if args[:2] == ['msg', 'windows']:
+        for win in json.loads(os.environ.get('TEST_WINDOWS', '[]')):
+            print(f"window\tapp_id={win.get('app_id', '')}\ttitle={win.get('title', '')}")
+    elif args[:3] == ['msg', 'dispatch', 'focus_app']:
+        if os.environ.get('TEST_FOCUS_FAIL'): sys.exit(1)
 elif '--help' in args and os.environ.get('TEST_FIREFOX'): print('MOZ_LOG')
 '''
         for name in ('xdg-settings', 'xdg-mime', 'systemd-run', 'tam-app',
-                     'setsid', 'hyprctl', 'busctl', 'xdg-terminal-exec', 'chromium', 'firefox'):
+                     'setsid', 'hyprctl', 'tam-pane', 'tam-launch-terminal',
+                     'busctl', 'xdg-terminal-exec', 'chromium', 'firefox'):
             self.stub(self.bin / name)
         self.desktop('chromium.desktop', 'chromium --profile-directory="Default Profile" %U')
 
@@ -178,16 +185,13 @@ elif '--help' in args and os.environ.get('TEST_FIREFOX'): print('MOZ_LOG')
         self.assertNotEqual(self.run_command('tam-launch-webapp').returncode, 0)
 
     def test_focus_owned_agent_title_and_legacy_dispatch_fallback(self):
-        clients = json.dumps([{'class': 'foot', 'initialClass': 'org.tamlinux.agent',
-                               'initialTitle': 'codex', 'address': '0x123'}])
-        result = self.run_command('tam-pane-focus-app', 'codex', TEST_CLIENTS=clients, TEST_LUA_FAIL='1')
+        result = self.run_command('tam-pane-focus-app', 'codex')
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls('hyprctl')[-1]['args'], ['dispatch', 'focuswindow', 'address:0x123'])
+        self.assertEqual(self.calls('tam-pane')[-1]['args'], ['msg', 'dispatch', 'focus_app', 'codex'])
 
     def test_old_agent_class_does_not_act_as_runtime_alias(self):
-        clients = json.dumps([{'class': 'foot', 'initialClass': 'org.omarchy.agent',
-                               'initialTitle': 'codex', 'address': '0x123'}])
-        self.assertNotEqual(self.run_command('tam-pane-focus-app', 'codex', TEST_CLIENTS=clients).returncode, 0)
+        self.assertNotEqual(self.run_command('tam-pane-focus-app', 'codex', TEST_FOCUS_FAIL='1').returncode, 0)
+        self.assertNotEqual(self.run_command('tam-pane-focus-app').returncode, 0)
 
     def test_focus_webapp_keeps_literal_url_and_focus_skips_launch(self):
         literal = 'https://example.org/?q=$(touch NEVER)&x=a b'
@@ -196,16 +200,17 @@ elif '--help' in args and os.environ.get('TEST_FIREFOX'): print('MOZ_LOG')
         self.assertEqual(self.calls('chromium')[-1]['args'][-1], '--app=' + literal)
         self.assertFalse((self.home / 'NEVER').exists())
         count = len(self.calls('chromium'))
-        clients = json.dumps([{'class': 'Example', 'title': 'Example', 'address': '0x456'}])
-        result = self.run_command('tam-launch-or-focus-webapp', 'Example', literal, TEST_CLIENTS=clients)
+        windows = json.dumps([{'app_id': 'Example', 'title': 'Example'}])
+        result = self.run_command('tam-launch-or-focus-webapp', 'Example', literal, TEST_WINDOWS=windows)
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(len(self.calls('chromium')), count)
+        self.assertEqual(self.calls('tam-pane')[-1]['args'], ['msg', 'dispatch', 'focus_app', 'Example'])
 
     def test_focus_tui_preserves_argv_and_rejects_empty_request(self):
         literal = 'literal $(touch NEVER) with spaces'
         result = self.run_command('tam-launch-or-focus-tui', 'micro', literal)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertEqual(self.calls('xdg-terminal-exec')[-1]['args'], ['--app-id=org.tamlinux.micro', '-e', 'micro', literal])
+        self.assertEqual(self.calls('tam-launch-terminal')[-1]['args'], ['--app-id=org.tamlinux.micro', '-e', 'micro', literal])
         self.assertFalse((self.home / 'NEVER').exists())
         self.assertNotEqual(self.run_command('tam-launch-or-focus-tui').returncode, 0)
 

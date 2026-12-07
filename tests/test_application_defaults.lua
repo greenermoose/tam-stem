@@ -29,14 +29,14 @@ T("empty configuration pairs custom state theme editor and kitty socket", functi
   local r = initialize(env)
   H.eq(r.code, 0, r.err)
   local created = H.json_decode(r.out).created
-  H.eq(#created, 15)
+  H.eq(#created, 14)
   local config = S.root .. "/config"
   H.eq(H.read(config .. "/xdg-terminals.list"):match("^[^\n]+"), "tamlinux-tam-last.desktop")
   H.contains(H.read(config .. "/alacritty/alacritty.toml"),
     S.root .. "/state/tamlinux/current/theme/alacritty.toml")
   H.eq(H.read(config .. "/imv/config"), "[binds]\n<Escape> = quit\n")
   H.contains(H.read(config .. "/kitty/kitty.conf"), "tamlinux-kitty-{kitty_pid}")
-  for _, relative in ipairs({ "alacritty/alacritty.toml", "kitty/kitty.conf", "foot/foot.ini",
+  for _, relative in ipairs({ "alacritty/alacritty.toml", "kitty/kitty.conf",
     "ghostty/config", "fontconfig/conf.d/99-tamlinux-monospace.conf" }) do
     H.contains(H.read(config .. "/" .. relative), "JetBrainsMono Nerd Font", relative)
   end

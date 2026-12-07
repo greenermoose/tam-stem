@@ -95,12 +95,18 @@ fi
 step="$1"
 
 if [[ $step == "off" ]]; then
-  while IFS= read -r mon; do
-    [[ -n $mon ]] && tam-pane msg dispatch dpms off "$mon" >/dev/null 2>&1
-  done < <(tam-pane msg monitors 2>/dev/null | awk -F'\t' '$1=="monitor"{for(i=2;i<=NF;i++) if(index($i,"name=")==1) print substr($i,6)}')
-  exit 0
+  monitors_out=$(tam-pane msg monitors 2>/dev/null) || exit 1
+  mapfile -t all_mons < <(awk -F'\t' '$1=="monitor"{for(i=2;i<=NF;i++) if(index($i,"name=")==1) print substr($i,6)}' <<<"$monitors_out")
+  rc=0
+  for mon in "${all_mons[@]}"; do
+    if [[ -n $mon ]]; then
+      tam-pane msg dispatch dpms off "$mon" >/dev/null 2>&1 || rc=1
+    fi
+  done
+  exit "$rc"
 elif [[ $step == "on" ]]; then
-  mapfile -t off_mons < <(tam-pane msg monitors 2>/dev/null | awk -F'\t' '
+  monitors_out=$(tam-pane msg monitors 2>/dev/null) || exit 1
+  mapfile -t off_mons < <(awk -F'\t' '
     $1 == "monitor" {
       name = ""; dpms = 1
       for (i = 2; i <= NF; i++) {
@@ -109,12 +115,13 @@ elif [[ $step == "on" ]]; then
       }
       if (dpms == 0 && name != "") print name
     }
-  ')
+  ' <<<"$monitors_out")
   (( ${#off_mons[@]} == 0 )) && exit 0
+  rc=0
   for mon in "${off_mons[@]}"; do
-    tam-pane msg dispatch dpms on "$mon" >/dev/null 2>&1
+    tam-pane msg dispatch dpms on "$mon" >/dev/null 2>&1 || rc=1
   done
-  exit 0
+  exit "$rc"
 fi
 
 [[ $step =~ ^(\+?[0-9]+%|[0-9]+%-)$ ]] || exit 2

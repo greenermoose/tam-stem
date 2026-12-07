@@ -122,7 +122,8 @@ elif name == 'tam-app':
     os.execvp(args[1], args[1:])
 '''
         for program in ('qs', 'tam-dock', 'timedatectl', 'busctl', 'setsid', 'tam-app',
-                        'xdg-terminal-exec', 'codex', 'mise', 'wpctl', 'pactl', 'pgrep', 'match-machine'):
+                        'tam-launch-terminal', 'xdg-terminal-exec', 'codex', 'mise', 'wpctl',
+                        'pactl', 'pgrep', 'match-machine'):
             path = self.bin / program
             path.write_text(source)
             path.chmod(0o755)
@@ -206,7 +207,7 @@ elif name == 'tam-app':
         result = self.run_command('tam-agent', '--pick')
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.calls('tam-dock')[0]['args'], ['menu', 'summon', 'setup.default.agent'])
-        self.assertFalse(self.calls('xdg-terminal-exec'))
+        self.assertFalse(self.calls('tam-launch-terminal'))
 
     def test_agent_launch_preserves_prompt_arguments_and_work_directory(self):
         self.choose_agent('codex')
@@ -215,7 +216,7 @@ elif name == 'tam-app':
         prompt = '--help; $(touch NEVER)\nnext line'
         result = self.run_command('tam-agent', '--prompt', prompt)
         self.assertEqual(result.returncode, 0, result.stderr)
-        terminal = self.calls('xdg-terminal-exec')[0]
+        terminal = self.calls('tam-launch-terminal')[0]
         self.assertEqual(terminal['args'], ['--app-id=org.tamlinux.agent', '-e',
                                            'codex', '--approve-for-me', '--', prompt])
         self.assertEqual(terminal['cwd'], str(work))
@@ -228,7 +229,7 @@ elif name == 'tam-app':
                 self.choose_agent(choice)
                 result = self.run_command('tam-agent')
                 self.assertNotEqual(result.returncode, 0)
-                self.assertFalse(self.calls('xdg-terminal-exec'))
+                self.assertFalse(self.calls('tam-launch-terminal'))
 
     def test_command_presence_checks_all_requested_programs(self):
         self.assertEqual(self.run_command('tam-cmd-present', 'codex', 'qs').returncode, 0)
@@ -276,7 +277,7 @@ elif name == 'tam-app':
     def test_missing_agent_installation_is_presented_as_discrete_argv(self):
         result = self.run_command('tam-default-agent', 'codex', TEST_MISE_WHERE_STATUS='1')
         self.assertEqual(result.returncode, 0, result.stderr)
-        terminal = self.calls('xdg-terminal-exec')[0]['args']
+        terminal = self.calls('tam-launch-terminal')[0]['args']
         self.assertEqual(terminal[-4:], ['argv', 'tam-default-agent', '--install', 'codex'])
         self.assertFalse((self.config / 'tamlinux/defaults/agent').exists())
         self.assertEqual(self.calls('mise')[0]['args'], ['where', 'codex'])
@@ -289,7 +290,7 @@ elif name == 'tam-app':
         self.assertEqual(self.run_command('tam-default-agent').stdout, 'pi\n')
         self.assertEqual(self.calls('mise')[0]['args'], ['use', '-g', 'codex'])
         self.assertFalse(self.calls('codex'))
-        self.assertFalse(self.calls('xdg-terminal-exec'))
+        self.assertFalse(self.calls('tam-launch-terminal'))
 
     def test_successful_install_commits_state_then_launches_inline(self):
         self.choose_agent('pi')
@@ -297,7 +298,7 @@ elif name == 'tam-app':
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertEqual(self.run_command('tam-default-agent').stdout, 'codex\n')
         self.assertEqual(self.calls('codex')[0]['args'], ['--approve-for-me'])
-        self.assertFalse(self.calls('xdg-terminal-exec'))
+        self.assertFalse(self.calls('tam-launch-terminal'))
         self.assertEqual(list((self.config / 'tamlinux/defaults').iterdir()),
                          [self.config / 'tamlinux/defaults/agent'])
 

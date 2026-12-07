@@ -272,13 +272,16 @@ T("dock start ignores legacy owner and preserves existing settings", function()
   local owner_file = tmp .. "/.config/tamlinux/shell/owner"
   H.mkdirp(tmp .. "/.config/tamlinux/shell")
   H.write(owner_file, "quickshell\n")
-  local dock_script = ROOT .. "/src/desktop/shell/host/dock_start.py"
+  local dock_script = ROOT .. "/src/desktop/shell/host/dock_start.lua"
+  local fixture_layout = tmp .. "/fixture-dock-layout.json"
+  H.write(fixture_layout, '{"version":1,"left":[],"center":[],"right":[]}\n')
+  local luajit = os.getenv("LUAJIT") or "luajit"
   local function dockrun(extra)
     -- Exact environment like the Python suite: no ambient XDG_* leakage.
-    local env = {}
+    local env = { TAMLINUX_DEFAULT_BAR_LAYOUT = fixture_layout }
     for k, v in pairs(base) do env[k] = v end
     for k, v in pairs(extra or {}) do env[k] = v end
-    return H.run({ "python3", "-I", dock_script }, { env = env, timeout = 30 })
+    return H.run({ luajit, "-E", dock_script }, { env = env, timeout = 30 })
   end
   -- dock_start rejects relative TAMLINUX_DOCK executables when tam-dock is selected.
   local res_rel = dockrun({ TAMLINUX_SURFACE_OWNER = "tam-dock",

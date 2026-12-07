@@ -57,9 +57,20 @@ function M.clean_clone(repo, revision, parent)
   return clone, full
 end
 
-local function usable(prefix)
-  return prefix and H.isfile(prefix .. "/include/tam.h")
-    and H.isfile(prefix .. "/lib/pkgconfig/libtam-display.pc")
+local function usable(prefix, env)
+  if not prefix or prefix == "" then return false end
+  if not (H.isfile(prefix .. "/include/tam.h")
+      and H.isfile(prefix .. "/lib/pkgconfig/libtam-display.pc")
+      and H.isfile(prefix .. "/lib/pkgconfig/libtam-display-session.pc")) then
+    return false
+  end
+  local check_env = {}
+  for k, v in pairs(env or {}) do check_env[k] = v end
+  check_env.PKG_CONFIG_PATH = prefix .. "/lib/pkgconfig"
+    .. (check_env.PKG_CONFIG_PATH and ":" .. check_env.PKG_CONFIG_PATH or "")
+  local r = P.run({ "pkg-config", "--atleast-version=0.4.1", "libtam-display-session" },
+    { env = check_env, clear_env = true })
+  return r.code == 0
 end
 
 local function cpu_count()
@@ -67,23 +78,28 @@ local function cpu_count()
 end
 
 function M.prepare_libtam(repo, clone, parent, env)
-  if usable(env.LIBTAM_PREFIX) then return env.LIBTAM_PREFIX end
-  local pkg = P.run({ "pkg-config", "--variable=prefix", "libtam-display" }, { env = env, clear_env = true })
-  if pkg.code == 0 and usable(pkg.stdout:gsub("%s+$", "")) then return end
-  local f = io.open(clone .. "/components.lock", "r")
-  if not f then return end
+  if usable(env.LIBTAM_PREFIX, env) then return env.LIBTAM_PREFIX end
+  local pkg = P.run({ "pkg-config", "--variable=prefix", "libtam-display-session" },
+    { env = env, clear_env = true })
+  if pkg.code == 0 and usable(pkg.stdout:gsub("%s+$", ""), env) then return end
+  local sibling = repo .. "/../libtam"
   local pin
-  for line in f:lines() do
-    pin = line:match("^libtam%s+(%x+)%s*$")
-    if pin then break end
+  local f = io.open(clone .. "/components.lock", "r")
+  if f then
+    for line in f:lines() do
+      pin = line:match("^libtam%s+(%x+)%s*$")
+      if pin then break end
+    end
+    f:close()
   end
-  f:close()
+  if not pin and H.exists(sibling .. "/.git") then
+    pin = checked({ "git", "-C", sibling, "rev-parse", "--verify", "HEAD^{commit}" }):match("^(%x+)")
+  end
   if not pin then return end
   local arch = checked({ "uname", "-m" }):gsub("%s+$", "")
   local key = checked({ "sha256sum" }, { stdin = table.concat({ "v2", "libtam", pin, arch }, "\0") }):sub(1, 16)
   local cache = repo .. "/scratch/source-install/cache/libtam/" .. key
-  if usable(cache) then return cache end
-  local sibling = repo .. "/../libtam"
+  if usable(cache, env) then return cache end
   if not H.exists(sibling .. "/.git") then return end
   local src, prefix = parent .. "/libtam-src", parent .. "/libtam"
   H.mkdirp(src)
@@ -92,7 +108,7 @@ function M.prepare_libtam(repo, clone, parent, env)
   checked({ "tar", "-xf", archive, "-C", src })
   checked({ "make", "-C", src, "-j" .. cpu_count(), "install", "install-display",
     "install-session", "PREFIX=" .. prefix }, { env = env, clear_env = true, timeout = 300 })
-  if usable(prefix) then return prefix end
+  if usable(prefix, env) then return prefix end
 end
 
 local function discover(clone, luajit)

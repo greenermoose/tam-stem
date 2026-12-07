@@ -65,6 +65,9 @@ elif name == 'bluetoothctl':
     if args == ['list']: print('Controller AA:BB:CC:DD:EE:FF Fixture')
     elif args[0] == 'show': print('Powered: yes')
 elif name == 'hyprctl': print(os.environ.get('TEST_TEMPERATURE', '4000'))
+elif name == 'tam-pane':
+    if args == ['msg', 'gamma']:
+        print('gamma\ttemperature=' + os.environ.get('TEST_TEMPERATURE', '4000'))
 elif name == 'upower':
     if args == ['-e']: print('/org/freedesktop/UPower/devices/battery_BAT0')
     else: print('native-path: BAT0\\npercentage: 80%\\nenergy-full: 50 Wh\\nenergy-rate: 0.1 W\\nstate: pending-charge')
@@ -78,7 +81,7 @@ elif name == 'cp':
 '''
         # systemctl was already a recorder; replace it with this expanded one.
         for name in ('nmcli', 'iw', 'ip', 'qrencode', 'powerprofilesctl', 'gsettings',
-                     'dconf', 'pkill', 'rfkill', 'bluetoothctl', 'hyprctl', 'upower',
+                     'dconf', 'pkill', 'rfkill', 'bluetoothctl', 'hyprctl', 'tam-pane', 'upower',
                      'curl', 'systemctl', 'cp'):
             path = self.bin / name
             if path.is_symlink(): path.unlink()

@@ -2,6 +2,12 @@ WHATNOW
 
 STATE
 
+  W27 resolves all seven tam-stem suite failure groups (application
+  defaults, session defaults, session launcher, browser command, region
+  capture, monitor, and shell), rewrites dock_start.py in LuaJIT as
+  src/desktop/shell/host/dock_start.lua, fixes tam-brightness-display
+  DPMS failure propagation, and updates check_all.lua libtam staging.
+
   W26 (0.2.7) starts tam-pane through systemd-cat so its messages and
   its children's reach the journal (tam-pane B13). Takes effect at the
   next graphical login with an installed build.
