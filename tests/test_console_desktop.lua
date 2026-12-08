@@ -1,4 +1,4 @@
---- Console identity, duplicate-session refusal and literal installed dispatch.
+--- Console identity, duplicate-session refusal and PATH-first dispatch.
 local H = require("harness")
 local P = require("pydriver")
 
@@ -174,7 +174,8 @@ try:
              patch.object(console.os, "isatty", return_value=True), \
              patch.object(console.os, "tcgetpgrp", return_value=os.getpgrp()), \
              patch.object(console, "session_environment", return_value=identity), \
-             patch.dict(os.environ, {"WAYLAND_DISPLAY": "stale",
+             patch.dict(os.environ, {"PATH": prog["empty"],
+                                     "WAYLAND_DISPLAY": "stale",
                                      "TAM_PANE_SOCKET": "/tmp/stale.sock",
                                      "TAM_PANE_BIN": "/home/user/.local/bin/tam-pane",
                                      "XDG_SESSION_ID": "stale"}), \
@@ -199,7 +200,7 @@ finally:
     sys.argv = saved_argv
     _os.environ.clear()
     _os.environ.update(saved_environ)
-]==], { bindir = tmp, identity = identity })
+]==], { bindir = tmp, identity = identity, empty = H.tmpdir("console path ") })
   for _, r in ipairs(out.results) do
     H.eq(r.code, 23)
     H.eq(r.path, pane)
@@ -209,6 +210,42 @@ finally:
     H.eq(r.fresh_sock, false)
   end
   H.eq(out.bad, { true, true, true })
+end)
+
+T("a session launcher on PATH wins over the installed one", function()
+  local installed = H.tmpdir("console installed ")
+  H.write(installed .. "/tam-pane-session", "")
+  H.chmod("755", installed .. "/tam-pane-session")
+  local plain = H.tmpdir("console plain ")
+  H.write(plain .. "/tam-pane-session", "")
+  H.chmod("644", plain .. "/tam-pane-session")
+  local dev = H.tmpdir("console dev ")
+  H.write(dev .. "/tam-pane-session", "")
+  H.chmod("755", dev .. "/tam-pane-session")
+  local cwd = H.tmpdir("console cwd ")
+  H.write(cwd .. "/tam-pane-session", "")
+  H.chmod("755", cwd .. "/tam-pane-session")
+  local out = ev([==[
+import os as _os
+here = _os.getcwd()
+_os.chdir(prog["cwd"])
+try:
+    sep = _os.pathsep
+    emit({
+        # Relative entries and non-executable files are skipped.
+        "dev": str(console.resolve_endpoint(prog["installed"], [],
+            sep.join(["", ".", "bin", prog["plain"], prog["dev"]]))),
+        "pane": str(console.resolve_endpoint(prog["installed"], ["pane"], prog["dev"])),
+        "installed": str(console.resolve_endpoint(prog["installed"], [], sep.join([".", prog["plain"]]))),
+        "unset": str(console.resolve_endpoint(prog["installed"], [], "")),
+    })
+finally:
+    _os.chdir(here)
+]==], { installed = installed, plain = plain, dev = dev, cwd = cwd })
+  H.eq(out.dev, dev .. "/tam-pane-session")
+  H.eq(out.pane, dev .. "/tam-pane-session")
+  H.eq(out.installed, installed .. "/tam-pane-session")
+  H.eq(out.unset, installed .. "/tam-pane-session")
 end)
 
 T("help does not require a tty or start anything", function()

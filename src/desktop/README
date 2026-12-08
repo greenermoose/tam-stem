@@ -7,7 +7,9 @@ portal, and the clock, keyboard, and monitor helpers. tam-stem installs
 the console entry (tam-desktop), themes, assets, and system integration.
 
 Tamlinux boots to a text login. Run tam-desktop from a local foreground
-console to start the graphical desktop. The tam-pane session uses a systemd
+console to start the graphical desktop. It runs the first tam-pane-session
+on PATH (an absolute directory such as ~/.local/bin), else the installed
+one beside it. The tam-pane session uses a systemd
 user scope and target, and the Tamlinux capture portal handles screen capture
 with the compositor and PipeWire.
 

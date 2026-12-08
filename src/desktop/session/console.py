@@ -43,14 +43,30 @@ def compositor_running(uid=None):
     return False
 
 
-def resolve_endpoint(base, args):
+def path_endpoint(name, search_path):
+    """First executable `name` in an absolute PATH directory, or None."""
+    for entry in (search_path or "").split(os.pathsep):
+        if not os.path.isabs(entry):
+            continue
+        candidate = Path(entry) / name
+        if candidate.is_file() and os.access(candidate, os.X_OK):
+            return candidate
+    return None
+
+
+def resolve_endpoint(base, args, search_path=None):
     if not args:
         target = DEFAULT_SESSION
     elif len(args) == 1 and args[0] in SESSION_ENDPOINTS:
         target = args[0]
     else:
         raise ValueError("expected no arguments or 'tam-pane'; use --help")
-    return Path(base) / SESSION_ENDPOINTS[target]
+    name = SESSION_ENDPOINTS[target]
+    # PATH first, as tam-pane-session finds tam-pane: a tam-twig build in
+    # ~/.local/bin runs the whole session; otherwise the installed one runs.
+    # Relative PATH entries are ignored so the working directory never wins.
+    found = path_endpoint(name, os.environ.get("PATH", "") if search_path is None else search_path)
+    return found or Path(base) / name
 
 
 def session_environment(tty, uid, foreground, command=query, compositor_probe=compositor_running):

@@ -2,6 +2,11 @@ WHATNOW
 
 STATE
 
+  W32 (0.3.1) has tam-desktop (console.py) start the first executable
+  tam-pane-session in an absolute PATH directory, falling back to the
+  installed one, so a ~/.local tam-twig build runs the whole session.
+  Takes effect once tam-stem 0.3.1 is installed (stage or ~/.local).
+
   W31 (0.3.0) hands the graphical session to tam-twig (D303): the
   session launcher, tam-pane.lua, shell host, menus, plugins, capture
   portal, session units and 44 session commands now live there, at the
@@ -98,6 +103,3 @@ NEXT
   1. Verify this revision with the locked libtam development files for
      Tamlinux 0.7.15.
   2. Keep wlroots active until the later compositor P6 milestones pass.
-  3. With Fred's approval (login path): have console.py start
-     tam-pane-session through PATH first, so a ~/.local tam-twig install
-     can run a whole development session (W31 HANDOFF).

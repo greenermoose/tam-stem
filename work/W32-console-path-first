@@ -1,0 +1,42 @@
+W32 CONSOLE PATH FIRST
+
+Date: 2026-12-08
+AI harness: Claude Code 2.1.339
+AI model: claude-opus-5-5
+Pairs with: tam-stem W31-session-to-twig, tam-twig W63-session-from-stem
+
+GUIDANCE
+
+  W31 left one step before a tam-twig development build could run a
+  whole session: the console entry started tam-pane-session only from
+  its own bin directory. Fred: "Yes, make the console.py PATH-first
+  change".
+
+DONE
+
+  - Version 0.3.1.
+  - console.py resolve_endpoint looks for tam-pane-session in each
+    absolute PATH directory first, as tam-pane-session already does for
+    tam-pane, and falls back to the installed launcher beside
+    tam-desktop. Relative PATH entries (empty, ".", "bin") are skipped,
+    so the working directory never supplies the launcher. A file that
+    is not executable is skipped.
+  - test_console_desktop: the dispatch test pins PATH to an empty
+    folder; a new test covers a development launcher on PATH, the
+    pane alias, skipped relative and non-executable entries, and the
+    installed fallback.
+  - make test passes.
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - This changes the login path but is only on dev. It takes effect
+    once tam-stem 0.3.1 is installed. Rollback: install the previous
+    tam-stem, or revert this commit.
+  - With it, make install PREFIX=$HOME/.local in tam-twig puts
+    tam-pane-session in ~/.local/bin, so the next tam-desktop runs the
+    development session with its user units. make uninstall in tam-twig
+    returns to the stage.
