@@ -30,11 +30,15 @@ T("launcher preserves argv and editor lifetime", function()
   H.write(journal, "#!/bin/sh\nexit 0\n")
   H.chmod("755", journal)
   local launcher = bindir .. "/tam-launch-tui"
-  H.write(launcher, "#!/usr/bin/python3\n"
-    .. "import json,os,sys,time\n"
-    .. "from pathlib import Path\n"
-    .. "Path(os.environ['CAPTURE']).write_text(json.dumps({'args':sys.argv[1:],'pid':os.getpid(),'session':os.getsid(0)}))\n"
-    .. "time.sleep(20)\n")
+  H.write(launcher, "#!/usr/bin/env luajit\n"
+    .. "local ffi = require('ffi')\n"
+    .. "ffi.cdef[[ int getpid(void); int getsid(int); struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
+    .. "local args = {}\n"
+    .. "for i = 1, #arg do args[i] = string.format('%q', arg[i]) end\n"
+    .. "local f = assert(io.open(os.getenv('CAPTURE'), 'wb'))\n"
+    .. "f:write(string.format('{\"args\":[%s],\"pid\":%d,\"session\":%d}', table.concat(args, ','), tonumber(ffi.C.getpid()), tonumber(ffi.C.getsid(0))))\n"
+    .. "f:close()\n"
+    .. "ffi.C.nanosleep(ffi.new('struct ts', { 20, 0 }), nil)\n")
   H.chmod("755", launcher)
   local record = temp .. "/record"
   -- Exact environment (no ambient inheritance) like the Python suite.

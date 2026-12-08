@@ -1,5 +1,6 @@
 PREFIX ?= $(HOME)/.local
 MANDIR ?= $(PREFIX)/share/man
+LUAJIT ?= luajit
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -Wall -Wextra -Wpedantic -std=c17 -g
@@ -24,7 +25,7 @@ build/tam-journal: tam-journal.c | build
 	$(CC) $(CFLAGS) $(CORE_CFLAGS) $< $(CORE_LIBS) -o $@
 
 check: build/tam-journal
-	TAM_JOURNAL_TEST_BIN=$(CURDIR)/build/tam-journal python3 -B tests/test_journal.py
+	TAM_JOURNAL_TEST_BIN=$(CURDIR)/build/tam-journal $(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_journal.lua
 
 install: build/tam-journal
 	install -Dm755 build/tam-journal $(DESTDIR)$(PREFIX)/bin/tam-journal

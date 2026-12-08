@@ -1,10 +1,11 @@
 PREFIX ?= /usr/local
+LUAJIT ?= luajit
 
 .PHONY: check install
 
 check:
 	bash -n tam-launch-terminal
-	python3 -B -m unittest discover -s tests -v
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_launchers.lua
 
 install:
 	install -Dm755 tam-launch-terminal $(DESTDIR)$(PREFIX)/bin/tam-launch-terminal

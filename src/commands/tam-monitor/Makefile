@@ -1,4 +1,5 @@
 PREFIX ?= /usr/local
+LUAJIT ?= luajit
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -Wall -Wextra -Wpedantic -std=c17
@@ -61,19 +62,19 @@ HW_WRAPS = tam_monitor_sysfs_drm_path tam_monitor_sysfs_graphics_path tam_monito
 check-native: native
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DISPLAY_CFLAGS) $(NATIVE_OBJS) tests/native-fixture.c $(DISPLAY_LIBS) \
 		$(foreach s,$(HW_WRAPS),-Wl,--wrap=$(s)) -o build/tam-monitor-fixture
-	PYTHONDONTWRITEBYTECODE=1 python3 -B tests/native_cli.py
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/native_cli.lua
 
 PREVIEW_WRAPS = tam_monitor_console_writable tam_monitor_console_lit_area tam_monitor_console_set_area tam_monitor_hotplug_open tam_monitor_hotplug_event tam_vt_open tam_vt_check tam_vt_check_restore tam_vt_claim tam_vt_release tam_vt_close tam_vt_blank tam_vt_wake tam_display_map_console_fb tam_display_session_open tam_display_session_device tam_display_session_bus_fd tam_display_session_bus_events tam_display_session_dispatch tam_display_session_check tam_display_session_check_restore tam_display_session_close tam_display_capture_fd tam_display_state_verify_console_fb tam_display_state_set_access_check tam_display_state_keep tam_display_state_blank tam_display_state_wake tam_display_state_is_detached tam_display_state_recovery_required tam_display_state_restore tam_display_state_free
 check-preview: native
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(DISPLAY_CFLAGS) $(NATIVE_OBJS) tests/native-preview-fixture.c $(DISPLAY_LIBS) $(foreach s,$(PREVIEW_WRAPS),-Wl,--wrap=$(s)) -o build/tam-monitor-preview-fixture
-	PYTHONDONTWRITEBYTECODE=1 python3 -B tests/native_preview.py
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/native_preview.lua
 
 check-events: | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) -I. tests/native_events.c native-events.c -o build/test-native-events
 	./build/test-native-events
 
 check: check-native check-preview check-events
-	PYTHONDONTWRITEBYTECODE=1 python3 -B -m unittest discover -s tests -p 'test_monitor.py' -v
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_monitor.lua
 
 install: build/tam-monitor
 	install -Dm755 build/tam-monitor $(DESTDIR)$(PREFIX)/bin/tam-monitor
