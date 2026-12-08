@@ -5,7 +5,7 @@ local ROOT = H.ROOT
 local T = H.suite("test_application_defaults")
 
 local function initialize(env, assets)
-  local r = H.run({ "python3", "-I", ROOT .. "/src/desktop/session/initialize.py",
+  local r = H.run({ os.getenv("LUAJIT") or "luajit", "-E", ROOT .. "/src/desktop/session/initialize.lua",
     assets or (ROOT .. "/src/desktop/assets") }, { env = env })
   return r
 end

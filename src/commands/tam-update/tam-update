@@ -64,27 +64,48 @@ if [[ ! -f $record || -L $record || $(/usr/bin/stat -c %u "$record") != 0 || $(/
   echo "Native updates require the separate boot provider's recovery handoff: $record" >&2
   exit 1
 fi
-/usr/bin/python3 -I - "$record" "$updates" <<'PYTHON'
-import hashlib,json,sys
-from pathlib import Path
-p=Path(sys.argv[1]);d=json.loads(p.read_text())
-if d.get('schema')!=1 or d.get('ready') is not True or d.get('operation')!='native-update' or not isinstance(d.get('recoveryArtifacts'),list) or not d['recoveryArtifacts']:
-    sys.exit('Native/boot recovery record is incomplete')
-for artifact in d['recoveryArtifacts']:
-    path=Path(artifact['path'])
-    if not path.is_absolute() or not path.is_file() or path.is_symlink():
-        sys.exit('Recovery artifact is unavailable')
-    with path.open('rb') as handle:
-        if hashlib.file_digest(handle,'sha256').hexdigest()!=artifact['sha256']:
-            sys.exit('Recovery artifact changed')
-# Carried compositor patches must be staged/reviewed for this exact transaction.
-approved=d.get('approvedProviderVersions',{})
-for line in sys.argv[2].splitlines():
-    fields=line.split()
-    if len(fields)!=4 or fields[2]!='->':sys.exit('Unexpected native update preview')
-    if fields[0] in ('hyprland','aquamarine') and approved.get(fields[0])!=fields[3]:
-        sys.exit('Stage the maintained '+fields[0]+' provider for '+fields[3]+' before updating')
-PYTHON
+lua_root=$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")/share/tamlinux/lua
+if [[ ! -d $lua_root ]]; then
+  lua_root=$(dirname "$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")")/desktop/lua
+fi
+/usr/bin/luajit -E - "$lua_root" "$record" "$updates" <<'LUA'
+package.path = arg[1] .. "/?.lua"
+package.cpath = ""
+local json = require("tam_stem.json")
+local posix = require("tam_stem.posix")
+local function die(msg) io.stderr:write(msg .. "\n"); os.exit(1) end
+local raw = posix.read_file(arg[2])
+if not raw then die("Native/boot recovery record is unreadable") end
+local ok, d = pcall(json.decode, raw)
+if not ok or type(d) ~= "table" or d.schema ~= 1 or d.ready ~= true
+    or d.operation ~= "native-update" or not json.is_array(d.recoveryArtifacts)
+    or #d.recoveryArtifacts == 0 then
+  die("Native/boot recovery record is incomplete")
+end
+for _, artifact in ipairs(d.recoveryArtifacts) do
+  local p = type(artifact) == "table" and artifact.path or ""
+  local st = p ~= "" and posix.lstat(p) or nil
+  if p:sub(1, 1) ~= "/" or not st or not st.is_file or st.is_link then
+    die("Recovery artifact is unavailable")
+  end
+  local r = posix.run({ "/usr/bin/sha256sum", "--", p }, { timeout = 30 })
+  if r.code ~= 0 or r.stdout:match("^(%x+)") ~= artifact.sha256 then
+    die("Recovery artifact changed")
+  end
+end
+-- Carried compositor patches must be staged/reviewed for this exact transaction.
+local approved = type(d.approvedProviderVersions) == "table" and d.approvedProviderVersions or {}
+for line in ((arg[3] or "") .. "\n"):gmatch("(.-)\r?\n") do
+  if line:match("%S") then
+    local fields = {}
+    for tok in line:gmatch("%S+") do fields[#fields + 1] = tok end
+    if #fields ~= 4 or fields[3] ~= "->" then die("Unexpected native update preview") end
+    if (fields[1] == "hyprland" or fields[1] == "aquamarine") and approved[fields[1]] ~= fields[4] then
+      die("Stage the maintained " .. fields[1] .. " provider for " .. fields[4] .. " before updating")
+    end
+  end
+end
+LUA
 # Native confirmation remains interactive. A failed snapshot stops the update.
 if /usr/bin/pacman -Qq | /usr/bin/grep -qx 'omarchy'; then
   echo "Full system/AUR updating awaits the old-package cutover." >&2

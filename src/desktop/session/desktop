@@ -11,4 +11,4 @@ if [ "$#" -eq 1 ] && { [ "$1" = "--help" ] || [ "$1" = "-h" ]; }; then
 fi
 bin_dir="$(dirname "$(readlink -f "$0")")"
 session_dir="$(readlink -f "$bin_dir/../share/tamlinux/session")"
-exec /usr/bin/python3 -I "$session_dir/console.py" "$bin_dir" "$@"
+exec /usr/bin/luajit -E "$session_dir/console.lua" "$bin_dir" "$@"

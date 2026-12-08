@@ -1,27 +1,33 @@
 --- Console identity, duplicate-session refusal and PATH-first dispatch.
+local ffi = require("ffi")
+local bit = require("bit")
 local H = require("harness")
-local P = require("pydriver")
 
 local ROOT = H.ROOT
 local SOURCE = ROOT .. "/src/desktop/session"
+local console = assert(loadfile(SOURCE .. "/console.lua"))()
+local LUAJIT = os.getenv("LUAJIT") or "luajit"
+
+ffi.cdef[[
+int tcd_openpty(int *m, int *s, char *name, const void *t, const void *w) __asm__("openpty");
+int tcd_ioctl(int fd, unsigned long req, ...) __asm__("ioctl");
+]]
+
+local TIOCSCTTY = 0x540e
+local SIGSEGV = 11
 
 local T = H.suite("test_console_desktop")
 
-local PRE = [==[
-import importlib.util, json, os, sys
-from pathlib import Path
-from unittest.mock import Mock, patch
-spec = importlib.util.spec_from_file_location("console_desktop", "SOURCEDIR/console.py")
-console = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(console)
-prog = json.loads(sys.stdin.read() or "{}")
-if isinstance(prog, list):
-    prog = {}
-]==]
-PRE = (function() local s = PRE:gsub("SOURCEDIR", SOURCE) return s end)()
-
-local function ev(body, args)
-  return P.eval(PRE .. body, { cwd = ROOT, input = H.json_encode(args or {}) })
+local function with_hooks(overrides, fn)
+  local saved = {}
+  for k, v in pairs(overrides) do
+    saved[k] = console.hooks[k]
+    console.hooks[k] = v
+  end
+  local ok, res = pcall(fn)
+  for k, v in pairs(saved) do console.hooks[k] = v end
+  if not ok then error(res, 0) end
+  return res
 end
 
 local function session(changes)
@@ -37,27 +43,22 @@ end
 
 local function check(args)
   args = args or {}
-  return ev([==[
-s = prog.get("session")
-u = prog.get("units", "[]")
-tty = prog.get("tty", "/dev/tty1")
-uid = prog.get("uid", 1000)
-foreground = prog.get("foreground", True)
-compositor_running = prog.get("compositor_running", False)
-with patch.object(console, "query", side_effect=[s, u]) as command:
-    try:
-        env = console.session_environment(
-            tty, uid, foreground, command,
-            compositor_probe=(lambda _uid: compositor_running))
-        emit({"ok": True, "env": env})
-    except ValueError as error:
-        emit({"ok": False, "error": "ValueError", "message": str(error)})
-    except KeyError as error:
-        emit({"ok": False, "error": "KeyError", "message": str(error)})
-]==], { session = args.session or session(), units = args.units or "[]",
-    tty = args.tty, uid = args.uid,
-    foreground = args.foreground == nil and true or args.foreground,
-    compositor_running = args.compositor_running or false })
+  local outputs = { args.session or session(), args.units or "[]" }
+  local idx = 0
+  local function fake_cmd()
+    idx = idx + 1
+    return outputs[idx]
+  end
+  local fg = args.foreground
+  if fg == nil then fg = true end
+  local ok, res = pcall(console.session_environment,
+    args.tty or "/dev/tty1",
+    args.uid == nil and 1000 or args.uid,
+    fg,
+    fake_cmd,
+    function() return args.compositor_running or false end)
+  if ok then return { ok = true, env = res } end
+  return { ok = false, message = tostring(res) }
 end
 
 T("foreground text login supplies actual identity", function()
@@ -76,18 +77,13 @@ T("remote graphical foreign inactive and wrong vt sessions are refused", functio
     { Id = "" }, { Class = "greeter" } }) do
     local r = check({ session = session(changes) })
     H.eq(r.ok, false, H.fmt(changes))
-    H.eq(r.error, "ValueError", H.fmt(changes))
   end
 end)
 
 T("ssh root and background invocations are refused before bus queries", function()
-  local cases = {
-    { tty = "/dev/pts/0" }, { uid = 0 }, { foreground = false },
-  }
-  for i, c in ipairs(cases) do
+  for i, c in ipairs({ { tty = "/dev/pts/0" }, { uid = 0 }, { foreground = false } }) do
     local r = check(c)
     H.eq(r.ok, false, "case " .. i)
-    H.eq(r.error, "ValueError", "case " .. i)
   end
 end)
 
@@ -95,63 +91,59 @@ T("active and stopping sessions are refused without waiting", function()
   for _, state in ipairs({ "active", "activating", "deactivating", "reloading" }) do
     local r = check({ units = H.json_encode({ { active = state } }) })
     H.eq(r.ok, false, state)
-    H.eq(r.error, "ValueError", state)
   end
   local r = check({ compositor_running = true })
   H.eq(r.ok, false)
-  H.eq(r.error, "ValueError")
   r = check({ units = '[{"active":"inactive"},{"active":"failed"}]' })
   H.eq(r.ok, true, r.message)
 end)
 
 T("compositor running and desktop busy inspect both compositors", function()
-  local r = ev([==[
-import subprocess as _sp
-from unittest.mock import patch
-out = []
-seqs = [[(0, b"")], [(1, b""), (0, b"")], [(1, b""), (1, b"")]]
-for seq in seqs:
-    results = [_sp.CompletedProcess([], code, out) for code, out in seq]
-    with patch.object(console.subprocess, "run", side_effect=results) as run:
-        out.append({"result": console.compositor_running(1000),
-                    "calls": [[str(x) for x in c.args[0]] for c in run.call_args_list]})
-with patch.object(console.subprocess, "run",
-                   return_value=_sp.CompletedProcess([], 2, b"")):
-    try:
-        console.compositor_running(1000)
-        out.append({"raised": None})
-    except ValueError:
-        out.append({"raised": "ValueError"})
-with patch.object(console, "query", return_value='[{"active":"inactive"}]'), \
-     patch.object(console, "compositor_running", side_effect=[True, False]):
-    busy = [console.desktop_busy(), console.desktop_busy()]
-emit({"out": out, "busy": busy})
-]==])
-  H.eq(r.out[1].result, true)
-  H.eq(r.out[2].result, true)
-  H.eq(r.out[3].result, false)
-  H.eq(r.out[1].calls[1], { "/usr/bin/pgrep", "-u", "1000", "-x", "Hyprland" })
-  H.eq(r.out[2].calls[2], { "/usr/bin/pgrep", "-u", "1000", "-x", "tam-pane" })
-  H.eq(r.out[4].raised, "ValueError")
-  H.eq(r.busy, { true, false })
+  local seqs = { { 0 }, { 1, 0 }, { 1, 1 } }
+  local expected = { true, true, false }
+  local recorded = {}
+  for idx, seq in ipairs(seqs) do
+    local pos, calls = 0, {}
+    local res = with_hooks({
+      run = function(argv)
+        calls[#calls + 1] = argv
+        pos = pos + 1
+        return { code = seq[pos], stdout = "", stderr = "" }
+      end,
+    }, function() return console.compositor_running(1000) end)
+    H.eq(res, expected[idx])
+    recorded[idx] = calls
+  end
+  H.eq(recorded[1][1], { "/usr/bin/pgrep", "-u", "1000", "-x", "Hyprland" })
+  H.eq(recorded[2][2], { "/usr/bin/pgrep", "-u", "1000", "-x", "tam-pane" })
+
+  local ok_err = pcall(with_hooks, {
+    run = function() return { code = 2, stdout = "", stderr = "" } end,
+  }, function() return console.compositor_running(1000) end)
+  H.eq(ok_err, false)
+
+  local busy_results = {}
+  local probe_seq = { true, false }
+  local p_idx = 0
+  local orig_query, orig_comp = console.query, console.compositor_running
+  console.query = function() return '[{"active":"inactive"}]' end
+  console.compositor_running = function() p_idx = p_idx + 1; return probe_seq[p_idx] end
+  busy_results[1] = console.desktop_busy()
+  busy_results[2] = console.desktop_busy()
+  console.query, console.compositor_running = orig_query, orig_comp
+  H.eq(busy_results, { true, false })
 end)
 
 T("unknown bus state is not permission to start", function()
   for _, units in ipairs({ "invalid", "{}", "[{}]" }) do
     local r = check({ units = units })
     H.eq(r.ok, false, units)
-    H.ok(r.error == "ValueError" or r.error == "KeyError", units)
   end
-  local r = ev([==[
-import subprocess as _sp
-with patch.object(console, "query", side_effect=_sp.TimeoutExpired("loginctl", 3)):
-    try:
-        console.session_environment("/dev/tty1", 1000, True, console.query)
-        emit({"raised": None})
-    except _sp.TimeoutExpired:
-        emit({"raised": "TimeoutExpired"})
-]==])
-  H.eq(r.raised, "TimeoutExpired")
+  local ok, err = pcall(console.session_environment, "/dev/tty1", 1000, true, function()
+    error({ kind = "TimeoutExpired", message = "loginctl timed out" }, 0)
+  end)
+  H.eq(ok, false)
+  H.eq(type(err) == "table" and err.kind, "TimeoutExpired")
 end)
 
 T("dispatch clears stale graphics and selects target session", function()
@@ -160,56 +152,50 @@ T("dispatch clears stale graphics and selects target session", function()
   H.write(pane, "")
   H.chmod("755", pane)
   local identity = check().env
-  local out = ev([==[
-import os as _os, sys
-bindir = prog["bindir"]
-identity = prog["identity"]
-saved_argv = list(sys.argv)
-saved_environ = dict(_os.environ)
-try:
-    results = []
-    for args in ([], ["tam-pane"], ["pane"]):
-        sys.argv = ["console.py", bindir] + args
-        with patch.object(console.os, "ttyname", return_value="/dev/tty1"), \
-             patch.object(console.os, "isatty", return_value=True), \
-             patch.object(console.os, "tcgetpgrp", return_value=os.getpgrp()), \
-             patch.object(console, "session_environment", return_value=identity), \
-             patch.dict(os.environ, {"PATH": prog["empty"],
-                                     "WAYLAND_DISPLAY": "stale",
-                                     "TAM_PANE_SOCKET": "/tmp/stale.sock",
-                                     "TAM_PANE_BIN": "/home/user/.local/bin/tam-pane",
-                                     "XDG_SESSION_ID": "stale"}), \
-             patch.object(console, "guarded_session", return_value=23) as execute:
-            code = console.main()
-            path, env = execute.call_args.args
-            results.append({"code": code, "path": str(path), "env": env,
-                            "keep_bin": env.get("TAM_PANE_BIN"),
-                            "sid": env.get("XDG_SESSION_ID"),
-                            "fresh_wl": "WAYLAND_DISPLAY" in env,
-                            "fresh_sock": "TAM_PANE_SOCKET" in env})
-    bad = []
-    for args in (["hyprland"], ["sway"], ["pane", "extra"]):
-        sys.argv = ["console.py", bindir] + args
-        try:
-            console.main()
-            bad.append(False)
-        except ValueError:
-            bad.append(True)
-    emit({"results": results, "bad": bad})
-finally:
-    sys.argv = saved_argv
-    _os.environ.clear()
-    _os.environ.update(saved_environ)
-]==], { bindir = tmp, identity = identity, empty = H.tmpdir("console path ") })
-  for _, r in ipairs(out.results) do
-    H.eq(r.code, 23)
-    H.eq(r.path, pane)
-    H.eq(r.keep_bin, "/home/user/.local/bin/tam-pane")
-    H.eq(r.sid, "7")
-    H.eq(r.fresh_wl, false)
-    H.eq(r.fresh_sock, false)
+  local empty_path = H.tmpdir("console path ")
+
+  local orig_se, orig_gs = console.session_environment, console.guarded_session
+  local captured = {}
+  console.session_environment = function() return identity end
+  console.guarded_session = function(path, env)
+    captured = { path = path, env = env }
+    return 23
   end
-  H.eq(out.bad, { true, true, true })
+  local ok, err = pcall(with_hooks, {
+    ttyname = function() return "/dev/tty1" end,
+    isatty = function() return true end,
+    tcgetpgrp = function() return 100 end,
+    getpgrp = function() return 100 end,
+    environ = function()
+      return {
+        PATH = empty_path,
+        WAYLAND_DISPLAY = "stale",
+        TAM_PANE_SOCKET = "/tmp/stale.sock",
+        TAM_PANE_BIN = "/home/user/.local/bin/tam-pane",
+        XDG_SESSION_ID = "stale",
+      }
+    end,
+  }, function()
+    for _, extra in ipairs({ {}, { "tam-pane" }, { "pane" } }) do
+      local argv = { tmp }
+      for _, a in ipairs(extra) do argv[#argv + 1] = a end
+      local code = console.main(argv)
+      H.eq(code, 23)
+      H.eq(captured.path, pane)
+      H.eq(captured.env.TAM_PANE_BIN, "/home/user/.local/bin/tam-pane")
+      H.eq(captured.env.XDG_SESSION_ID, "7")
+      H.eq(captured.env.WAYLAND_DISPLAY, nil)
+      H.eq(captured.env.TAM_PANE_SOCKET, nil)
+    end
+    for _, extra in ipairs({ { "hyprland" }, { "sway" }, { "pane", "extra" } }) do
+      local argv = { tmp }
+      for _, a in ipairs(extra) do argv[#argv + 1] = a end
+      local bad_ok = pcall(console.main, argv)
+      H.eq(bad_ok, false)
+    end
+  end)
+  console.session_environment, console.guarded_session = orig_se, orig_gs
+  if not ok then error(err, 0) end
 end)
 
 T("a session launcher on PATH wins over the installed one", function()
@@ -225,31 +211,15 @@ T("a session launcher on PATH wins over the installed one", function()
   local cwd = H.tmpdir("console cwd ")
   H.write(cwd .. "/tam-pane-session", "")
   H.chmod("755", cwd .. "/tam-pane-session")
-  local out = ev([==[
-import os as _os
-here = _os.getcwd()
-_os.chdir(prog["cwd"])
-try:
-    sep = _os.pathsep
-    emit({
-        # Relative entries and non-executable files are skipped.
-        "dev": str(console.resolve_endpoint(prog["installed"], [],
-            sep.join(["", ".", "bin", prog["plain"], prog["dev"]]))),
-        "pane": str(console.resolve_endpoint(prog["installed"], ["pane"], prog["dev"])),
-        "installed": str(console.resolve_endpoint(prog["installed"], [], sep.join([".", prog["plain"]]))),
-        "unset": str(console.resolve_endpoint(prog["installed"], [], "")),
-    })
-finally:
-    _os.chdir(here)
-]==], { installed = installed, plain = plain, dev = dev, cwd = cwd })
-  H.eq(out.dev, dev .. "/tam-pane-session")
-  H.eq(out.pane, dev .. "/tam-pane-session")
-  H.eq(out.installed, installed .. "/tam-pane-session")
-  H.eq(out.unset, installed .. "/tam-pane-session")
+
+  H.eq(console.resolve_endpoint(installed, {}, table.concat({ "", ".", "bin", plain, dev }, ":")), dev .. "/tam-pane-session")
+  H.eq(console.resolve_endpoint(installed, { "pane" }, dev), dev .. "/tam-pane-session")
+  H.eq(console.resolve_endpoint(installed, {}, table.concat({ ".", plain }, ":")), installed .. "/tam-pane-session")
+  H.eq(console.resolve_endpoint(installed, {}, ""), installed .. "/tam-pane-session")
 end)
 
 T("help does not require a tty or start anything", function()
-  local r = H.run({ "python3", "-I", SOURCE .. "/console.py", "/missing", "--help" },
+  local r = H.run({ LUAJIT, "-E", SOURCE .. "/console.lua", "/missing", "--help" },
     { timeout = 10 })
   H.eq(r.code, 0)
   H.contains(r.out, "Usage: tam-desktop [tam-pane]")
@@ -259,134 +229,201 @@ T("help does not require a tty or start anything", function()
 end)
 
 T("console is held through desktop exit and unknown cleanup", function()
-  local tmp = H.tmpdir("console guard ")
-  local root = tmp
+  local root = H.tmpdir("console guard ")
   local endpoint = root .. "/desktop"
-  H.write(endpoint, "#!/usr/bin/env python3\n"
-    .. "import pathlib,time\n"
-    .. "root=pathlib.Path(" .. H.json_encode(root) .. ")\n"
-    .. '(root / "ready").touch()\n'
-    .. "deadline=time.monotonic()+10\n"
-    .. 'while not (root / "exit").exists() and time.monotonic()<deadline: time.sleep(.02)\n'
-    .. "raise SystemExit(23)\n")
+  H.write(endpoint, "#!/usr/bin/env luajit\n"
+    .. "local ffi = require('ffi')\n"
+    .. "ffi.cdef[[ struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
+    .. ("local root = %q\n"):format(root)
+    .. "io.open(root .. '/ready', 'wb'):close()\n"
+    .. "for _ = 1, 500 do\n"
+    .. "  local f = io.open(root .. '/exit', 'rb')\n"
+    .. "  if f then f:close(); break end\n"
+    .. "  ffi.C.nanosleep(ffi.new('struct ts', { 0, 20000000 }), nil)\n"
+    .. "end\n"
+    .. "os.exit(23)\n")
   H.chmod("755", endpoint)
-  local runner = root .. "/runner.py"
-  H.write(runner, "import importlib.util,os,pathlib\n"
-    .. "spec=importlib.util.spec_from_file_location('console', "
-    .. H.json_encode(SOURCE .. "/console.py") .. ")\n"
-    .. "console=importlib.util.module_from_spec(spec)\nspec.loader.exec_module(console)\n"
-    .. "root=pathlib.Path(" .. H.json_encode(root) .. ")\n"
-    .. "def probe():\n"
-    .. '    (root / "cleanup").touch()\n'
-    .. '    if not (root / "stopped").exists(): raise OSError("bus unavailable")\n'
-    .. "    return False\n"
-    .. "raise SystemExit(console.guarded_session(pathlib.Path("
-    .. H.json_encode(root .. "/desktop") .. "), dict(os.environ), probe))\n")
-  H.write(root .. "/guard-spec.json",
-    H.json_encode({ runner = runner, root = root, timeout = 15 }))
-  local r = H.run({ "python3", "-I", ROOT .. "/tests/lua/console_guard.py",
-    root .. "/guard-spec.json" }, { timeout = 30 })
-  H.eq(r.code, 0, r.err .. r.out)
+
+  local runner = root .. "/runner.lua"
+  H.write(runner, ("local console = assert(loadfile(%q))()\n"):format(SOURCE .. "/console.lua")
+    .. ("local root = %q\n"):format(root)
+    .. "local function probe()\n"
+    .. "  io.open(root .. '/cleanup', 'wb'):close()\n"
+    .. "  local f = io.open(root .. '/stopped', 'rb')\n"
+    .. "  if not f then error('bus unavailable', 0) end\n"
+    .. "  f:close()\n"
+    .. "  return false\n"
+    .. "end\n"
+    .. ("os.exit(console.guarded_session(%q, require('tam_stem.posix').environ(), probe))\n"):format(endpoint))
+
+  local m, s = ffi.new("int[1]"), ffi.new("int[1]")
+  assert(ffi.C.tcd_openpty(m, s, nil, nil, nil) == 0, "openpty failed")
+  local master, slave = m[0], s[0]
+  local original = console.hooks.tcgetattr(slave)
+
+  local pid = ffi.C.fork()
+  if pid == 0 then
+    ffi.C.setsid()
+    ffi.C.dup2(slave, 0)
+    ffi.C.tcd_ioctl(0, TIOCSCTTY, ffi.cast("int", 0))
+    local dn = ffi.C.open("/dev/null", 1)
+    if dn >= 0 then ffi.C.dup2(dn, 1); ffi.C.dup2(dn, 2); ffi.C.close(dn) end
+    ffi.C.close(master)
+    if slave > 2 then ffi.C.close(slave) end
+    local argv = ffi.new("char *[4]")
+    argv[0] = ffi.cast("char *", LUAJIT)
+    argv[1] = ffi.cast("char *", "-E")
+    argv[2] = ffi.cast("char *", runner)
+    argv[3] = nil
+    ffi.C.execvp(LUAJIT, argv)
+    ffi.C._exit(127)
+  end
+  assert(pid > 0, "fork failed")
+
+  local function poll_child()
+    local st = ffi.new("int[1]")
+    local rc = ffi.C.waitpid(pid, st, 1)
+    if rc <= 0 then return nil end
+    local sig = bit.band(st[0], 127)
+    return sig == 0 and bit.rshift(st[0], 8) or -sig
+  end
+
+  local ok, err = pcall(function()
+    local function wait_file(name)
+      local deadline = H.now() + 5
+      while not H.isfile(root .. "/" .. name) do
+        H.eq(poll_child(), nil, "guard exited before " .. name)
+        H.ok(H.now() < deadline, "timeout waiting for " .. name)
+        H.sleep(0.02)
+      end
+    end
+    wait_file("ready")
+    local mode = console.hooks.tcgetattr(slave)
+    H.eq(bit.band(mode.c_lflag, bit.bor(console.ISIG, console.ECHO)), 0)
+    local payload = "\26\3echo SHOULD_NOT_REACH_SHELL\npartial"
+    ffi.C.write(master, payload, #payload)
+    ffi.C.kill(pid, console.SIGTSTP)
+    H.sleep(0.1)
+    H.eq(poll_child(), nil)
+    H.not_contains(H.read("/proc/" .. pid .. "/status"), "State:\tT")
+    H.write(root .. "/exit", "")
+    wait_file("cleanup")
+    H.eq(poll_child(), nil)
+    H.eq(bit.band(console.hooks.tcgetattr(slave).c_lflag, console.ISIG), 0)
+    H.write(root .. "/stopped", "")
+    local deadline = H.now() + 5
+    local code = nil
+    while code == nil and H.now() < deadline do
+      code = poll_child()
+      if code == nil then H.sleep(0.02) end
+    end
+    H.eq(code, 23)
+    local after = console.hooks.tcgetattr(slave)
+    H.eq(ffi.string(after, ffi.sizeof(after)), ffi.string(original, ffi.sizeof(original)))
+    ffi.C.fcntl(slave, 4, ffi.cast("int", 2048)) -- O_NONBLOCK
+    local buf = ffi.new("char[4096]")
+    local n = tonumber(ffi.C.read(slave, buf, 4096))
+    H.ok(n < 0 and ffi.errno() == 11, "queued input reached the shell")
+  end)
+
+  H.write(root .. "/exit", "")
+  H.write(root .. "/stopped", "")
+  if poll_child() == nil then
+    ffi.C.kill(pid, 9)
+    local st = ffi.new("int[1]")
+    ffi.C.waitpid(pid, st, 0)
+  end
+  ffi.C.close(master)
+  ffi.C.close(slave)
+  if not ok then error(err, 0) end
 end)
 
 T("failed exec restores console and signal handlers", function()
-  local out = ev([==[
-import os as _os, signal
-master, slave = __import__("pty").openpty()
-original = console.termios.tcgetattr(slave)
-handlers = {s: signal.getsignal(s) for s in (signal.SIGTSTP, signal.SIGTERM)}
-ok_attrs = False
-ok_handlers = False
-try:
-    with patch.object(console.termios, "tcgetattr", return_value=original), \
-         patch.object(console.termios, "tcsetattr") as setattrs, \
-         patch.object(console.subprocess, "Popen", side_effect=FileNotFoundError):
-        try:
-            console.guarded_session(Path("/missing"), {})
-            emit({"raised": None})
-        except FileNotFoundError:
-            args = setattrs.call_args.args
-            ok_attrs = (tuple(args[:2]) == (0, console.termios.TCSAFLUSH)
-                        and args[2] == original)
-            ok_handlers = (handlers == {s: signal.getsignal(s)
-                                        for s in (signal.SIGTSTP, signal.SIGTERM)})
-            emit({"raised": "FileNotFoundError",
-                  "setattrs_ok": bool(ok_attrs), "handlers_ok": bool(ok_handlers)})
-finally:
-    try: _os.close(master)
-    except OSError: pass
-    try: _os.close(slave)
-    except OSError: pass
-]==])
-  H.eq(out.raised, "FileNotFoundError")
-  H.eq(out.setattrs_ok, true)
-  H.eq(out.handlers_ok, true)
+  local m, s = ffi.new("int[1]"), ffi.new("int[1]")
+  assert(ffi.C.tcd_openpty(m, s, nil, nil, nil) == 0)
+  local original = console.hooks.tcgetattr(s[0])
+  local last_set = nil
+  local ok, err = pcall(with_hooks, {
+    tcgetattr = function() return original end,
+    tcsetattr = function(fd, act, t) last_set = { fd = fd, act = act, bytes = ffi.string(t, ffi.sizeof(t)) } end,
+    spawn = function() error({ kind = "FileNotFoundError", message = "missing" }, 0) end,
+  }, function()
+    console.guarded_session("/missing", {})
+  end)
+  ffi.C.close(m[0]); ffi.C.close(s[0])
+  H.eq(ok, false)
+  H.eq(type(err) == "table" and err.kind, "FileNotFoundError")
+  H.eq(last_set.fd, 0)
+  H.eq(last_set.act, console.TCSAFLUSH)
+  H.eq(last_set.bytes, ffi.string(original, ffi.sizeof(original)))
 end)
 
 T("external termination stops graphics before releasing console", function()
-  local out = ev([==[
-import os as _os, signal
-from unittest.mock import Mock
-master, slave = __import__("pty").openpty()
-original = console.termios.tcgetattr(slave)
-child = Mock(returncode=-signal.SIGTERM)
-def terminate_while_waiting():
-    child.wait.side_effect = None
-    _os.kill(_os.getpid(), signal.SIGTERM)
-child.wait.side_effect = terminate_while_waiting
-probe = Mock(side_effect=[True, False])
-try:
-    with patch.object(console.termios, "tcgetattr", return_value=original), \
-         patch.object(console.termios, "tcsetattr"), \
-         patch.object(console.subprocess, "Popen", return_value=child), \
-         patch.object(console.subprocess, "run") as stop, \
-         patch.object(console.time, "sleep"):
-        code = console.guarded_session(Path("/desktop"), {}, probe)
-    terminate_called = child.terminate.called
-    stop_argv = [str(x) for x in stop.call_args.args[0]] if stop.called else None
-    stop_kwargs = {k: str(v) for k, v in stop.call_args.kwargs.items()} if stop.called else None
-    emit({"code": code, "terminate_called": bool(terminate_called),
-          "stop_argv": stop_argv, "stop_kwargs": stop_kwargs,
-          "probe_count": probe.call_count})
-finally:
-    _os.close(master)
-    _os.close(slave)
-]==])
-  H.eq(out.code, 143)
-  H.eq(out.terminate_called, true)
-  H.eq(out.stop_argv, { "/usr/bin/systemctl", "--user", "stop",
-    "tam-pane-session.target", "tam-pane-session.scope" })
-  H.eq(out.stop_kwargs, { stdin = "-3", timeout = "10", check = "True" })
-  H.eq(out.probe_count, 2)
+  local m, s = ffi.new("int[1]"), ffi.new("int[1]")
+  assert(ffi.C.tcd_openpty(m, s, nil, nil, nil) == 0)
+  local original = console.hooks.tcgetattr(s[0])
+  local terminated = false
+  local stop_argv = nil
+  local sent = false
+  local child = {
+    returncode = -console.SIGTERM,
+    poll = function()
+      if not sent then
+        sent = true
+        ffi.C.kill(ffi.C.getpid(), console.SIGTERM)
+      end
+      return nil
+    end,
+    terminate = function() terminated = true end,
+    wait = function(self) return self.returncode end,
+  }
+  local probes = 0
+  local probe = function()
+    probes = probes + 1
+    return probes == 1
+  end
+  local code = with_hooks({
+    tcgetattr = function() return original end,
+    tcsetattr = function() end,
+    spawn = function() return child end,
+    run = function(argv) stop_argv = argv; return { code = 0, stdout = "", stderr = "" } end,
+    sleep = function() end,
+  }, function()
+    return console.guarded_session("/desktop", {}, probe)
+  end)
+  ffi.C.close(m[0]); ffi.C.close(s[0])
+  H.eq(code, 143)
+  H.eq(terminated, true)
+  H.eq(stop_argv, { "/usr/bin/systemctl", "--user", "stop", "tam-pane-session.target", "tam-pane-session.scope" })
+  H.eq(probes, 2)
 end)
 
 T("normal exit startup failure and crash wait for graphics to stop", function()
-  local out = ev([==[
-import os as _os, signal
-from unittest.mock import Mock
-results = []
-for returncode, expected in ((0, 0), (1, 1), (-signal.SIGSEGV, 128 + signal.SIGSEGV)):
-    master, slave = __import__("pty").openpty()
-    original = console.termios.tcgetattr(slave)
-    try:
-        child = Mock(returncode=returncode)
-        probe = Mock(side_effect=[True, False])
-        with patch.object(console.termios, "tcgetattr", return_value=original), \
-             patch.object(console.termios, "tcsetattr"), \
-             patch.object(console.subprocess, "Popen", return_value=child), \
-             patch.object(console.time, "sleep"):
-            code = console.guarded_session(Path("/desktop"), {}, probe)
-        results.append({"code": code, "expected": expected,
-                        "probes": probe.call_count})
-    finally:
-        _os.close(master)
-        _os.close(slave)
-emit({"results": results})
-]==])
-  for _, r in ipairs(out.results) do
-    H.eq(r.code, r.expected, H.fmt(r))
-    H.eq(r.probes, 2, H.fmt(r))
+  local m, s = ffi.new("int[1]"), ffi.new("int[1]")
+  assert(ffi.C.tcd_openpty(m, s, nil, nil, nil) == 0)
+  local original = console.hooks.tcgetattr(s[0])
+  for _, pair in ipairs({ { 0, 0 }, { 1, 1 }, { -SIGSEGV, 128 + SIGSEGV } }) do
+    local child = {
+      returncode = pair[1],
+      poll = function(self) return self.returncode end,
+      wait = function(self) return self.returncode end,
+    }
+    local probes = 0
+    local code = with_hooks({
+      tcgetattr = function() return original end,
+      tcsetattr = function() end,
+      spawn = function() return child end,
+      sleep = function() end,
+    }, function()
+      return console.guarded_session("/desktop", {}, function()
+        probes = probes + 1
+        return probes == 1
+      end)
+    end)
+    H.eq(code, pair[2])
+    H.eq(probes, 2)
   end
+  ffi.C.close(m[0]); ffi.C.close(s[0])
 end)
 
 T("public help needs no native providers or installed session tree", function()

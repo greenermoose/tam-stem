@@ -26,7 +26,7 @@ T("native payload", function()
   H.ok(not H.exists(tmp .. "/etc"))
   H.ok(not H.exists(tmp .. "/home"))
   H.eq(H.run({ "test", "-x", root .. "/bin/tam-desktop" }).code, 0)
-  H.ok(H.isfile(root .. "/share/tamlinux/session/console.py"))
+  H.ok(H.isfile(root .. "/share/tamlinux/session/console.lua"))
   -- The graphical session, shell host, menus, plugins and session units come
   -- from tam-twig (D303); installing both must never stage the same file.
   for _, path in ipairs({ "bin/tam-menu", "bin/tam-pane-session", "bin/tam-app",

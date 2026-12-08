@@ -47,7 +47,7 @@ RESOLVED_CONF=/etc/systemd/resolved.conf
 dns_recovery() {
   local prefix
   prefix=$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")
-  /usr/bin/python3 -I "$prefix/share/tamlinux/native/dns_recovery.py" "$@"
+  /usr/bin/luajit -E "$prefix/share/tamlinux/native/dns_recovery.lua" "$@"
 }
 
 lock_dns() {
