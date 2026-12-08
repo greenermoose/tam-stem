@@ -2,6 +2,12 @@ WHATNOW
 
 STATE
 
+  W33 replaces all Python scripts, inline python3 invocations, and
+  tests/lua/pydriver.lua in tam-stem with standalone LuaJIT 2.1 modules
+  and scripts (shared helpers under src/desktop/lua/tam_stem/). Zero
+  tracked .py files remain in tam-stem; paired switchers in tam-twig and
+  Grow's browser_policy layout in tam-bud are updated to match.
+
   W32 (0.3.1) has tam-desktop (console.py) start the first executable
   tam-pane-session in an absolute PATH directory, falling back to the
   installed one, so a ~/.local tam-twig build runs the whole session.

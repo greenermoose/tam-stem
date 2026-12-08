@@ -1,0 +1,42 @@
+W33 — Remove Python from tam-stem and replace with LuaJIT 2.1
+
+WHAT
+
+  Replaced all remaining Python scripts, inline python3 invocations, and
+  tests/lua/pydriver.lua in tam-stem with standalone LuaJIT 2.1 modules
+  and scripts. Zero tracked .py files remain in tam-stem.
+
+CHANGES
+
+  - Shared LuaJIT runtime helpers under src/desktop/lua/tam_stem/
+    (json.lua, posix.lua, toml.lua, sha256.lua), installed to
+    share/tamlinux/lua/ by src/desktop/install-stem.lua.
+  - Command test suites ported to tam_test under LuaJIT:
+    tam-journal, tam-open, tam-launch-terminal, tam-monitor,
+    tam-theme-payload, tam-theme-set (GTK 4 adapter),
+    tam-theme-set-browser (client + refresh), tam-update,
+    tam-browser-command, tam-fleet, tam-work, tam-dns.
+  - Standalone commands and helpers ported to LuaJIT:
+    tam-browser-command, tam-fleet, tam-work, tam-dns/dns_recovery.lua,
+    tam-update, tam-update-firmware, tam-display-text-size,
+    tam-settings-preserve, tam-theme-payload, tam-theme-set-keyboard-f16,
+    tam-theme-set-browser/refresh.lua, src/desktop/session/console.lua,
+    src/desktop/session/initialize.lua, src/desktop/theme/engine.lua
+    (and all 13 thin command wrappers), src/desktop/browser/native_host.lua,
+    src/desktop/native/browser_policy.lua,
+    src/desktop/native/defaults/{convert,native_recovery}.lua,
+    src/desktop/native/pam-transaction.lua, src/desktop/user-defaults/apply,
+    src/desktop/skills/manage.lua, tools/collect-session-runtime.lua,
+    tests/fixtures/{portal_exit,gtk4_portal_runner}.lua,
+    tests/lua/{dconf_proof_worker,micro_session}.lua.
+  - Retired unused legacy scripts: tests/headless_compositor.py,
+    src/desktop/adapters/omarchy_shell_import.py,
+    src/desktop/theme/rename-font.py, tests/lua/pydriver.lua.
+  - Paired cross-repo callers updated in tam-twig (tam-theme-switcher,
+    tam-theme-bg-switcher) and tam-bud (grow/lua/tam_grow/layout.lua).
+
+VERIFICATION
+
+  - All ported command and desktop LuaJIT suites pass.
+  - make check-install passes (4/4).
+  - git ls-files -- '*.py' '*.pyw' '*.pyi' '*.pyc' '*.pyo' '*.pyz' is empty.

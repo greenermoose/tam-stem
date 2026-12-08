@@ -4,15 +4,10 @@ local FX = require("theme_fixture")
 
 local ROOT = H.ROOT
 local DESKTOP = ROOT .. "/src/desktop"
-local P = require("pydriver")
+package.path = ROOT .. "/tests/fixtures/?.lua;" .. ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local portal_exit = require("portal_exit")
 
 local T = H.suite("test_gtk4_portal_probe")
-
-local FIXDIR = ROOT .. "/tests/fixtures"
-
-local function portal_eval(body)
-  return P.eval(body:gsub("FIXDIR", FIXDIR), { cwd = ROOT })
-end
 
 local function split_ws(s)
   local out = {}
@@ -21,41 +16,30 @@ local function split_ws(s)
 end
 
 T("kill stops being used from the fixed version", function()
-  local out = portal_eval([==[
-import importlib.util
-spec = importlib.util.spec_from_file_location("portal_exit", "FIXDIR/portal_exit.py")
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-cases = ["xdg-desktop-portal-hyprland v1.4.1\n", "xdg-desktop-portal-hyprland v1.4.9\n",
-         "xdg-desktop-portal-hyprland v1.5.0\n", "xdg-desktop-portal-hyprland v1.10.2\n",
-         "xdg-desktop-portal-hyprland v2.0.0\n"]
-emit({"results": [m.exits_cleanly(t) for t in cases]})
-]==])
-  H.eq(out.results, { false, false, true, true, true })
+  local cases = {
+    "xdg-desktop-portal-hyprland v1.4.1\n", "xdg-desktop-portal-hyprland v1.4.9\n",
+    "xdg-desktop-portal-hyprland v1.5.0\n", "xdg-desktop-portal-hyprland v1.10.2\n",
+    "xdg-desktop-portal-hyprland v2.0.0\n",
+  }
+  local results = {}
+  for i, t in ipairs(cases) do results[i] = portal_exit.exits_cleanly(t) end
+  H.eq(results, { false, false, true, true, true })
 end)
 
 T("an unclear version keeps the kill", function()
-  local out = portal_eval([==[
-import importlib.util
-spec = importlib.util.spec_from_file_location("portal_exit", "FIXDIR/portal_exit.py")
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-emit({"results": [m.exits_cleanly(t) for t in ["", "xdg-desktop-portal-hyprland\n", "version unknown\n"]]})
-]==])
-  H.eq(out.results, { false, false, false })
+  local results = {}
+  for i, t in ipairs({ "", "xdg-desktop-portal-hyprland\n", "version unknown\n" }) do
+    results[i] = portal_exit.exits_cleanly(t)
+  end
+  H.eq(results, { false, false, false })
 end)
 
 T("a missing portal reports no version", function()
-  local out = portal_eval([==[
-import importlib.util
-from unittest.mock import patch
-spec = importlib.util.spec_from_file_location("portal_exit", "FIXDIR/portal_exit.py")
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-with patch.object(m, "PORTAL", "/nonexistent/portal"):
-    emit({"text": m.installed_version_text()})
-]==])
-  H.eq(out.text, "")
+  local orig = portal_exit.PORTAL
+  portal_exit.PORTAL = "/nonexistent/portal"
+  local text = portal_exit.installed_version_text()
+  portal_exit.PORTAL = orig
+  H.eq(text, "")
 end)
 
 T("generated palette follows portal without restarting window", function()
@@ -133,8 +117,8 @@ T("generated palette follows portal without restarting window", function()
     return table.concat(parts, " ") .. " 1.000"
   end
   local ok, err = pcall(function()
-    local r = H.run({ "dbus-run-session", "--", "python3",
-      DESKTOP .. "/tests/fixtures/gtk4_portal_runner.py", tmp,
+    local r = H.run({ "dbus-run-session", "--", "luajit",
+      ROOT .. "/tests/fixtures/gtk4_portal_runner.lua", tmp,
       color("dark"), color("light"), H.json_encode(tokens) },
       { env = env, timeout = 45 })
     H.eq(r.code, 0, r.out .. r.err)

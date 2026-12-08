@@ -16,7 +16,7 @@ options after their positions have been selected. Other options retain their
 current meaning: urgency, icon/image, expiration, replacement ID and printed
 ID.
 
-Run make check (Python 3, Node.js and jq required for tests). It exercises the
+Run make check (LuaJIT, Node.js and jq required for tests). It exercises the
 installed sender against a recording D-Bus boundary and passes its actual
 payload through the shell's notification model, including persistence and
 restored click actions. These checks do not start the desktop or prove visual

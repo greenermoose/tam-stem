@@ -1,22 +1,24 @@
 --- Agent skill delivery: install, inspect, and crash-diagnosis routing.
 local H = require("harness")
-local P = require("pydriver")
 
 local ROOT = H.ROOT
+package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
 local SOURCE = ROOT .. "/src/desktop/skills"
-local MANAGE = SOURCE .. "/manage.py"
+local MANAGE = SOURCE .. "/manage.lua"
+
+local function load_manage()
+  local src = assert(H.read(MANAGE))
+  src = src:gsub("^#![^\n]*\n", "\n")
+  local chunk, err = loadstring(src, "@" .. MANAGE)
+  assert(chunk, err)
+  return chunk("__tam_agent_skills_module__")
+end
+
+local skills = load_manage()
+local DIRECTORIES = skills.DIRECTORIES
+local SKILLS = skills.SKILLS
 
 local T = H.suite("test_agent_skills")
-
-local consts = P.eval(([==[
-import importlib.util
-spec = importlib.util.spec_from_file_location("agent_skills_consts", "MANAGEPATH")
-skills = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(skills)
-emit({"d": list(skills.DIRECTORIES), "s": list(skills.SKILLS)})
-]==]):gsub("MANAGEPATH", MANAGE), { cwd = ROOT })
-local DIRECTORIES = consts.d
-local SKILLS = consts.s
 
 local S
 local function setup()
@@ -26,14 +28,12 @@ local function setup()
   S = { base = base, home = home, data = home .. "/custom data",
     store = base .. "/immutable-skills" }
   H.run({ "cp", "-r", SOURCE, S.store })
-  -- drop any __pycache__ copied with the store (parity with ignore_patterns)
-  H.run({ "rm", "-rf", S.store .. "/__pycache__" })
   H.mkdirp(S.data .. "/tamlinux")
   H.symlink(S.store, S.data .. "/tamlinux/skills")
 end
 
 local function manage(args, opts)
-  local argv = { "python3", "-I", MANAGE }
+  local argv = { "luajit", "-E", MANAGE }
   for _, a in ipairs(args) do argv[#argv + 1] = a end
   return H.run(argv, { timeout = 60 })
 end

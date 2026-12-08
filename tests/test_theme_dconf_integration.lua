@@ -2,7 +2,7 @@
 local H = require("harness")
 
 local ROOT = H.ROOT
-local ENGINE = ROOT .. "/src/desktop/theme/engine.py"
+local ENGINE = ROOT .. "/src/desktop/theme/engine.lua"
 local ADAPTER = ROOT .. "/src/commands/tam-theme-set-gnome/tam-theme-set-gnome"
 
 local T = H.suite("test_theme_dconf_integration")
@@ -37,9 +37,8 @@ T("actual gnome adapter and dconf restore", function()
   env.DBUS_STARTER_BUS_TYPE = nil
   env.GSETTINGS_SCHEMA_DIR = nil
   env.GIO_EXTRA_MODULES = nil
-  env.PYTHONOPTIMIZE = nil
-  local r = H.run({ "dbus-run-session", "--", "python3", "-I",
-    ROOT .. "/tests/lua/dconf_proof_worker.py" }, { env = env, timeout = 45 })
+  local r = H.run({ "dbus-run-session", "--", "luajit", "-E",
+    ROOT .. "/tests/lua/dconf_proof_worker.lua" }, { env = env, timeout = 45 })
   H.eq(r.code, 0, r.out .. r.err)
   H.contains(r.out, "isolated dconf and file recovery passed")
 end)

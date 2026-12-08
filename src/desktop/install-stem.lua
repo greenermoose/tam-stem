@@ -85,7 +85,7 @@ local function install(options)
     local function tree(src, dst)
         local target = root .. "/" .. dst
         run("/usr/bin/mkdir", "-p", "--", target)
-        local pack = command("/usr/bin/tar", "--hard-dereference", "--exclude=__pycache__", "--exclude=*.pyc",
+        local pack = command("/usr/bin/tar", "--hard-dereference",
             "-C", source .. "/" .. src, "-cf", "-", ".")
         local unpack = command("/usr/bin/tar", "--no-same-owner", "--same-permissions", "-C", target, "-xf", "-")
         run("/usr/bin/env", "-i", "/usr/bin/bash", "--noprofile", "--norc", "-o", "pipefail", "-c", pack .. " | " .. unpack)

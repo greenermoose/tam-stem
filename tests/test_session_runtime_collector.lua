@@ -1,43 +1,36 @@
 --- Runtime parsing/resolution must use actual paths and omit secret values.
 local H = require("harness")
-local P = require("pydriver")
 
 local ROOT = H.ROOT
-local SCRIPT = ROOT .. "/tools/collect-session-runtime.py"
+package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local SCRIPT = ROOT .. "/tools/collect-session-runtime.lua"
+
+local function load_collector()
+  local src = assert(H.read(SCRIPT))
+  src = src:gsub("^#![^\n]*\n", "\n")
+  local chunk, err = loadstring(src, "@" .. SCRIPT)
+  assert(chunk, err)
+  return chunk("__tam_collect_session_runtime_module__")
+end
+
+local m = load_collector()
 
 local T = H.suite("test_session_runtime_collector")
 
-local PRE = [==[
-import importlib.util, json, sys
-from pathlib import Path
-spec = importlib.util.spec_from_file_location("runtime", "SCRIPTPATH")
-m = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(m)
-]==]
-PRE = (PRE:gsub("SCRIPTPATH", SCRIPT))
-
-local function rc(body, args)
-  return P.eval(PRE .. 'prog = json.loads(sys.stdin.read() or "{}")\n'
-    .. 'if isinstance(prog, list): prog = {}\n' .. body,
-    { cwd = ROOT, input = H.json_encode(args or {}) })
-end
-
 T("environment never copies credentials or inherited values", function()
-  local out = rc([==[
-values, names = m.environment(b'HOME=/home/alex\0TOKEN=private\0OMARCHY_SECRET=private\0PATH=/owned/bin:/usr/bin\0')
-emit({"values": values, "names": names})
-]==])
-  H.eq(out.values, { HOME = "/home/alex", PATH = "/owned/bin:/usr/bin" })
-  H.eq(out.names, { "OMARCHY_SECRET" })
-  H.not_contains(H.json_encode(out.values) .. H.json_encode(out.names), "private")
+  local values, names = m.environment("HOME=/home/alex\0TOKEN=private\0OMARCHY_SECRET=private\0PATH=/owned/bin:/usr/bin\0")
+  H.eq(values, { HOME = "/home/alex", PATH = "/owned/bin:/usr/bin" })
+  H.eq(names, { "OMARCHY_SECRET" })
+  H.not_contains(H.json_encode(values) .. H.json_encode(names), "private")
 end)
 
 T("maps separates real paths spaces deleted files and anonymous objects", function()
-  local out = rc([==[
-result = m.mapped_paths('a-b r-xp 0 00:00 1 /opt/Qt library.so\na-b r--p 0 00:00 1 /opt/Qt library.so\na-b rw-p 0 00:00 0 [heap]\na-b rw-p 0 00:00 0\na-b r--p 0 00:00 1 /old/provider.so (deleted)\n')
-emit({"result": result})
-]==])
-  H.eq(out.result, { "/old/provider.so (deleted)", "/opt/Qt library.so" })
+  local result = m.mapped_paths("a-b r-xp 0 00:00 1 /opt/Qt library.so\n"
+    .. "a-b r--p 0 00:00 1 /opt/Qt library.so\n"
+    .. "a-b rw-p 0 00:00 0 [heap]\n"
+    .. "a-b rw-p 0 00:00 0\n"
+    .. "a-b r--p 0 00:00 1 /old/provider.so (deleted)\n")
+  H.eq(result, { "/old/provider.so (deleted)", "/opt/Qt library.so" })
 end)
 
 T("resolution detects an executable shadowing selected package", function()
@@ -49,138 +42,130 @@ T("resolution detects an executable shadowing selected package", function()
     H.chmod("700", d .. "/tam-shell")
   end
   local path = tmp .. "/other:" .. tmp .. "/selected/bin"
-  local out = rc([==[
-result = m.resolve_commands(["tam-shell"], prog["path"], Path(prog["selected"]))
-emit({"matches": result[0]["matchesSelected"]})
-]==], { path = path, selected = tmp .. "/selected" })
-  H.eq(out.matches, false)
+  local res1 = m.resolve_commands({ "tam-shell" }, path, tmp .. "/selected")
+  H.eq(res1[1].matchesSelected, false)
   H.run({ "rm", "--", tmp .. "/other/tam-shell" })
   H.symlink(tmp .. "/selected/bin/tam-shell", tmp .. "/other/tam-shell")
-  out = rc([==[
-result = m.resolve_commands(["tam-shell"], prog["path"], Path(prog["selected"]))
-emit({"matches": result[0]["matchesSelected"]})
-]==], { path = path, selected = tmp .. "/selected" })
-  H.eq(out.matches, true)
+  local res2 = m.resolve_commands({ "tam-shell" }, path, tmp .. "/selected")
+  H.eq(res2[1].matchesSelected, true)
 end)
 
 T("broken resource links are reported with identity", function()
   local tmp = H.tmpdir("runtime-ident")
   H.symlink("/missing/font.ttf", tmp .. "/font")
-  local out = rc([==[
-result = m.file_identity(Path(prog["path"]))
-emit({"result": result})
-]==], { path = tmp .. "/font" })
-  H.eq(out.result.present, false)
-  H.eq(out.result.link, "/missing/font.ttf")
+  local result = m.file_identity(tmp .. "/font")
+  H.eq(result.present, false)
+  H.eq(result.link, "/missing/font.ttf")
 end)
 
 T("plugin payload follows selected manifests not a fixed count", function()
   local tmp = H.tmpdir("runtime-plugins")
-  local out = rc([==[
-import os as _os
-root = Path(prog["root"])
-selected = root / "selected"
-installed = root / "installed"
-for index in range(9):
-    for base in (selected, installed):
-        (base / ("fred.p%d" % index)).mkdir(parents=True)
-        (base / ("fred.p%d" % index) / "manifest.json").write_text('{"id": %d}' % index)
-records, extra = m.plugin_payload(selected, installed)
-first = {"count": len(records), "extra": extra,
-         "all_match": all(row["matchesSelected"] for row in records)}
-(installed / "fred.p8/manifest.json").unlink()
-records, _ = m.plugin_payload(selected, installed)
-second = [r for r in records if r["id"] == "fred.p8"][0]["matchesSelected"]
-(installed / "fred.p8/manifest.json").write_text('{"id": 8}')
-(installed / "fred.extra").mkdir()
-(installed / "fred.extra/manifest.json").write_text("{}")
-_, extra2 = m.plugin_payload(selected, installed)
-emit({"first": first, "second": second, "extra2": extra2})
-]==], { root = tmp })
-  H.eq(out.first.count, 9)
-  H.eq(out.first.extra, {})
-  H.eq(out.first.all_match, true)
-  H.eq(out.second, false)
-  H.eq(out.extra2, { "fred.extra" })
+  local selected = tmp .. "/selected"
+  local installed = tmp .. "/installed"
+  for index = 0, 8 do
+    for _, base in ipairs({ selected, installed }) do
+      H.mkdirp(base .. "/fred.p" .. index)
+      H.write(base .. "/fred.p" .. index .. "/manifest.json", string.format('{"id": %d}', index))
+    end
+  end
+  local records, extra = m.plugin_payload(selected, installed)
+  H.eq(#records, 9)
+  H.eq(extra, {})
+  for _, row in ipairs(records) do H.eq(row.matchesSelected, true) end
+
+  os.remove(installed .. "/fred.p8/manifest.json")
+  local records2 = m.plugin_payload(selected, installed)
+  local p8 = nil
+  for _, row in ipairs(records2) do if row.id == "fred.p8" then p8 = row end end
+  H.eq(p8.matchesSelected, false)
+
+  H.write(installed .. "/fred.p8/manifest.json", '{"id": 8}')
+  H.mkdirp(installed .. "/fred.extra")
+  H.write(installed .. "/fred.extra/manifest.json", "{}")
+  local _, extra2 = m.plugin_payload(selected, installed)
+  H.eq(extra2, { "fred.extra" })
 end)
 
 T("qml path accepts managed alias only when it resolves to selected modules", function()
   local tmp = H.tmpdir("runtime-qml")
   H.mkdirp(tmp .. "/modules")
   H.symlink(tmp .. "/modules", tmp .. "/managed")
-  local out = rc([==[
-selected = Path(prog["root"]) / "modules"
-emit({"alias": m.module_root_matches(str(Path(prog["root"]) / "managed"), selected),
-      "other": m.module_root_matches(str(Path(prog["root"]) / "other"), selected)})
-]==], { root = tmp })
-  H.eq(out.alias, true)
-  H.eq(out.other, false)
+  local selected = tmp .. "/modules"
+  H.eq(m.module_root_matches(tmp .. "/managed", selected), true)
+  H.eq(m.module_root_matches(tmp .. "/other", selected), false)
 end)
 
 T("unit properties do not copy unrequested environment", function()
-  local out = rc([==[
-result = m.properties("MainPID=12\nEnvironment=API_TOKEN=secret\nActiveState=active\n")
-emit({"result": result})
-]==])
-  H.eq(out.result, { MainPID = "12", ActiveState = "active" })
+  local result = m.properties("MainPID=12\nEnvironment=API_TOKEN=secret\nActiveState=active\n")
+  H.eq(result, { MainPID = "12", ActiveState = "active" })
 end)
 
 T("wm instances preserve escaped names and ignore non units", function()
-  local out = rc([==[
-result = m.wm_units("wayland-wm@Hyprland.service loaded active running Main service\n"
-"wayland-wm@tamlinux\\x2dhyprland.desktop.service loaded inactive dead Main service\n"
-"wayland-wm@Hyprland.service loaded active running Duplicate\n"
-"tamlinux-shell.service loaded active running Shell\n"
-"2 loaded units listed.\n")
-emit({"result": result})
-]==])
-  H.eq(out.result, { "wayland-wm@Hyprland.service",
+  local result = m.wm_units("wayland-wm@Hyprland.service loaded active running Main service\n"
+    .. "wayland-wm@tamlinux\\x2dhyprland.desktop.service loaded inactive dead Main service\n"
+    .. "wayland-wm@Hyprland.service loaded active running Duplicate\n"
+    .. "tamlinux-shell.service loaded active running Shell\n"
+    .. "2 loaded units listed.\n")
+  H.eq(result, { "wayland-wm@Hyprland.service",
     "wayland-wm@tamlinux\\x2dhyprland.desktop.service" })
 end)
 
 T("absent bus owner is not activated", function()
-  local out = rc([==[
-from unittest.mock import patch
-with patch.object(m, "command", return_value={"exit": 1, "stdout": "", "stderr": ""}) as call:
-    result = m.bus_owner("org.freedesktop.secrets")
-    emit({"result": result, "calls": call.call_count,
-          "argv": call.call_args.args[0]})
-]==])
-  H.eq(out.result, { exit = 1, name = "org.freedesktop.secrets" })
-  H.eq(out.calls, 1)
-  H.contains(table.concat(out.argv, " "), "GetNameOwner")
+  local calls = 0
+  local last_argv = nil
+  local orig = m.command
+  m.command = function(argv)
+    calls = calls + 1
+    last_argv = argv
+    return { exit = 1, stdout = "", stderr = "" }
+  end
+  local result = m.bus_owner("org.freedesktop.secrets")
+  m.command = orig
+  H.eq(result, { exit = 1, name = "org.freedesktop.secrets" })
+  H.eq(calls, 1)
+  H.contains(table.concat(last_argv, " "), "GetNameOwner")
 end)
 
 local function graphics(args)
-  return rc([==[
-layers = {"DP-1": {"levels": {"0": [
-    {"pid": 12, "w": 1920, "h": 1080, "namespace": name}
-    for name in ["tamlinux-bar-DP-1-0", "tamlinux-background", "tamlinux-notifications"]]}}}
-renderer = prog.get("renderer", "AMD Radeon Graphics (radeonsi, renoir, ACO)")
-log = "qt.rhi.general: OpenGL VENDOR: AMD RENDERER: " + renderer + " VERSION: 4.6 Mesa"
-mode = prog.get("mode", "hardware")
-env = prog.get("env", {})
-if prog.get("missing") == "log" or prog.get("missing") == "all":
-    log = ""
-if prog.get("missing") == "layers" or prog.get("missing") == "all":
-    layers = {}
-pid = prog.get("pid", 12)
-outputs = prog.get("outputs", ["DP-1"])
-tokens = tuple(prog.get("tokens", []))
-notify = prog.get("notify", True)
-if prog.get("other_renderer"):
+  args = args or {}
+  local layers = {
+    ["DP-1"] = {
+      levels = {
+        ["0"] = {
+          { pid = 12, w = 1920, h = 1080, namespace = "tamlinux-bar-DP-1-0" },
+          { pid = 12, w = 1920, h = 1080, namespace = "tamlinux-background" },
+          { pid = 12, w = 1920, h = 1080, namespace = "tamlinux-notifications" },
+        },
+      },
+    },
+  }
+  local renderer = args.renderer or "AMD Radeon Graphics (radeonsi, renoir, ACO)"
+  local log = "qt.rhi.general: OpenGL VENDOR: AMD RENDERER: " .. renderer .. " VERSION: 4.6 Mesa"
+  local mode = args.mode or "hardware"
+  local env = args.env or {}
+  if args.missing == "log" or args.missing == "all" then log = "" end
+  if args.missing == "layers" or args.missing == "all" then layers = {} end
+  local pid = args.pid or 12
+  local outputs = args.outputs or { "DP-1" }
+  local tokens = args.tokens or {}
+  local notify = args.notify
+  if notify == nil then notify = true end
+  if args.other_renderer then
     log = "OpenGL VENDOR: AMD RENDERER: radeonsi VERSION: 4.6"
-if prog.get("other_layers"):
-    layers = {"DP-1": {"levels": {"0": [{"pid": 12, "w": 1, "h": 1,
-             "namespace": "tamlinux-background"}]}}}
-if prog.get("context_error"):
+  end
+  if args.other_layers then
+    layers = { ["DP-1"] = { levels = { ["0"] = { { pid = 12, w = 1, h = 1, namespace = "tamlinux-background" } } } } }
+  end
+  if args.context_error then
     log = "EGL not available\nOpenGL VENDOR: AMD RENDERER: radeonsi VERSION: 4.6"
-r = m.graphics_evidence(pid, env, log, layers, outputs, mode, tokens, notify)
-emit({"passed": bool(r.get("passed")),
-      "checks": {k: bool(v) for k, v in r.get("checks", {}).items()},
-      "software": bool(r.get("softwareRendererObserved")),
-      "hardware": bool(r.get("hardwareRendererObserved"))})
-]==], args or {})
+  end
+  local r = m.graphics_evidence(pid, env, log, layers, outputs, mode, tokens, notify)
+  return {
+    passed = r.passed,
+    checks = r.checks,
+    software = r.softwareRendererObserved,
+    hardware = r.hardwareRendererObserved,
+  }
 end
 
 T("hardware requires context and all surfaces", function()
@@ -202,8 +187,10 @@ T("software vm is explicitly distinct from hardware", function()
 end)
 
 T("context error is not hidden by later renderer", function()
-  local out = graphics({ context_error = true, missing = "layers",
-    outputs = {}, tokens = { "renoir" }, notify = false })
+  local out = graphics({
+    context_error = true, missing = "layers",
+    outputs = {}, tokens = { "renoir" }, notify = false,
+  })
   H.eq(out.checks.noContextErrors, false)
   H.eq(out.checks.rendererMatches, false)
 end)

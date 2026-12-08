@@ -1,11 +1,19 @@
 --- Exercise owned writers with real templates and isolated XDG state.
 local H = require("harness")
-local P = require("pydriver")
 local FX = require("theme_fixture")
 
 local ROOT = H.ROOT
-local ENGINE = ROOT .. "/src/desktop/theme/engine.py"
+package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local ENGINE = ROOT .. "/src/desktop/theme/engine.lua"
 local ASSETS = ROOT .. "/src/desktop/assets"
+
+local function load_engine()
+  local src = assert(H.read(ENGINE))
+  src = src:gsub("^#![^\n]*\n", "\n")
+  local chunk, err = loadstring(src, "@" .. ENGINE)
+  assert(chunk, err)
+  return chunk("__tam_theme_engine_module__")
+end
 
 local T = H.suite("test_theme_ownership")
 
@@ -235,28 +243,21 @@ end)
 
 T("atomic exchange retains writes to open old files", function()
   local fx = new_fixture()
-  local out = P.eval(([==[
-import importlib.util
-from pathlib import Path
-spec = importlib.util.spec_from_file_location("theme_engine_test", "SRC/theme/engine.py")
-module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(module)
-module.STATE = Path("STATEDIR")
-active = Path("CUR/theme")
-active.mkdir(parents=True)
-original = active / "personal.txt"
-original.write_text("before")
-stage = Path("STAGE_DIR")
-stage.mkdir()
-(stage / "personal.txt").write_text("new")
-with original.open("a") as writer:
-    retained = module.publish_theme_directory(stage, active)
-    writer.write(" after")
-emit({"active": (active / "personal.txt").read_text(),
-      "retained": (retained / "personal.txt").read_text()})
-]==]):gsub("SRC", ROOT .. "/src/desktop"):gsub("STATEDIR", fx.state .. "/tamlinux"):gsub("CUR", fx.current)
-    :gsub("STAGE_DIR", fx.base .. "/new-theme"), { cwd = ROOT })
-  H.eq(out, { active = "new", retained = "before after" })
+  local engine = load_engine()
+  engine.set_paths({ STATE = fx.state .. "/tamlinux" })
+  local active = fx.current .. "/theme"
+  H.mkdirp(active)
+  local original = active .. "/personal.txt"
+  H.write(original, "before")
+  local stage = fx.base .. "/new-theme"
+  H.mkdirp(stage)
+  H.write(stage .. "/personal.txt", "new")
+  local writer = assert(io.open(original, "ab"))
+  local retained = engine.publish_theme_directory(stage, active)
+  writer:write(" after")
+  writer:close()
+  H.eq(H.read(active .. "/personal.txt"), "new")
+  H.eq(H.read(retained .. "/personal.txt"), "before after")
 end)
 
 T("initialize migrates owned theme link and preserves selection", function()
@@ -408,27 +409,16 @@ T("failed archive does not remove later writes", function()
   local settings = fx.config .. "/Code/User/settings.json"
   H.mkdirp(fx.config .. "/Code/User")
   H.write(settings, "original")
-  local out = P.eval(([==[
-import importlib.util
-from pathlib import Path
-from unittest.mock import patch
-spec = importlib.util.spec_from_file_location("theme_engine_recovery", "SRC/theme/engine.py")
-engine = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(engine)
-settings = Path("SETTINGS")
-with patch.object(engine, "STATE", Path("STATEDIR")):
-    journal = engine.Journal("archive-proof", [settings])
-    settings.write_text("later change")
-    with patch.object(engine.shutil, "copy2", side_effect=OSError("archive failed")):
-        try:
-            journal.restore()
-            emit({"raised": None})
-        except OSError as error:
-            emit({"raised": "OSError", "message": str(error)})
-]==]):gsub("SRC", ROOT .. "/src/desktop"):gsub("SETTINGS", settings):gsub("STATEDIR", fx.state .. "/tamlinux"),
-    { cwd = ROOT })
-  H.eq(out.raised, "OSError")
-  H.contains(out.message, "archive failed")
+  local engine = load_engine()
+  engine.set_paths({ STATE = fx.state .. "/tamlinux" })
+  local journal = engine.Journal.new("archive-proof", { settings })
+  H.write(settings, "later change")
+  local orig_copy = engine.copy_file_mode
+  engine.copy_file_mode = function() error("archive failed") end
+  local ok, err = pcall(function() journal:restore() end)
+  engine.copy_file_mode = orig_copy
+  H.eq(ok, false)
+  H.contains(tostring(err), "archive failed")
   H.eq(H.read(settings), "later change")
 end)
 
@@ -439,36 +429,25 @@ T("failed apply archives changed symlink target and reports incomplete", functio
   local settings = fx.config .. "/Code/User/settings.json"
   H.mkdirp(fx.config .. "/Code/User")
   H.symlink(target, settings)
-  local out = P.eval(([==[
-import importlib.util
-from pathlib import Path
-from unittest.mock import patch
-spec = importlib.util.spec_from_file_location("theme_engine_symlink_proof", "SRC/theme/engine.py")
-engine = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(engine)
-settings = Path("SETTINGS")
-target = Path("TARGET")
-with patch.object(engine, "STATE", Path("STATEDIR")):
-    try:
-        with engine.transaction("symlink-proof", [settings]) as journal:
-            settings.write_text("later edit")
-            raise ValueError("adapter failed")
-        emit({"raised": None})
-    except ValueError as error:
-        emit({"raised": "ValueError", "message": str(error),
-              "manifest": (journal.directory / "manifest.json").read_text(),
-              "journal": str(journal.directory)})
-]==]):gsub("SRC", ROOT .. "/src/desktop"):gsub("SETTINGS", settings):gsub("TARGET", target)
-    :gsub("STATEDIR", fx.state .. "/tamlinux"), { cwd = ROOT })
-  H.eq(out.raised, "ValueError")
-  H.match(out.message, "operation failed: adapter failed; recovery incomplete: symlink target changed")
+  local engine = load_engine()
+  engine.set_paths({ STATE = fx.state .. "/tamlinux" })
+  local journal_dir
+  local ok, err = pcall(function()
+    engine.with_transaction("symlink-proof", { settings }, nil, function(journal)
+      journal_dir = journal.directory
+      H.write(settings, "later edit")
+      error("adapter failed")
+    end)
+  end)
+  H.eq(ok, false)
+  H.match(tostring(err), "operation failed: .*adapter failed; recovery incomplete: .*symlink target changed")
   H.eq(H.readlink(settings), target)
   H.eq(H.read(target), "later edit")
-  local doc = H.json_decode(out.manifest)
+  local doc = H.json_decode(H.read(journal_dir .. "/manifest.json"))
   H.eq(doc.status, "restoring-after-failure")
-  H.eq(H.read(out.journal .. "/" .. doc.files[1].saved), "original")
-  H.eq(H.read(out.journal .. "/" .. doc.files[1].afterFailure.targetSaved), "later edit")
-  H.eq(H.read(out.journal .. "/" .. doc.files[1].originalTargetAfterFailure.saved), "later edit")
+  H.eq(H.read(journal_dir .. "/" .. doc.files[1].saved), "original")
+  H.eq(H.read(journal_dir .. "/" .. doc.files[1].afterFailure.targetSaved), "later edit")
+  H.eq(H.read(journal_dir .. "/" .. doc.files[1].originalTargetAfterFailure.saved), "later edit")
 end)
 
 T("failed apply preserves replaced link and later target edit", function()
@@ -477,62 +456,49 @@ T("failed apply preserves replaced link and later target edit", function()
   H.write(target, "original")
   local settings = fx.config .. "/Code/User/settings.json"
   H.mkdirp(fx.config .. "/Code/User")
-  local r = H.run({ "python3", "-c",
-    "import os; print(os.path.relpath('" .. target .. "', '" .. fx.config .. "/Code/User'))" })
-  H.eq(r.code, 0, r.err)
-  local relative = r.out:gsub("%s+$", "")
+  local relative = "../../../personal-settings"
   H.symlink(relative, settings)
-  local out = P.eval(([==[
-import importlib.util
-from pathlib import Path
-from unittest.mock import patch
-spec = importlib.util.spec_from_file_location("theme_engine_replaced_link_proof", "SRC/theme/engine.py")
-engine = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(engine)
-settings = Path("SETTINGS")
-target = Path("TARGET")
-with patch.object(engine, "STATE", Path("STATEDIR")):
-    try:
-        with engine.transaction("replaced-link-proof", [settings]) as journal:
-            settings.unlink()
-            settings.write_text("adapter replacement")
-            target.write_text("later target edit")
-            raise ValueError("adapter failed")
-        emit({"raised": None})
-    except ValueError as error:
-        emit({"raised": "ValueError", "message": str(error),
-              "manifest": (journal.directory / "manifest.json").read_text(),
-              "journal": str(journal.directory)})
-]==]):gsub("SRC", ROOT .. "/src/desktop"):gsub("SETTINGS", settings):gsub("TARGET", target)
-    :gsub("STATEDIR", fx.state .. "/tamlinux"), { cwd = ROOT })
-  H.eq(out.raised, "ValueError")
-  H.match(out.message, "recovery incomplete: symlink target changed")
+  local engine = load_engine()
+  engine.set_paths({ STATE = fx.state .. "/tamlinux" })
+  local journal_dir
+  local ok, err = pcall(function()
+    engine.with_transaction("replaced-link-proof", { settings }, nil, function(journal)
+      journal_dir = journal.directory
+      os.remove(settings)
+      H.write(settings, "adapter replacement")
+      H.write(target, "later target edit")
+      error("adapter failed")
+    end)
+  end)
+  H.eq(ok, false)
+  H.match(tostring(err), "recovery incomplete: .*symlink target changed")
   H.eq(H.readlink(settings), relative)
   H.eq(H.read(target), "later target edit")
-  local entry = H.json_decode(out.manifest).files[1]
-  H.eq(H.read(out.journal .. "/" .. entry.afterFailure.saved), "adapter replacement")
+  local entry = H.json_decode(H.read(journal_dir .. "/manifest.json")).files[1]
+  H.eq(H.read(journal_dir .. "/" .. entry.afterFailure.saved), "adapter replacement")
 end)
 
 local function fake_dconf(fx)
   local path = fx.bin .. "/dconf"
-  H.write(path, "#!" .. P.python() .. "\n" .. [==[
-import json, os, sys
-from pathlib import Path
-path = Path(os.environ['TEST_DCONF'])
-state = json.loads(path.read_text())
-op, key, *value = sys.argv[1:]
-if op == 'read':
-    if os.environ.get('TEST_DCONF_FAIL'): sys.exit(4)
-    print(state.get(key, ''))
-elif op == 'write':
-    state[key] = value[0]
-    path.write_text(json.dumps(state))
-elif op == 'reset':
-    if os.environ.get('TEST_DCONF_FAIL_RESET'): sys.exit(6)
-    state.pop(key, None)
-    path.write_text(json.dumps(state))
-else:
-    sys.exit(2)
+  H.write(path, "#!/usr/bin/env luajit\npackage.path = " .. string.format("%q", ROOT .. "/src/desktop/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
+local json = require("tam_stem.json")
+local P = require("tam_stem.posix")
+local path = os.getenv("TEST_DCONF")
+local state = assert(json.decode(assert(P.read_file(path))))
+local op, key, value = arg[1], arg[2], arg[3]
+if op == "read" then
+  if os.getenv("TEST_DCONF_FAIL") and os.getenv("TEST_DCONF_FAIL") ~= "" then os.exit(4) end
+  io.stdout:write((state[key] or "") .. "\n")
+elseif op == "write" then
+  state[key] = value
+  assert(P.write_file(path, json.encode(state)))
+elseif op == "reset" then
+  if os.getenv("TEST_DCONF_FAIL_RESET") and os.getenv("TEST_DCONF_FAIL_RESET") ~= "" then os.exit(6) end
+  state[key] = nil
+  assert(P.write_file(path, json.encode(state)))
+else
+  os.exit(2)
+end
 ]==])
   H.chmod("755", path)
   local state = fx.base .. "/fake-dconf.json"
@@ -718,6 +684,22 @@ T("switch preserves independent personal background", function()
   H.eq(H.read(personal), "personal image")
 end)
 
+local function png_idat_hex(path)
+  local ffi = require("ffi")
+  pcall(ffi.cdef, "int uncompress(unsigned char *dest, unsigned long *destLen, const unsigned char *source, unsigned long sourceLen);")
+  local z = ffi.load("z")
+  local data = assert(H.read(path))
+  local b1, b2, b3, b4 = data:byte(34, 37)
+  local size = b1 * 16777216 + b2 * 65536 + b3 * 256 + b4
+  local compressed = data:sub(42, 41 + size)
+  local out = ffi.new("unsigned char[64]")
+  local out_len = ffi.new("unsigned long[1]", 64)
+  assert(z.uncompress(out, out_len, ffi.cast("const unsigned char*", compressed), #compressed) == 0)
+  local hex = {}
+  for i = 0, tonumber(out_len[0]) - 1 do hex[i + 1] = string.format("%02x", out[i]) end
+  return table.concat(hex)
+end
+
 T("tamarack background follows personal palette override", function()
   local fx = new_fixture()
   fx:call("set", { "tamarack-dark" })
@@ -727,14 +709,7 @@ T("tamarack background follows personal palette override", function()
   H.write(user .. "/colors.toml", colors)
   fx:call("set", { "tamarack-dark" })
   local png = fx.current .. "/theme/backgrounds/tamarack.png"
-  local out = P.eval(([==[
-import struct, zlib
-from pathlib import Path
-data = Path("PNGPATH").read_bytes()
-size = struct.unpack("!I", data[33:37])[0]
-emit({"idat": zlib.decompress(data[41:41 + size]).hex()})
-]==]):gsub("PNGPATH", png), {})
-  H.eq(out.idat, "00142418")
+  H.eq(png_idat_hex(png), "00142418")
   H.eq(H.read(user .. "/colors.toml"), colors)
 end)
 
@@ -746,15 +721,7 @@ T("tamarack generates small solid default background", function()
   local data = H.read(background)
   H.eq(data:sub(1, 8), "\x89PNG\r\n\x1a\n")
   H.less(#data, 256)
-  local png = background
-  local out = P.eval(([==[
-import struct, zlib
-from pathlib import Path
-data = Path("PNGPATH").read_bytes()
-size = struct.unpack("!I", data[33:37])[0]
-emit({"idat": zlib.decompress(data[41:41 + size]).hex()})
-]==]):gsub("PNGPATH", png), {})
-  H.eq(out.idat, "000f1410")
+  H.eq(png_idat_hex(background), "000f1410")
 end)
 
 T("refresh preserves same named personal background", function()

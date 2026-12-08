@@ -4,7 +4,6 @@
 -- keyboard-selection output are tested separately in isolated pseudo-terminals.
 local H = require("harness")
 local FX = require("theme_fixture")
-local P = require("pydriver")
 
 local ROOT = H.ROOT
 
@@ -25,7 +24,7 @@ local function session(argv, env, steps, timeout)
   end
   H.write(spec, H.json_encode({ argv = argv, env = env, timeout = timeout or 8,
     steps = js_steps }))
-  local r = H.run({ "python3", "-I", ROOT .. "/tests/lua/micro_session.py", spec },
+  local r = H.run({ "luajit", "-E", ROOT .. "/tests/lua/micro_session.lua", spec },
     { timeout = (timeout or 8) + 10 })
   H.eq(r.code, 0, r.err .. r.out)
   local res = H.json_decode(r.out)

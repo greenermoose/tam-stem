@@ -272,6 +272,7 @@ local function copy_file_mode(src, dst)
   local st = P.stat(src)
   if st then P.chmod(dst, st.perm) end
 end
+M.copy_file_mode = copy_file_mode
 
 local function copytree(src, dst)
   local ok, err = P.makedirs(dst)
@@ -670,14 +671,14 @@ function Journal:restore()
         assert(P.symlink(observed.symlink, saved))
         if P.is_file(path) then
           local target_saved = later .. "/" .. tostring(index) .. ".target"
-          copy_file_mode(path, target_saved)
+          M.copy_file_mode(path, target_saved)
           observed.targetSaved = relative_to(target_saved, self.directory)
         end
       elseif P.is_dir(path) then
         copytree(path, saved)
         observed.directory = true
       else
-        copy_file_mode(path, saved)
+        M.copy_file_mode(path, saved)
       end
       observed.saved = relative_to(saved, self.directory)
     end
@@ -1962,6 +1963,10 @@ M.prepare_gtk4_pair = prepare_gtk4_pair
 M.sync_shell = sync_shell
 M.set_theme = set_theme
 M.tamarack_colors = tamarack_colors
+M.gtk_read = gtk_read
+M.with_transaction = with_transaction
+M.publish_theme_directory = publish_theme_directory
+M.Journal = Journal
 
 if (... == "__tam_theme_engine_module__") then
   return M

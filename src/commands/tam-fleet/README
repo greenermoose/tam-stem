@@ -1,7 +1,7 @@
 TAM-FLEET
 
 Register and reconcile a small fleet using explicit host profiles and Git.
-Requires Python 3.11+, Git, and (for capture) Arch's pacman. No service runs
+Requires LuaJIT 2.1, Git, and (for capture) Arch's pacman. No service runs
 in the background. Private values stay in the consumer's private checkouts.
 
 Set TAMLINUX_CONFIG_REPO to the fleet configuration checkout and
