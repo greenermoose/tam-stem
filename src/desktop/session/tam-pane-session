@@ -14,6 +14,8 @@ if [ ! -x "$compositor" ]; then
   echo "Tamlinux tam-pane binary is not installed: $compositor" >&2
   exit 1
 fi
+# Session clients (the dock's `tam-pane msg` calls) run this same binary.
+export TAM_PANE_BIN="$compositor"
 config="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/session/tam-pane.lua"
 if [ ! -f "$config" ]; then
   echo "Tamlinux session defaults are not installed: $config" >&2

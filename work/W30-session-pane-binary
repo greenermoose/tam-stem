@@ -1,0 +1,37 @@
+W30 SESSION PANE BINARY
+
+Date: 2026-12-07
+AI harness: agy 1.5.26
+AI model: claude-opus-5-5
+Pairs with: tam-twig W62-session-pane-binary
+
+GUIDANCE
+
+  Fred saw two tam-pane processes: the compositor from a ~/.local/bin
+  development build (0.7.15) and the dock's `tam-pane msg subscribe`
+  from the installed stage (0.4.15). "Wouldn't it be better if I was
+  only running one version?" Then: "Yes, make the option 2 change on
+  dev" (export the chosen compositor and have the dock use it).
+
+DONE
+
+  - Version 0.2.10.
+  - tam-pane-session exports TAM_PANE_BIN as the compositor it picked
+    (TAM_PANE_BIN, PATH override or stage binary, as before).
+  - session-owner.py adds TAM_PANE_BIN to SESSION_ENV, so `ready`
+    hands it to the systemd user manager and D-Bus activation, and the
+    session end clears it. tamlinux-dock.service does not set it, so the
+    dock inherits it. tam-twig 0.4.13 reads it for every `tam-pane msg`.
+  - test_session_launcher: the fake owner reports TAM_PANE_BIN; all
+    three selection cases check it matches the compositor. The file
+    passes (luajit tests/run.lua tests/test_session_launcher.lua).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  - Takes effect at the next graphical login with an installed build of
+    both tam-stem 0.2.10 and tam-twig 0.4.13. Until then the dock keeps
+    running the stage's tam-pane for its messages.

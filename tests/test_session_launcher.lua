@@ -217,8 +217,9 @@ T("tam pane session honors path override and falls back to cultivar binary", fun
   local local_pane = homebin .. "/tam-pane"
   H.write(local_pane, "#!/bin/sh\nexit 0\n")
   H.chmod("755", local_pane)
+  -- The fake owner also reports TAM_PANE_BIN, which session clients use.
   H.write(session .. "/session-owner.py",
-    'import json,sys\nprint(json.dumps(sys.argv[1:]))\n')
+    'import json,os,sys\nprint(json.dumps(sys.argv[1:] + [os.environ.get("TAM_PANE_BIN", "")]))\n')
   local start = binary .. "/tam-pane-session"
   H.write(start, H.read(SOURCE .. "/tam-pane-session"))
   H.chmod("755", start)
@@ -233,7 +234,7 @@ T("tam pane session honors path override and falls back to cultivar binary", fun
   -- 1. With local development build on PATH, selects local build.
   local r = H.run({ start }, { env = env, timeout = 10 })
   H.eq(r.code, 0, r.err)
-  H.eq(H.json_decode(r.out), { "run", local_pane, "-c", config })
+  H.eq(H.json_decode(r.out), { "run", local_pane, "-c", config, local_pane })
   -- 2. With TAM_PANE_BIN set, selects explicit override.
   local explicit_pane = root .. "/explicit-tam-pane"
   H.write(explicit_pane, "#!/bin/sh\nexit 0\n")
@@ -241,12 +242,12 @@ T("tam pane session honors path override and falls back to cultivar binary", fun
   r = H.run({ start }, { env = make_env({ TAM_PANE_BIN = explicit_pane }),
     timeout = 10 })
   H.eq(r.code, 0, r.err)
-  H.eq(H.json_decode(r.out), { "run", explicit_pane, "-c", config })
+  H.eq(H.json_decode(r.out), { "run", explicit_pane, "-c", config, explicit_pane })
   -- 3. After removing local override, falls back to packaged cultivar binary.
   os.remove(local_pane)
   r = H.run({ start }, { env = env, timeout = 10 })
   H.eq(r.code, 0, r.err)
-  H.eq(H.json_decode(r.out), { "run", cultivar_pane, "-c", config })
+  H.eq(H.json_decode(r.out), { "run", cultivar_pane, "-c", config, cultivar_pane })
   -- 4. If neither local nor cultivar binary is executable, fails closed.
   os.remove(cultivar_pane)
   r = H.run({ start }, { env = env, timeout = 10 })

@@ -2,6 +2,12 @@ WHATNOW
 
 STATE
 
+  W30 (0.2.10) exports TAM_PANE_BIN, the compositor binary the session
+  started, to the systemd user manager, so the dock's `tam-pane msg`
+  calls (tam-twig 0.4.13) use the same build as the compositor even
+  when a ~/.local/bin development build overrides the stage. Takes
+  effect at the next graphical login with both builds installed.
+
   W28 (0.2.8) makes tam-hibernate-swap recreate a zram device that
   zramctl --reset removed, instead of waiting 30 s with the desktop
   frozen on every suspend (Fault G follow-up, 2026-12-07).
