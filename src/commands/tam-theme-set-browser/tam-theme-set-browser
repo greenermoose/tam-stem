@@ -9,7 +9,7 @@ done
 theme_file="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/current/theme/chromium.theme"
 color="#1c2027"
 if [[ -f $theme_file ]]; then
-  color=$(python3 -c 'import sys; from pathlib import Path; rgb=[int(x.strip()) for x in Path(sys.argv[1]).read_text().strip().split(",")]; assert len(rgb)==3 and all(0<=x<=255 for x in rgb); print("#"+"".join(f"{x:02x}" for x in rgb))' "$theme_file")
+  color=$(luajit -E -e 'local f=assert(io.open(arg[1],"rb")); local s=f:read("*a"):match("^%s*(.-)%s*$"); f:close(); local r,g,b=s:match("^(%d+)%s*,%s*(%d+)%s*,%s*(%d+)$"); r,g,b=tonumber(r),tonumber(g),tonumber(b); assert(r and g and b and r<=255 and g<=255 and b<=255); io.write(string.format("#%02x%02x%02x\n",r,g,b))' "$theme_file")
 fi
 [[ $color =~ ^#[0-9a-f]{6}$ ]] || exit 1
 adapter=/usr/lib/tamlinux/browser-policy-exec
@@ -28,6 +28,6 @@ pkexec "$adapter" "${color#\#}" || exit $?
 # when its default profile is closed. Refresh only an existing local singleton,
 # and bound the invocation if that browser exits during the check.
 base=$(dirname "$(readlink -f "$0")")
-refresh="$base/refresh.py"
-[[ -f $refresh ]] || refresh="$base/../share/tamlinux/browser-refresh.py"
-python3 "$refresh" "${browsers[@]}"
+refresh="$base/refresh.lua"
+[[ -f $refresh ]] || refresh="$base/../share/tamlinux/browser-refresh.lua"
+luajit "$refresh" "${browsers[@]}"

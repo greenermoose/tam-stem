@@ -1,5 +1,5 @@
 #!/bin/sh
 # Tamlinux native browser policy adapter. GPL-3.0-or-later.
-# Native /usr/bin/python3 and root-owned module; no user environment selectors.
+# Native /usr/bin/luajit and root-owned module; no user environment selectors.
 set -eu
-exec /usr/bin/python3 -I /usr/lib/tamlinux/browser_policy.py "$@"
+exec /usr/bin/luajit -E /usr/lib/tamlinux/browser_policy.lua "$@"
