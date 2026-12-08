@@ -3,7 +3,7 @@ local H = require("harness")
 
 local F = {}
 
-F.ENGINE = H.ROOT .. "/src/desktop/theme/engine.py"
+F.ENGINE = H.ROOT .. "/src/desktop/theme/engine.lua"
 F.ASSETS = H.ROOT .. "/src/desktop/assets"
 
 function F.new()
@@ -49,7 +49,7 @@ end
 
 function F:call(action, args, opts)
   opts = opts or {}
-  local argv = { "python3", F.ENGINE, action }
+  local argv = { "luajit", F.ENGINE, action }
   for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
   local env = H.full_env(self.env)
   if opts.env then for k, v in pairs(opts.env) do env[k] = v end end

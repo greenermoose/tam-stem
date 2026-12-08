@@ -98,6 +98,10 @@ local function encode_val(v, opts, depth)
         if math.floor(v) == v and math.abs(v) < 2^53 then
             return string.format("%.0f", v)
         end
+        local s = tostring(v)
+        if tonumber(s) == v then return s end
+        s = string.format("%.15g", v)
+        if tonumber(s) == v then return s end
         return string.format("%.17g", v)
     end
     if tv == "string" then

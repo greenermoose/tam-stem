@@ -1,51 +1,102 @@
-#!/usr/bin/env python3
-"""Preserve selected user files/observations before a settings mutation.
+#!/usr/bin/env luajit
+-- Preserve selected user files/observations before a settings mutation.
+-- Print the private snapshot directory only after every requested item is saved.
 
-Print the private snapshot directory only after every requested item is saved.
-Restoration is explicit: preserve later writes first, then review manifest.json.
-"""
-import argparse
-import json
-import os
-from pathlib import Path
-import re
-import shutil
-import sys
-import tempfile
+local ffi = require("ffi")
 
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$")
+  if src then
+    ffi.cdef[[ char *realpath(const char *path, char *resolved_path); void free(void *ptr); ]]
+    local r = ffi.C.realpath(src, nil)
+    local resolved = r ~= nil and ffi.string(r) or src
+    if r ~= nil then ffi.C.free(r) end
+    local dir = resolved:match("^(.*)/[^/]+$") or "."
+    package.path = dir .. "/../share/tamlinux/lua/?.lua;"
+      .. dir .. "/../../desktop/lua/?.lua;" .. package.path
+  end
+end
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('kind')
-    parser.add_argument('--file', action='append', default=[])
-    parser.add_argument('--value', nargs=2, action='append', default=[])
-    args = parser.parse_args()
-    if not re.fullmatch(r'[a-z][a-z0-9-]{0,63}', args.kind):
-        parser.error('invalid snapshot kind')
-    os.umask(0o077)
-    state = Path(os.environ.get('XDG_STATE_HOME') or Path.home() / '.local/state')
-    base = state / 'tamlinux/settings-recovery'
-    base.mkdir(parents=True, exist_ok=True)
-    snapshot = Path(tempfile.mkdtemp(prefix=args.kind + '.', dir=base))
-    manifest = {'schema': 1, 'kind': args.kind, 'files': [],
-                'observations': dict(args.value)}
-    for index, name in enumerate(args.file):
-        source = Path(name).absolute()
-        item = {'path': str(source), 'present': source.exists() or source.is_symlink()}
-        if item['present']:
-            # Save both the link identity and the bytes its consumer reads.
-            if source.is_symlink():
-                item['symlink'] = os.readlink(source)
-            saved = str(index)
-            shutil.copy2(source, snapshot / saved)
-            item['saved'] = saved
-        manifest['files'].append(item)
-    (snapshot / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
-    print(snapshot)
+local json = require("tam_stem.json")
+local posix = require("tam_stem.posix")
 
+local function main(argv)
+  local kind = nil
+  local files = {}
+  local observations = {}
+  local i = 1
+  while i <= #argv do
+    local a = argv[i]
+    if a == "-h" or a == "--help" then
+      io.stdout:write("usage: tam-settings-preserve KIND [--file PATH]... [--value KEY VAL]...\n")
+      return 0
+    elseif a == "--file" then
+      i = i + 1
+      if not argv[i] then error("--file requires a path", 0) end
+      files[#files + 1] = argv[i]
+    elseif a == "--value" then
+      if not argv[i + 1] or not argv[i + 2] then error("--value requires KEY VALUE", 0) end
+      observations[argv[i + 1]] = argv[i + 2]
+      i = i + 2
+    elseif a:sub(1, 1) == "-" then
+      error("unknown option: " .. a, 0)
+    elseif not kind then
+      kind = a
+    else
+      error("unexpected argument: " .. a, 0)
+    end
+    i = i + 1
+  end
+  if not kind or #kind > 64 or not kind:match("^[a-z][a-z0-9-]*$") then
+    error("invalid snapshot kind", 0)
+  end
 
-if __name__ == '__main__':
-    try:
-        main()
-    except (OSError, ValueError) as error:
-        sys.exit(f'tam-settings-preserve: preservation failed: {error}')
+  ffi.C.umask(tonumber("077", 8))
+  local home = os.getenv("HOME") or ""
+  local state = os.getenv("XDG_STATE_HOME")
+  if not state or state == "" then state = home .. "/.local/state" end
+  local base = state .. "/tamlinux/settings-recovery"
+  assert(posix.makedirs(base, tonumber("700", 8)))
+  local snapshot = assert(posix.mkdtemp(kind .. ".", base))
+  local manifest = {
+    schema = 1,
+    kind = kind,
+    files = json.array(),
+    observations = observations,
+  }
+  for idx, name in ipairs(files) do
+    local source = posix.abspath(name)
+    local present = posix.exists(source) or posix.is_link(source)
+    local item = { path = source, present = present }
+    if present then
+      if posix.is_link(source) then
+        item.symlink = assert(posix.readlink(source))
+      end
+      local saved = tostring(idx - 1)
+      local data = assert(posix.read_file(source))
+      local dst = snapshot .. "/" .. saved
+      assert(posix.write_file(dst, data))
+      local st = posix.stat(source)
+      if st then
+        ffi.C.chmod(dst, st.perm)
+        local ts = ffi.new("struct timespec[2]", {
+          { st.atime_sec, st.atime_nsec },
+          { st.mtime_sec, st.mtime_nsec },
+        })
+        ffi.C.utimensat(posix.AT_FDCWD, dst, ts, 0)
+      end
+      item.saved = saved
+    end
+    manifest.files[#manifest.files + 1] = item
+  end
+  assert(posix.write_file(snapshot .. "/manifest.json", json.encode(manifest, { indent = 2 }) .. "\n"))
+  print(snapshot)
+  return 0
+end
+
+local ok, res = pcall(main, arg)
+if not ok then
+  io.stderr:write("tam-settings-preserve: preservation failed: " .. tostring(res) .. "\n")
+  os.exit(1)
+end
+os.exit(res or 0)

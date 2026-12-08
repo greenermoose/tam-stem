@@ -1,9 +1,10 @@
 PREFIX ?= /usr/local
+LUAJIT ?= luajit
 
 .PHONY: check install
 
 check:
-	python3 -B -m unittest discover -s tests -t . -q
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_theme_payload.lua
 
 install:
 	install -Dm755 tam-theme-payload $(DESTDIR)$(PREFIX)/bin/tam-theme-payload

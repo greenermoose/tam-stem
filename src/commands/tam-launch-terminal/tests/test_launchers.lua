@@ -172,7 +172,7 @@ local function with_fixture(fn)
     }
     for _, name in ipairs({
       "bash", "awk", "grep", "tail", "mkdir", "dirname",
-      "cat", "basename", "jq", "luajit", "python3", "mktemp", "mv", "rm",
+      "cat", "basename", "jq", "luajit", "mktemp", "mv", "rm",
     }) do
       local prog = assert(posix.which(name), "Tests require " .. name)
       H.symlink(prog, bindir .. "/" .. name)

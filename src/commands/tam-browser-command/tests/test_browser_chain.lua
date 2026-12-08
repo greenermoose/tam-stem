@@ -144,7 +144,7 @@ local function with_fixture(fn)
       BROWSER = "must-be-unset",
       LANG = "C",
     }
-    for _, name in ipairs({ "luajit", "python3", "bash", "env", "jq", "grep", "date", "basename", "head", "awk" }) do
+    for _, name in ipairs({ "luajit", "bash", "env", "jq", "grep", "date", "basename", "head", "awk" }) do
       local prog = assert(posix.which(name), "missing " .. name)
       H.symlink(prog, bindir .. "/" .. name)
     end
