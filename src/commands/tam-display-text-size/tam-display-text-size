@@ -62,33 +62,57 @@ restore_failed_change() {
   trap - ERR
   set +e
   [[ -n $text_snapshot ]] || exit "$status"
-  python3 - "$text_snapshot" <<'PY'
-import json, os, shutil, sys, tempfile
-from pathlib import Path
-snapshot = Path(sys.argv[1])
-manifest = json.loads((snapshot / 'manifest.json').read_text())
-for item in manifest['files']:
-    path = Path(item['path'])
-    if not item['present']:
-        path.unlink(missing_ok=True)
-        continue
-    # Kitty may have followed a writable user link. Restore its target bytes
-    # as well as the link itself; other writers replace the link atomically.
-    target = path.parent / item['symlink'] if 'symlink' in item else path
-    target = target.resolve() if 'symlink' in item else target
-    fd, name = tempfile.mkstemp(prefix='.text-size-restore-', dir=target.parent)
-    os.close(fd)
-    try:
-        shutil.copy2(snapshot / item['saved'], name)
-        os.replace(name, target)
-    finally:
-        Path(name).unlink(missing_ok=True)
-    if 'symlink' in item:
-        path.unlink(missing_ok=True)
-        path.symlink_to(item['symlink'])
-PY
-  previous_factor=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["observations"]["gtk-factor"])' "$text_snapshot/manifest.json")
-  previous_user=$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["observations"]["gtk-user-value"])' "$text_snapshot/manifest.json")
+  local lua_root
+  lua_root=$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")/share/tamlinux/lua
+  if [[ ! -d $lua_root ]]; then
+    lua_root=$(dirname "$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")")/desktop/lua
+  fi
+  luajit -E - "$lua_root" "$text_snapshot" <<'LUA'
+package.path = arg[1] .. "/?.lua"
+package.cpath = ""
+local json = require("tam_stem.json")
+local posix = require("tam_stem.posix")
+local snapshot = arg[2]
+local manifest = json.decode(assert(posix.read_file(snapshot .. "/manifest.json")))
+for _, item in ipairs(manifest.files or {}) do
+  local path = item.path
+  if not item.present then
+    posix.unlink(path)
+  else
+    local target = path
+    if item.symlink then
+      local joined = item.symlink:sub(1, 1) == "/" and item.symlink or (posix.dirname(path) .. "/" .. item.symlink)
+      target = posix.realpath(joined) or posix.normpath(joined)
+    end
+    local saved = snapshot .. "/" .. item.saved
+    local data = assert(posix.read_file(saved))
+    local st = posix.stat(saved)
+    assert(posix.atomic_write(target, data, st and st.perm or tonumber("644", 8), { fsync = false }))
+    if item.symlink then
+      posix.unlink(path)
+      assert(posix.symlink(item.symlink, path))
+    end
+  end
+end
+LUA
+  previous_factor=$(luajit -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
+package.path = arg[1] .. "/?.lua"
+package.cpath = ""
+local json = require("tam_stem.json")
+local posix = require("tam_stem.posix")
+local d = json.decode(assert(posix.read_file(arg[2])))
+io.stdout:write(tostring(d.observations["gtk-factor"] or ""))
+LUA
+)
+  previous_user=$(luajit -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
+package.path = arg[1] .. "/?.lua"
+package.cpath = ""
+local json = require("tam_stem.json")
+local posix = require("tam_stem.posix")
+local d = json.decode(assert(posix.read_file(arg[2])))
+io.stdout:write(tostring(d.observations["gtk-user-value"] or ""))
+LUA
+)
   if [[ -n $previous_user ]]; then
     gsettings set "$GKEY_SCHEMA" "$GKEY_NAME" "$previous_factor"
   else
