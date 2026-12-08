@@ -1,9 +1,10 @@
 # Upstream sources and field surveys
 
 `tam-stem` holds the workstation commands, standalone C utilities
-(`tam-file-select`, `tam-journal`), desktop shell, `fred.*` plugins,
-session launchers, themes, and shared templates extracted from `tamlinux`
-and `tamlinux-tools`.
+(`tam-file-select`, `tam-journal`), themes, and shared templates extracted
+from `tamlinux` and `tamlinux-tools`. The desktop shell, `fred.*` plugins,
+session launchers and session commands moved on to `tam-twig` in D303,
+carrying their inline attribution and license files.
 
 ## Code ancestry
 

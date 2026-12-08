@@ -1,12 +1,13 @@
 # Roadmap
 
-- **Current version:** `0.2.4`
+- **Current version:** `0.3.0`
 
 ## Phase summary
 
 | Phase | Goal | Status | Plan |
 | --- | --- | --- | --- |
 | PH01 | Extract workstation commands, desktop shell, plugins, and tamlinux-tools into tam-stem | Done | [P01](plans/P01-stem-extraction.md) |
+| PH02 | Hand the graphical session to tam-twig (D303) | Done | [W31](work/W31-session-to-twig) |
 
 ## Phases and milestones
 

@@ -9,6 +9,14 @@ import tempfile
 import unittest
 
 COMMANDS = Path(__file__).resolve().parents[2]
+# tam-pane-focus-app lives in tam-twig with the graphical session (D303); the
+# installed chain spans both repositories, so look in the sibling checkout too.
+TWIG_COMMANDS = COMMANDS.parents[2] / 'tam-twig/src/commands'
+
+
+def command_dir(name):
+    own = COMMANDS / name
+    return own if own.is_dir() else TWIG_COMMANDS / name
 NAMES = ('tam-browser-command', 'tam-default-browser', 'tam-launch-browser',
          'tam-launch-webapp', 'tam-pane-focus-app', 'tam-launch-or-focus',
          'tam-launch-or-focus-webapp', 'tam-launch-or-focus-tui', 'tam-launch-tui',
@@ -21,9 +29,12 @@ class BrowserChain(unittest.TestCase):
         cls.stage = tempfile.TemporaryDirectory()
         cls.addClassCleanup(cls.stage.cleanup)
         cls.prefix = Path(cls.stage.name)
+        missing = [name for name in NAMES if not command_dir(name).is_dir()]
+        if missing:
+            raise unittest.SkipTest('sibling tam-twig checkout lacks ' + ', '.join(missing))
         for name in NAMES:
             subprocess.run(['make', 'install', f'PREFIX={cls.prefix}'],
-                           cwd=COMMANDS / name, check=True, capture_output=True)
+                           cwd=command_dir(name), check=True, capture_output=True)
 
     def setUp(self):
         temp = tempfile.TemporaryDirectory()

@@ -14,19 +14,6 @@ local function install(prefix, stage, version, name)
     env = { LUAJIT = luajit } })
 end
 
-T("benchmark installs in the cultivar bin", function()
-  local tmp = H.tmpdir("stem-install")
-  H.mkdirp(tmp)
-  local r = H.run({ "make", "-s", "-C", ROOT .. "/src/commands/tam-session-bench",
-    "install", "PREFIX=" .. CURRENT, "DESTDIR=" .. tmp }, { timeout = 120 })
-  H.eq(r.code, 0, r.err)
-  local command = tmp .. CURRENT .. "/bin/tam-session-bench"
-  r = H.run({ command, "compare", "--help" }, { timeout = 30 })
-  H.eq(r.code, 0, r.err)
-  H.contains(r.out, "--since")
-  H.contains(r.out, "--label")
-end)
-
 local function payload_install(tmp)
   local r = install(CURRENT, tmp, "0.7.11", "Northern Torch")
   H.eq(r.code, 0, r.err)
@@ -38,42 +25,29 @@ T("native payload", function()
   local root = payload_install(tmp)
   H.ok(not H.exists(tmp .. "/etc"))
   H.ok(not H.exists(tmp .. "/home"))
-  for _, name in ipairs({ "tam-menu", "tam-pane-session", "tam-desktop", "tam-app",
-    "tam-protocol-shadow" }) do
-    H.eq(H.run({ "test", "-x", root .. "/bin/" .. name }).code, 0, name)
+  H.eq(H.run({ "test", "-x", root .. "/bin/tam-desktop" }).code, 0)
+  H.ok(H.isfile(root .. "/share/tamlinux/session/console.py"))
+  -- The graphical session, shell host, menus, plugins and session units come
+  -- from tam-twig (D303); installing both must never stage the same file.
+  for _, path in ipairs({ "bin/tam-menu", "bin/tam-pane-session", "bin/tam-app",
+    "bin/tam-protocol-shadow", "share/tamlinux/session/tam-pane-session",
+    "share/tamlinux/session/tam-pane.lua", "share/tamlinux/shell",
+    "share/tamlinux/plugins", "share/tamlinux/menu", "share/systemd/user",
+    "share/xdg-desktop-portal" }) do
+    H.ok(not H.exists(root .. "/" .. path), path)
   end
-  H.ok(H.isfile(root .. "/share/systemd/user/tam-pane-session.target"))
   H.ok(not H.exists(root .. "/share/tamlinux/session/uwsm-env"))
-  H.ok(H.isfile(root .. "/share/tamlinux/shell/host/dock_start.lua"))
-  H.ok(not H.exists(root .. "/share/tamlinux/shell/host/dock_start.py"))
-  H.ok(not H.exists(root .. "/share/tamlinux/shell/host/dock-layout.json"))
-  H.ok(H.isfile(root .. "/share/tamlinux/plugins/fred.clock/fetch-events.py"))
-  H.ok(H.isfile(root .. "/share/tamlinux/plugins/fred.keyboard/layouts/index.json"))
-  H.ok(H.isfile(root .. "/share/tamlinux/plugins/fred.monitor/fred-monitor-state"))
   H.eq(#H.find(root .. "/share/tamlinux", "*.qml"), 0)
   H.ok(H.isfile(root .. "/share/tamlinux/native/defaults/origins.json"))
   H.ok(not H.exists(root .. "/share/tamlinux/native/hyprland-reload-guard"))
   H.ok(not H.exists(root .. "/bin/tam-hyprland-session"))
-  H.ok(not H.exists(root .. "/share/tamlinux/shell/host/session_start.py"))
   H.not_contains(H.read(root .. "/share/tamlinux/capture-tools.json"), "hyprpicker")
-  local menu = H.read(root .. "/share/tamlinux/menu/default.jsonc")
-  H.contains(menu, "tam-capture-color")
-  H.not_contains(menu, "hyprpicker")
   H.eq(H.read(root .. "/share/tamlinux/README"), H.read(ROOT .. "/src/desktop/README"))
-  H.eq(H.read(root .. "/share/tamlinux/plugins/README"),
-    H.read(ROOT .. "/src/desktop/plugins/README"))
   H.eq(#H.find(root .. "/share/tamlinux", "README.md"), 0)
   H.ok(not H.exists(root .. "/share/tamlinux/assets/fonts/source.ttf"))
   H.ok(H.isfile(root .. "/share/fonts/truetype/TamlinuxIcons.ttf"))
   H.eq(#H.find(root .. "/share/tamlinux", "*.pyc"), 0)
   H.eq(#H.find(root .. "/share/tamlinux/assets/themes", "vscode.json"), 0)
-  H.ok(not H.exists(root .. "/share/systemd/user/tamlinux-shell.service"))
-  local unit = H.read(root .. "/share/systemd/user/tamlinux-dock.service")
-  H.contains(unit, "/usr/bin/luajit -E /usr/lib/tamlinux/current/share/tamlinux/shell/host/dock_start.lua")
-  H.not_contains(unit, tmp)
-  H.not_contains(unit, "/nix/store/")
-  local r = H.run({ root .. "/bin/tam-menu", "--help" }, { cwd = "/", timeout = 30 })
-  H.eq(r.code, 0, r.err)
   H.eq((H.read(root .. "/share/tamlinux/version"):gsub("%s+$", "")), "0.7.11")
   H.eq((H.read(root .. "/share/tamlinux/cultivar"):gsub("%s+$", "")), "Northern Torch")
 end)

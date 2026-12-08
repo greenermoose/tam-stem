@@ -1,9 +1,10 @@
 TAMLINUX DESKTOP
 
-tam-pane is the Wayland compositor. tam-dock, built from tam-twig with
-tam-atom, provides the bar, Start menu, and panels. tam-stem installs
-session scripts and services, menu defaults, themes, and the retained
-clock, keyboard, and monitor helpers.
+tam-pane is the Wayland compositor. tam-twig provides the graphical
+session (D303): the session launcher and its user units, tam-pane.lua,
+tam-dock with its bar, Start menu and panels, menu defaults, the capture
+portal, and the clock, keyboard, and monitor helpers. tam-stem installs
+the console entry (tam-desktop), themes, assets, and system integration.
 
 Tamlinux boots to a text login. Run tam-desktop from a local foreground
 console to start the graphical desktop. The tam-pane session uses a systemd

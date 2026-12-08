@@ -97,7 +97,9 @@ local function install(options)
         run("/usr/bin/install", "-m", mode or "0644", "--", source .. "/" .. src, target)
     end
 
-    for _, name in ipairs({ "shell", "session", "skills", "browser", "assets", "plugins", "native" }) do
+    -- The graphical session, shell host, menus and plugins come from tam-twig (D303).
+    -- session/ here holds the console entry and session-init helpers.
+    for _, name in ipairs({ "session", "skills", "browser", "assets", "native" }) do
         tree("src/desktop/" .. name, "share/tamlinux/" .. name)
     end
     tree("src/share/nftables", "share/tamlinux/nftables")
@@ -105,18 +107,10 @@ local function install(options)
     for _, name in ipairs({ "bash", "gnupg" }) do
         tree("src/desktop/user-defaults/" .. name, "share/tamlinux/user-defaults/" .. name)
     end
-    for _, name in ipairs({ "user-defaults/apply", "user-defaults/LICENSE-bash", "README", "menu/default.jsonc" }) do
+    for _, name in ipairs({ "user-defaults/apply", "user-defaults/LICENSE-bash", "README" }) do
         file("src/desktop/" .. name, "share/tamlinux/" .. name)
     end
-    for _, item in ipairs({
-        { "session/tam-pane-session", "tam-pane-session" },
-        { "session/desktop", "tam-desktop" },
-        { "session/tam-app", "tam-app" },
-        { "menu/tam-menu", "tam-menu" },
-        { "protocol-shadow", "tam-protocol-shadow" },
-    }) do
-        file("src/desktop/" .. item[1], "bin/" .. item[2], "0755")
-    end
+    file("src/desktop/session/desktop", "bin/tam-desktop", "0755")
 
     write(data .. "/version", version .. "\n")
     write(data .. "/cultivar", cultivar .. "\n")

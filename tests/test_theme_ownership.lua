@@ -9,23 +9,6 @@ local ASSETS = ROOT .. "/src/desktop/assets"
 
 local T = H.suite("test_theme_ownership")
 
-T("ipc health rejects the shadowed qml palette", function()
-  local out = P.eval([==[
-import runpy
-ns = runpy.run_path("tests/check-live")
-valid = ns["valid_theme_state"]
-import json
-palette = {"foreground": "#a9b1d6", "background": "#1a1b26",
-           "accent": "#7aa2f7", "muted": "#414868"}
-results = [valid(json.dumps(palette)),
-           valid(json.dumps(dict.fromkeys(palette, "undefined")))]
-for value in ("{}", "[]", "null", "broken JSON"):
-    results.append(valid(value))
-emit(results)
-]==], { cwd = ROOT })
-  H.eq(out, { true, false, false, false, false, false })
-end)
-
 local function new_fixture()
   return FX.new()
 end
@@ -918,12 +901,8 @@ T("font package install refuses inherited or failed resolution", function()
   H.ok(not H.exists(fx.base .. "/privileged"))
 end)
 
-T("asset default menu has owned names and fonts", function()
-  local menu = H.read(ROOT .. "/src/desktop/menu/default.jsonc")
-  H.contains(menu, '"iconFont":"Tamlinux Icons"')
-  for _, name in ipairs({ "theme-install", "theme-bg-install", "branding-about", "launch-about" }) do
-    H.not_contains(menu, "omarchy-" .. name)
-  end
+T("asset fastfetch config has owned names", function()
+  -- The default menu's ownership check moved to tam-twig with the menu (D303).
   H.not_contains(H.read(ASSETS .. "/fastfetch.json"):lower(), "omarchy")
 end)
 

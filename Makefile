@@ -5,9 +5,9 @@ CULTIVAR_NAME ?=
 
 INSTALL_COMMANDS := $(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile))
 
-NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-sleep-watch tam-vt-screenshot
+NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-vt-screenshot
 
-.PHONY: all test clean install uninstall install-product install-capture-portal install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
+.PHONY: all test clean install uninstall install-product install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
 
 all: $(NATIVE_COMMANDS)
 
@@ -29,10 +29,7 @@ install-data:
 		$(if $(CULTIVAR_VERSION),--cultivar-version "$(CULTIVAR_VERSION)") \
 		$(if $(CULTIVAR_NAME),--cultivar-name "$(CULTIVAR_NAME)")
 
-install-capture-portal:
-	$(MAKE) -C src/desktop/capture-portal install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"
-
-install: install-commands install-data install-capture-portal
+install: install-commands install-data
 
 install-product: install
 

@@ -1,9 +1,13 @@
 TAM-STEM - THE TAMLINUX WORKSTATION COMMANDS AND DESKTOP STEM
 
-tam-stem holds the workstation commands, standalone C utilities, session
-wiring, themes, shared assets, and non-UI helper scripts that tam-bud
-grows onto a rootstock according to the pins in tamlinux. The desktop
-bar, widgets, menus, and native clipboard commands live in tam-twig.
+tam-stem holds the workstation commands, standalone C utilities, themes,
+shared assets, user defaults, system integration, the text console entry
+(tam-desktop), and non-UI helper scripts that tam-bud grows onto a
+rootstock according to the pins in tamlinux. The graphical session lives
+in tam-twig (D303): the session launcher, tam-pane.lua, the dock and its
+start script, menus, fred.* plugin helpers, the capture portal, the
+session's user units, and every command that needs a running tam-pane
+session. Both install into the same prefix.
 
 Follows the tam-idol 1.5.1 standard.
 
@@ -15,8 +19,9 @@ BUILDING AND INSTALLING
   make install             install under $HOME/.local (or pass PREFIX=)
 
 For local trials, stage the install in a disposable DESTDIR. Grow manages
-removal of recorded scions. Stage tam-twig alongside tam-stem for a native
-dock session with the stock layout.
+removal of recorded scions. Stage tam-twig alongside tam-stem for a
+graphical session. A few command tests that cover a chain across both
+repositories look for tam-twig as a sibling checkout and skip without it.
   make clean               remove build artifacts
 
 Set LIBTAM_PREFIX=<prefix> if libtam is installed outside pkg-config's
@@ -28,8 +33,8 @@ WHERE THINGS ARE
 
   src/commands/    workstation CLI commands (native C and scripts),
                    including tam-file-select and tam-journal
-  src/desktop/     session launchers, themes, menus, assets, skills,
-                   install-stem.lua, and non-QML helpers used by tam-dock
+  src/desktop/     console entry (session/), themes, assets, skills,
+                   user defaults, native integration, install-stem.lua
   src/share/       shared console and nftables templates
   tools/           desktop and QML runtime audit scripts
   tests/           command, tool, install, and headless desktop suites
