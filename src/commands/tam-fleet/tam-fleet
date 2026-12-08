@@ -1,427 +1,799 @@
-#!/usr/bin/env python3
-"""One-shot, host-scoped registration, reconciliation and fleet deploy. Python 3.11+."""
-import argparse
-import contextlib
-import datetime as dt
-import fcntl
-import getpass
-import hashlib
-import json
-import os
-from pathlib import Path
-import re
-import subprocess
-import sys
-import tempfile
-import tomllib
+#!/usr/bin/env luajit
+-- One-shot, host-scoped registration, reconciliation and fleet deploy.
 
-HOST = re.compile(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
-USER = re.compile(r"[a-z_][a-z0-9_-]*\Z")
-STATES = {"planned", "installing", "active", "maintenance", "retired"}
-BEGIN = "<!-- tam-fleet index begin -->"
-END = "<!-- tam-fleet index end -->"
-STAGE_HOST = "bosgame-tamlinux"
-REV = re.compile(r"[0-9a-f]{40}\Z")
-VERSION = re.compile(r"\d+\.\d+\.\d+(?:-[a-z0-9.]+)?\Z")
+local bit = require("bit")
+local ffi = require("ffi")
 
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$")
+  if src then
+    local dir = src:match("^(.*)/[^/]+$") or "."
+    package.path = dir .. "/../share/tamlinux/lua/?.lua;"
+      .. dir .. "/../../desktop/lua/?.lua;" .. package.path
+  end
+end
 
-class FleetError(Exception):
-    pass
+local json = require("tam_stem.json")
+local posix = require("tam_stem.posix")
 
+ffi.cdef[[
+int gethostname(char *name, size_t len);
+struct tam_fleet_passwd {
+    char *pw_name;
+    char *pw_passwd;
+    unsigned int pw_uid;
+    unsigned int pw_gid;
+    char *pw_gecos;
+    char *pw_dir;
+    char *pw_shell;
+};
+struct tam_fleet_passwd *getpwuid(unsigned int uid);
+]]
 
-def run(*argv, cwd=None):
-    result = subprocess.run(argv, cwd=cwd, text=True, capture_output=True, timeout=120)
-    if result.returncode:
-        raise FleetError(f"{argv[0]} failed: {result.stderr.strip() or result.stdout.strip()}")
-    return result.stdout.strip()
+local M = {}
 
+M.BEGIN = "<!-- tam-fleet index begin -->"
+M.END = "<!-- tam-fleet index end -->"
+M.STATES = { planned = true, installing = true, active = true, maintenance = true, retired = true }
+M.STAGE_HOST = "bosgame-tamlinux"
 
-def write(path, text):
-    """Never follow a destination symlink, including any parent directory."""
-    if any(p.is_symlink() for p in [path, *path.parents]):
-        raise FleetError(f"refusing symlink destination: {path}")
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.NamedTemporaryFile(mode="w", dir=path.parent, delete=False) as out:
-        temporary = Path(out.name)
-        out.write(text)
-    try:
-        temporary.replace(path)
-    finally:
-        temporary.unlink(missing_ok=True)
+local function valid_host(s)
+  if type(s) ~= "string" or #s == 0 or #s > 63 then return false end
+  if #s == 1 then return s:match("^[a-z0-9]$") ~= nil end
+  return s:match("^[a-z0-9][a-z0-9-]*[a-z0-9]$") ~= nil
+end
 
+local function valid_user(s)
+  return type(s) == "string" and s:match("^[a-z_][a-z0-9_-]*$") ~= nil
+end
 
-def dump(value):
-    return json.dumps(value, indent=2, sort_keys=True) + "\n"
+local function trim(s)
+  return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
 
+local function fleet_error(msg)
+  error({ fleet_error = true, message = msg }, 0)
+end
 
-def require_name(name):
-    if not HOST.fullmatch(name):
-        raise FleetError(f"invalid permanent hostname: {name!r}")
-    return name
+local function require_name(name)
+  if not valid_host(name) then
+    fleet_error("invalid permanent hostname: " .. string.format("%q", tostring(name)))
+  end
+  return name
+end
 
+local function default_hostname()
+  local buf = ffi.new("char[256]")
+  if ffi.C.gethostname(buf, 255) ~= 0 then fleet_error("cannot read hostname") end
+  return ffi.string(buf)
+end
 
-class Fleet:
-    def __init__(self, config, registry):
-        self.config = Path(config).absolute()
-        self.registry = Path(registry).absolute()
-        catalog = self.config / "fleet" / "capabilities.json"
-        if not catalog.is_file():
-            raise FleetError("configuration must contain fleet/capabilities.json")
-        capabilities = json.loads(catalog.read_text())
-        if not isinstance(capabilities, list) or not all(
-            isinstance(name, str) and HOST.fullmatch(name) for name in capabilities
-        ) or len(set(capabilities)) != len(capabilities):
-            raise FleetError("fleet/capabilities.json must list unique capability names")
-        self.capabilities = set(capabilities)
-        if not self.registry.is_dir():
-            raise FleetError("registry directory does not exist")
+local function default_user()
+  local pw = ffi.C.getpwuid(posix.getuid())
+  if pw ~= nil and pw.pw_name ~= nil then return ffi.string(pw.pw_name) end
+  return os.getenv("USER") or os.getenv("LOGNAME") or ""
+end
 
-    def check_capabilities(self, capabilities):
-        for capability in capabilities:
-            require_name(capability)
-            if capability not in self.capabilities:
-                raise FleetError(f"unknown capability: {capability}")
+local function default_home()
+  return os.getenv("HOME") or ""
+end
 
-    def records(self):
-        records = {}
-        for path in sorted(self.registry.glob("*.md")):
-            if path.name.startswith(("_", "README")):
-                continue
-            parts = path.read_text().split("+++", 2)
-            if len(parts) != 3 or parts[0].strip():
-                raise FleetError(f"missing TOML front matter: {path.name}")
-            record = tomllib.loads(parts[1])
-            name = require_name(record.get("hostname", ""))
-            if record.get("id") != name or path.stem != name or name in records:
-                raise FleetError(f"filename, id and hostname must agree uniquely: {path.name}")
-            if record.get("status") not in STATES:
-                raise FleetError(f"invalid lifecycle in {path.name}")
-            for field in ("role", "registered", "config_profile", "hardware_profile"):
-                if not record.get(field):
-                    raise FleetError(f"missing {field}: {path.name}")
-            records[name] = record
-        return records
+local function default_run(argv, cwd)
+  local res = posix.run(argv, { cwd = cwd, timeout = 120 })
+  if res.code ~= 0 then
+    local detail = trim(res.stderr)
+    if detail == "" then detail = trim(res.stdout) end
+    fleet_error(argv[1] .. " failed: " .. detail)
+  end
+  return trim(res.stdout)
+end
 
-    def host(self, name):
-        require_name(name)
-        directory = self.config / "fleet" / "hosts" / name
-        if directory.is_symlink():
-            raise FleetError(f"host directory is a symlink: {name}")
-        value = json.loads((directory / "host.json").read_text())
-        user = value.get("username", "")
-        if value.get("hostname") != name or not USER.fullmatch(user):
-            raise FleetError(f"invalid host identity: {name}")
-        if value.get("system") not in ("x86_64-linux", "aarch64-linux"):
-            raise FleetError(f"unsupported architecture: {name}")
-        if not isinstance(value.get("home"), str) or not value["home"].startswith("/"):
-            raise FleetError(f"missing absolute home directory: {name}")
-        caps = value.get("capabilities")
-        if not isinstance(caps, list) or len(set(caps)) != len(caps):
-            raise FleetError(f"invalid capabilities: {name}")
-        self.check_capabilities(caps)
-        return value
+M.hooks = {
+  hostname = default_hostname,
+  user = default_user,
+  home = default_home,
+  run = default_run,
+}
 
-    def table(self, records):
-        lines = [BEGIN, "| System | Lifecycle | Role | Config profile | Last reconciled |",
-                 "| --- | --- | --- | --- | --- |"]
-        for name, rec in sorted(records.items()):
-            role = str(rec["role"]).replace("|", "&#124;").replace("\n", " ")
-            lines.append(f"| [{name}]({name}.md) | {rec['status']} | {role} | "
-                         f"`{rec['config_profile']}` | {rec.get('last_reconciled', 'Not yet recorded')} |")
-        return "\n".join([*lines, END])
+local function sha256_file(path)
+  local res = posix.run({ "sha256sum", "--", path }, { timeout = 30 })
+  if res.code ~= 0 then fleet_error("sha256sum failed: " .. path) end
+  return res.stdout:match("^(%x+)")
+end
 
-    def index_text(self):
-        path = self.registry / "README-systems"
-        text = path.read_text()
-        if text.count(BEGIN) != 1 or text.count(END) != 1:
-            raise FleetError("fleet index needs exactly one generated block")
-        before, after = text.split(BEGIN, 1)[0], text.split(END, 1)[1]
-        return before + self.table(self.records()) + after
+local function has_symlink_in_path(path)
+  local cur = posix.abspath(path)
+  while true do
+    if posix.is_link(cur) then return true end
+    local parent = posix.dirname(cur)
+    if parent == cur then break end
+    cur = parent
+  end
+  return false
+end
 
-    def index(self):
-        write(self.registry / "README-systems", self.index_text())
+local function safe_write(path, text)
+  if has_symlink_in_path(path) then
+    fleet_error("refusing symlink destination: " .. path)
+  end
+  local ok, err = posix.atomic_write(path, text, tonumber("644", 8), { fsync = false })
+  if not ok then fleet_error("write failed for " .. path .. ": " .. tostring(err)) end
+end
 
-    def check(self, live=None):
-        records = self.records()
-        directories = {p.name for p in (self.config / "fleet" / "hosts").iterdir() if p.is_dir()}
-        if directories - records.keys():
-            raise FleetError("host without registry entry: " + ", ".join(sorted(directories - records.keys())))
-        for name, record in records.items():
-            if name not in directories:
-                if record["status"] in ("active", "installing", "maintenance"):
-                    raise FleetError(f"missing host directory: {name}")
-                continue
-            host = self.host(name)
-            if record["config_profile"] != f"{host['username']}@{name}":
-                raise FleetError(f"profile does not match host identity: {name}")
-            hardware = self.config / record["hardware_profile"]
-            if not hardware.is_file() or not hardware.resolve().is_relative_to(self.config.resolve()):
-                raise FleetError(f"missing local hardware page: {name}")
-            self.root_files(name)
-            for link in re.findall(r"\[[^\]]*\]\(([^)]+)\)", (self.registry / f"{name}.md").read_text()):
-                target = link.split("#", 1)[0]
-                if target and ":" not in target and not (self.registry / target).exists():
-                    raise FleetError(f"missing linked page in {name}: {target}")
-        if (self.registry / "README-systems").read_text() != self.index_text():
-            raise FleetError("fleet index is stale; run tam-fleet index")
-        if live:
-            self.local(live)
-            host = self.host(live)
-            installed = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")) / "tamlinux/host.json"
-            if not installed.is_file() or json.loads(installed.read_text()) != host:
-                raise FleetError("installed host profile does not match; deploy the selected profile first")
-            if getpass.getuser() != host["username"] or str(Path.home()) != host["home"]:
-                raise FleetError("running account does not match the host profile")
-            for source, target, mode in self.root_files(live):
-                path = Path(target)
-                if not path.is_file() or path.read_bytes() != source.read_bytes():
-                    raise FleetError(f"root-file drift: {target}")
-                if (path.stat().st_mode & 0o7777) != mode:
-                    raise FleetError(f"root-file mode drift: {target}")
-            if not Path("/var/lib/tamlinux/active.json").is_file():
-                raise FleetError("no active Tamlinux source installation record found")
+local function dump_json(value)
+  return json.encode(value, { indent = 2, sort_keys = true }) .. "\n"
+end
 
-    def local(self, name):
-        require_name(name)
-        if os.uname().nodename != name:
-            raise FleetError(f"running hostname is {os.uname().nodename}, not {name}; capture refused")
-        if name not in self.records() or self.records()[name]["status"] == "retired":
-            raise FleetError("local machine must be registered and not retired")
-        self.host(name)
+local function is_relative_to(child, parent)
+  local cr = posix.realpath(child)
+  local pr = posix.realpath(parent)
+  if not cr or not pr then return false end
+  if cr == pr then return true end
+  if pr == "/" then return cr:sub(1, 1) == "/" end
+  return cr:sub(1, #pr + 1) == pr .. "/"
+end
 
-    def root_files(self, name):
-        require_name(name)
-        result = {}
-        host_root = self.config / "fleet" / "hosts" / name / "system"
-        manifests = [(self.config / "system", self.config / "system/MANIFEST"),
-                     (host_root, host_root / "MANIFEST")]
-        for capability in self.host(name)["capabilities"]:
-            fragment = host_root / "capabilities" / capability / "MANIFEST"
-            if fragment.is_file():
-                manifests.append((host_root, fragment))
-        for root, manifest in manifests:
-            if not manifest.is_file():
-                raise FleetError(f"missing root manifest: {manifest}")
-            for line in manifest.read_text().splitlines():
-                fields = line.split()
-                if not fields or fields[0].startswith("#"):
-                    continue
-                if len(fields) != 2 or not re.fullmatch(r"[0-7]{3,4}", fields[1]):
-                    raise FleetError(f"invalid manifest line: {line}")
-                target = Path(fields[0])
-                if not target.is_absolute() or ".." in target.parts or target == Path("/"):
-                    raise FleetError(f"invalid root target: {target}")
-                source = root / str(target).lstrip("/")
-                if not source.is_file() or not source.resolve().is_relative_to(root.resolve()):
-                    raise FleetError(f"missing or escaping root source: {source}")
-                if str(target) in result:
-                    raise FleetError(f"duplicate root target: {target}")
-                result[str(target)] = (source, str(target), int(fields[1], 8))
-        return [result[k] for k in sorted(result)]
+local function parse_toml_front_matter(text)
+  local rec = {}
+  for raw in (text .. "\n"):gmatch("(.-)\r?\n") do
+    local line = trim(raw)
+    if line ~= "" and line:sub(1, 1) ~= "#" then
+      local k, v = line:match("^([A-Za-z0-9_-]+)%s*=%s*(.+)$")
+      if not k then fleet_error("malformed TOML line: " .. line) end
+      v = trim(v)
+      if v:sub(1, 1) == '"' then
+        rec[k] = json.decode(v)
+      elseif v:sub(1, 1) == "'" and v:sub(-1) == "'" then
+        rec[k] = v:sub(2, -2)
+      elseif v == "true" then
+        rec[k] = true
+      elseif v == "false" then
+        rec[k] = false
+      elseif v:match("^%d%d%d%d%-%d%d%-%d%d$") then
+        rec[k] = v
+      elseif tonumber(v) then
+        rec[k] = tonumber(v)
+      else
+        fleet_error("unsupported TOML value: " .. v)
+      end
+    end
+  end
+  return rec
+end
 
-    def register(self, name, user, role, hardware, capabilities, system, home):
-        require_name(name)
-        if not USER.fullmatch(user):
-            raise FleetError("invalid username")
-        path = self.registry / f"{name}.md"
-        directory = self.config / "fleet" / "hosts" / name
-        if path.exists() or directory.exists():
-            raise FleetError("hostname already registered; preserve its existing record")
-        hardware_path = self.config / hardware
-        if not hardware_path.is_file() or not hardware_path.resolve().is_relative_to(self.config.resolve()):
-            raise FleetError("hardware page must exist inside the private configuration")
-        self.check_capabilities(capabilities)
-        value = {"hostname": name, "username": user, "home": home or f"/home/{user}",
-                 "system": system, "capabilities": sorted(set(capabilities))}
-        today = dt.date.today().isoformat()
-        record = ("+++\n" + "\n".join(f"{k} = {json.dumps(v)}" for k, v in {
-            "id": name, "hostname": name, "role": role, "status": "planned",
-            "config_profile": f"{user}@{name}", "hardware_profile": hardware}.items()) +
-            f"\nregistered = {today}\n+++\n\n# {name}\n\n"
-            "## Configuration\n\nRegistered before installation. Hardware facts remain in the linked hardware page.\n"
-            "No reconciliation has succeeded yet. Each machine needs its own GitHub SSH key.\n")
-        write(directory / "host.json", dump(value))
-        write(directory / "system/MANIFEST", "# Host-only root files: absolute path and octal mode.\n")
-        write(path, record)
-        self.index()
+local function split_front_matter(text)
+  local p1 = text:find("+++", 1, true)
+  if not p1 then return nil end
+  local p2 = text:find("+++", p1 + 3, true)
+  if not p2 then return nil end
+  return text:sub(1, p1 - 1), text:sub(p1 + 3, p2 - 1), text:sub(p2 + 3)
+end
 
-    @contextlib.contextmanager
-    def locked(self):
-        # A single lock covers commands from either checkout using this config.
-        git_dir = Path(run("git", "rev-parse", "--absolute-git-dir", cwd=self.config))
-        with (git_dir / "tam-fleet.lock").open("w") as lock:
-            try:
-                fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except BlockingIOError:
-                raise FleetError("another fleet writer is running") from None
-            yield
+local function count_substr(s, sub)
+  local n, pos = 0, 1
+  while true do
+    local i = s:find(sub, pos, true)
+    if not i then break end
+    n = n + 1
+    pos = i + #sub
+  end
+  return n
+end
 
-    def clean(self, repo, paths):
-        if run("git", "diff", "--name-only", "--diff-filter=U", cwd=repo):
-            raise FleetError("resolve Git conflicts before reconciliation")
-        if run("git", "status", "--porcelain", "--untracked-files=all", "--", *paths, cwd=repo):
-            raise FleetError("reconciliation destinations have local edits; review and commit them first")
+local function deep_equal(a, b)
+  if a == b then return true end
+  if type(a) ~= "table" or type(b) ~= "table" then return false end
+  for k, v in pairs(a) do if not deep_equal(v, b[k]) then return false end end
+  for k in pairs(b) do if a[k] == nil then return false end end
+  return true
+end
 
-    def capture(self, name):
-        self.local(name)
-        state = self.config / "fleet" / "hosts" / name / "state"
-        self.clean(self.config, [str(state.relative_to(self.config))])
-        # Gather all observations before writing any of them. No privileged reads,
-        # source recipe execution, public-repository writes or symlink healing.
-        native = run("pacman", "-Qqen")
-        foreign = run("pacman", "-Qqem")
-        config_home = Path(os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config"))
-        source_plugins = Path(os.environ.get("TAMLINUX_PLUGINS_DIR", "/usr/lib/tamlinux/current/share/tamlinux/plugins"))
-        plugin_dir = source_plugins if list(source_plugins.glob("*/manifest.json")) else (config_home / "tamlinux/plugins")
-        plugins = {}
-        for path in sorted(plugin_dir.glob("*/manifest.json")):
-            manifest = json.loads(path.read_text())
-            plugins[manifest["id"]] = manifest["version"]
-        data_home = Path(os.environ.get("XDG_DATA_HOME", Path.home() / ".local/share"))
-        revision = data_home / "tamlinux/shell-revision"
-        bom = json.loads((state / "bom.json").read_text()) if (state / "bom.json").exists() else {"components": {}}
-        bom["hostname"] = name
-        bom["components"]["plugins"] = plugins
-        active_file = Path(os.environ.get("TAMLINUX_ACTIVE_JSON", "/var/lib/tamlinux/active.json"))
-        manifest_dir = Path(os.environ.get("TAMLINUX_MANIFESTS_DIR", "/var/lib/tamlinux/manifests"))
-        version_file = Path(os.environ.get("TAMLINUX_CURRENT_VERSION", "/usr/lib/tamlinux/current/VERSION"))
-        shell_commit = None
-        if active_file.is_file():
-            active_digest = json.loads(active_file.read_text()).get("current")
-            manifest_path = (manifest_dir / f"{active_digest}.json") if active_digest else None
-            if manifest_path and manifest_path.is_file():
-                manifest_data = json.loads(manifest_path.read_text())
-                components = manifest_data.get("components", {})
-                shell_commit = components.get("tamlinux")
-                tamlinux_entry = {
-                    "backend": "source-install",
-                    "components": components,
-                    "manifest": active_digest,
-                }
-                if version_file.is_file():
-                    tamlinux_entry["version"] = version_file.read_text().strip()
-                elif isinstance(bom["components"].get("tamlinux"), dict) and bom["components"]["tamlinux"].get("version"):
-                    tamlinux_entry["version"] = bom["components"]["tamlinux"]["version"]
-                bom["components"]["tamlinux"] = tamlinux_entry
-        if shell_commit:
-            bom["components"]["shell"] = {"commit": shell_commit}
-        elif revision.is_file():
-            bom["components"]["shell"] = {"commit": revision.read_text().strip()}
-        patches = {}
-        for path in sorted((Path.home() / "pkgs").glob("*/PKGBUILD")):
-            patches[path.parent.name] = {"recipe_sha256": hashlib.sha256(path.read_bytes()).hexdigest()}
-        roots = []
-        for source, target, mode in self.root_files(name):
-            live = Path(target)
-            roots.append({"path": target, "desired_sha256": hashlib.sha256(source.read_bytes()).hexdigest(),
-                          "observed_sha256": hashlib.sha256(live.read_bytes()).hexdigest() if live.is_file() else None,
-                          "desired_mode": oct(mode), "observed_mode": oct(live.stat().st_mode & 0o7777) if live.exists() else None})
-        for filename, content in {"pkglist-native.txt": native + "\n", "pkglist-foreign.txt": foreign + "\n",
-                                  "bom.json": dump(bom), "patches.json": dump(patches),
-                                  "root-files.json": dump(roots)}.items():
-            write(state / filename, content)
-        return state
+local Fleet = {}
+Fleet.__index = Fleet
 
-    def reconcile(self, name, commit=False):
-        self.local(name)
-        self.check()
-        dossier = self.registry / f"{name}.md"
-        self.clean(self.registry, [dossier.name, "README-systems"])
-        if commit:
-            for repo in [self.config, self.registry]:
-                if run("git", "diff", "--cached", "--name-only", cwd=repo):
-                    raise FleetError("review staged changes before using --commit")
-        # A failed check must never change last_reconciled or the index.
-        self.check(live=name)
-        state = self.capture(name)
-        self.check(live=name)
-        now = dt.datetime.now(dt.timezone.utc).isoformat()
-        write(state / "reconciliation.json", dump({"hostname": name, "verified_at": now,
-              "profile": self.records()[name]["config_profile"], "checks": "passed",
-              "config_commit": run("git", "rev-parse", "HEAD", cwd=self.config)}))
-        text = dossier.read_text()
-        front = text.split("+++", 2)[1]
-        front = re.sub(r"(?m)^last_reconciled\s*=.*\n?", "", front)
-        front = re.sub(r'(?m)^status\s*=\s*"(?:planned|installing)"', 'status = "active"', front)
-        front += f"last_reconciled = {dt.date.today().isoformat()}\n"
-        write(dossier, "+++" + front + "+++" + text.split("+++", 2)[2])
-        self.index()
-        if commit:
-            # Git cannot atomically commit two repositories. Each has one exact
-            # path commit. Never push, force, or conceal a partial commit failure.
-            if run("git", "rev-parse", "--show-toplevel", cwd=self.config) == run("git", "rev-parse", "--show-toplevel", cwd=self.registry):
-                top = Path(run("git", "rev-parse", "--show-toplevel", cwd=self.config))
-                paths = [str(state.relative_to(top)), str(dossier.relative_to(top)), str((self.registry / "README-systems").relative_to(top))]
-                run("git", "add", "--", *paths, cwd=top)
-                run("git", "commit", "-m", f"Reconcile {name}", "--", *paths, cwd=top)
-            else:
-                for repo, paths in [(self.config, [str(state.relative_to(self.config))]),
-                                    (self.registry, [dossier.name, "README-systems"])]:
-                    run("git", "add", "--", *paths, cwd=repo)
-                    run("git", "commit", "-m", f"Reconcile {name}", "--", *paths, cwd=repo)
+function M.new(config, registry)
+  local self = setmetatable({
+    config = posix.abspath(config),
+    registry = posix.abspath(registry),
+    capabilities = {},
+  }, Fleet)
+  local catalog = self.config .. "/fleet/capabilities.json"
+  if not posix.is_file(catalog) then
+    fleet_error("configuration must contain fleet/capabilities.json")
+  end
+  local ok, caps = pcall(json.decode, assert(posix.read_file(catalog)))
+  if not ok or not json.is_array(caps) then
+    fleet_error("fleet/capabilities.json must list unique capability names")
+  end
+  local seen = {}
+  for _, name in ipairs(caps) do
+    if type(name) ~= "string" or not valid_host(name) or seen[name] then
+      fleet_error("fleet/capabilities.json must list unique capability names")
+    end
+    seen[name] = true
+  end
+  self.capabilities = seen
+  if not posix.is_dir(self.registry) then
+    fleet_error("registry directory does not exist")
+  end
+  return self
+end
 
-    def workspace(self) -> Path:
-        """Parent checkout that holds config, packages and product clones."""
-        return self.config.parent
+function Fleet:check_capabilities(caps)
+  for _, cap in ipairs(caps) do
+    require_name(cap)
+    if not self.capabilities[cap] then
+      fleet_error("unknown capability: " .. cap)
+    end
+  end
+end
 
-def main(argv=None):
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--config", default=os.environ.get("TAMLINUX_CONFIG_REPO"))
-    parser.add_argument("--registry", default=os.environ.get("TAMLINUX_FLEET_REGISTRY"))
-    sub = parser.add_subparsers(dest="command", required=True)
-    register = sub.add_parser("register", help="register a hostname before setup; never apply it")
-    register.add_argument("hostname")
-    register.add_argument("--username", default=getpass.getuser())
-    register.add_argument("--role", required=True)
-    register.add_argument("--hardware-profile", required=True, help="configuration-relative hardware page")
-    register.add_argument("--capability", action="append", default=[])
-    register.add_argument("--system", choices=["x86_64-linux", "aarch64-linux"], default="x86_64-linux")
-    register.add_argument("--home")
-    for name in ["status", "index", "check", "root-files", "capture", "reconcile"]:
-        child = sub.add_parser(name)
-        if name in ["root-files", "capture", "reconcile"]:
-            child.add_argument("hostname")
-        if name == "check":
-            child.add_argument("--live", metavar="HOSTNAME")
-        if name == "reconcile":
-            child.add_argument("--commit", action="store_true")
-    args = parser.parse_args(argv)
-    if not args.config:
-        parser.error("provide --config or TAMLINUX_CONFIG_REPO")
-    if not args.registry:
-        default_registry = Path(args.config) / "fleet" / "systems"
-        if default_registry.is_dir():
-            args.registry = str(default_registry)
-        else:
-            parser.error("provide --registry or TAMLINUX_FLEET_REGISTRY")
-    try:
-        fleet = Fleet(args.config, args.registry)
-        if args.command == "status":
-            for name, record in fleet.records().items():
-                print(f"{name}: {record['status']}; {record['config_profile']}; reconciled {record.get('last_reconciled', 'never')}")
-        elif args.command == "check":
-            fleet.check(args.live)
-            print("fleet checks passed" + (f" on {args.live}" if args.live else " (registry and configuration only)"))
-        elif args.command == "root-files":
-            fleet.local(args.hostname)
-            for source, target, mode in fleet.root_files(args.hostname):
-                print(f"{target}\t{mode:o}\t{source}")
-        else:
-            with fleet.locked():
-                if args.command == "index":
-                    fleet.index()
-                elif args.command == "register":
-                    fleet.register(args.hostname, args.username, args.role, args.hardware_profile,
-                                   args.capability, args.system, args.home)
-                elif args.command == "capture":
-                    fleet.capture(args.hostname)
-                elif args.command == "reconcile":
-                    fleet.reconcile(args.hostname, args.commit)
-        return 0
-    except (FleetError, OSError, ValueError, KeyError, TypeError, subprocess.SubprocessError) as exc:
-        print(f"tam-fleet: {exc}", file=sys.stderr)
-        return 1
+function Fleet:records()
+  local recs = {}
+  local entries = posix.listdir(self.registry) or {}
+  for _, fname in ipairs(entries) do
+    if fname:sub(-3) == ".md" and fname:sub(1, 1) ~= "_" and fname:sub(1, 6) ~= "README" then
+      local path = self.registry .. "/" .. fname
+      local text = assert(posix.read_file(path))
+      local pre, front = split_front_matter(text)
+      if not pre or trim(pre) ~= "" then
+        fleet_error("missing TOML front matter: " .. fname)
+      end
+      local rec = parse_toml_front_matter(front)
+      local name = require_name(rec.hostname or "")
+      local stem = fname:sub(1, -4)
+      if rec.id ~= name or stem ~= name or recs[name] then
+        fleet_error("filename, id and hostname must agree uniquely: " .. fname)
+      end
+      if not M.STATES[rec.status] then
+        fleet_error("invalid lifecycle in " .. fname)
+      end
+      for _, field in ipairs({ "role", "registered", "config_profile", "hardware_profile" }) do
+        if not rec[field] or rec[field] == "" then
+          fleet_error("missing " .. field .. ": " .. fname)
+        end
+      end
+      recs[name] = rec
+    end
+  end
+  return recs
+end
 
+function Fleet:host(name)
+  require_name(name)
+  local dir = self.config .. "/fleet/hosts/" .. name
+  if posix.is_link(dir) then
+    fleet_error("host directory is a symlink: " .. name)
+  end
+  local hpath = dir .. "/host.json"
+  local raw = posix.read_file(hpath)
+  if not raw then fleet_error("missing host.json: " .. name) end
+  local val = json.decode(raw)
+  local user = val.username or ""
+  if val.hostname ~= name or not valid_user(user) then
+    fleet_error("invalid host identity: " .. name)
+  end
+  if val.system ~= "x86_64-linux" and val.system ~= "aarch64-linux" then
+    fleet_error("unsupported architecture: " .. name)
+  end
+  if type(val.home) ~= "string" or val.home:sub(1, 1) ~= "/" then
+    fleet_error("missing absolute home directory: " .. name)
+  end
+  local caps = val.capabilities
+  if not json.is_array(caps) then fleet_error("invalid capabilities: " .. name) end
+  local seen = {}
+  for _, c in ipairs(caps) do
+    if seen[c] then fleet_error("invalid capabilities: " .. name) end
+    seen[c] = true
+  end
+  self:check_capabilities(caps)
+  return val
+end
 
-if __name__ == "__main__":
-    sys.exit(main())
+function Fleet:table(records)
+  local names = {}
+  for name in pairs(records) do names[#names + 1] = name end
+  table.sort(names)
+  local lines = {
+    M.BEGIN,
+    "| System | Lifecycle | Role | Config profile | Last reconciled |",
+    "| --- | --- | --- | --- | --- |",
+  }
+  for _, name in ipairs(names) do
+    local rec = records[name]
+    local role = tostring(rec.role):gsub("|", "&#124;"):gsub("\n", " ")
+    lines[#lines + 1] = ("| [%s](%s.md) | %s | %s | `%s` | %s |"):format(
+      name, name, rec.status, role, rec.config_profile, rec.last_reconciled or "Not yet recorded")
+  end
+  lines[#lines + 1] = M.END
+  return table.concat(lines, "\n")
+end
+
+function Fleet:index_text()
+  local path = self.registry .. "/README-systems"
+  local text = assert(posix.read_file(path))
+  if count_substr(text, M.BEGIN) ~= 1 or count_substr(text, M.END) ~= 1 then
+    fleet_error("fleet index needs exactly one generated block")
+  end
+  local b1 = text:find(M.BEGIN, 1, true)
+  local e1, e2 = text:find(M.END, 1, true)
+  return text:sub(1, b1 - 1) .. self:table(self:records()) .. text:sub(e2 + 1)
+end
+
+function Fleet:index()
+  safe_write(self.registry .. "/README-systems", self:index_text())
+end
+
+function Fleet:root_files(name)
+  require_name(name)
+  local result = {}
+  local host_root = self.config .. "/fleet/hosts/" .. name .. "/system"
+  local manifests = {
+    { self.config .. "/system", self.config .. "/system/MANIFEST" },
+    { host_root, host_root .. "/MANIFEST" },
+  }
+  for _, cap in ipairs(self:host(name).capabilities) do
+    local frag = host_root .. "/capabilities/" .. cap .. "/MANIFEST"
+    if posix.is_file(frag) then manifests[#manifests + 1] = { host_root, frag } end
+  end
+  for _, pair in ipairs(manifests) do
+    local root, mpath = pair[1], pair[2]
+    if not posix.is_file(mpath) then fleet_error("missing root manifest: " .. mpath) end
+    for raw in (assert(posix.read_file(mpath)) .. "\n"):gmatch("(.-)\r?\n") do
+      local fields = {}
+      for tok in raw:gmatch("%S+") do fields[#fields + 1] = tok end
+      if #fields > 0 and fields[1]:sub(1, 1) ~= "#" then
+        if #fields ~= 2 or not fields[2]:match("^[0-7][0-7][0-7][0-7]?$") then
+          fleet_error("invalid manifest line: " .. raw)
+        end
+        local target = fields[1]
+        local has_dotdot = false
+        for seg in target:gmatch("[^/]+") do if seg == ".." then has_dotdot = true end end
+        if target:sub(1, 1) ~= "/" or has_dotdot or target == "/" then
+          fleet_error("invalid root target: " .. target)
+        end
+        local rel = target:gsub("^/+", "")
+        local source = root .. "/" .. rel
+        if not posix.is_file(source) or not is_relative_to(source, root) then
+          fleet_error("missing or escaping root source: " .. source)
+        end
+        if result[target] then fleet_error("duplicate root target: " .. target) end
+        result[target] = { source, target, tonumber(fields[2], 8) }
+      end
+    end
+  end
+  local keys = {}
+  for k in pairs(result) do keys[#keys + 1] = k end
+  table.sort(keys)
+  local out = {}
+  for _, k in ipairs(keys) do out[#out + 1] = result[k] end
+  return out
+end
+
+function Fleet:local_check(name)
+  require_name(name)
+  local cur = M.hooks.hostname()
+  if cur ~= name then
+    fleet_error("running hostname is " .. cur .. ", not " .. name .. "; capture refused")
+  end
+  local recs = self:records()
+  if not recs[name] or recs[name].status == "retired" then
+    fleet_error("local machine must be registered and not retired")
+  end
+  self:host(name)
+end
+
+function Fleet:check(live)
+  local records = self:records()
+  local hosts_dir = self.config .. "/fleet/hosts"
+  local dirs = {}
+  if posix.is_dir(hosts_dir) then
+    for _, entry in ipairs(posix.listdir(hosts_dir) or {}) do
+      if posix.is_dir(hosts_dir .. "/" .. entry) then dirs[entry] = true end
+    end
+  end
+  local orphans = {}
+  for d in pairs(dirs) do if not records[d] then orphans[#orphans + 1] = d end end
+  if #orphans > 0 then
+    table.sort(orphans)
+    fleet_error("host without registry entry: " .. table.concat(orphans, ", "))
+  end
+  for name, rec in pairs(records) do
+    if not dirs[name] then
+      if rec.status == "active" or rec.status == "installing" or rec.status == "maintenance" then
+        fleet_error("missing host directory: " .. name)
+      end
+    else
+      local host = self:host(name)
+      if rec.config_profile ~= (host.username .. "@" .. name) then
+        fleet_error("profile does not match host identity: " .. name)
+      end
+      local hw = self.config .. "/" .. rec.hardware_profile
+      if not posix.is_file(hw) or not is_relative_to(hw, self.config) then
+        fleet_error("missing local hardware page: " .. name)
+      end
+      self:root_files(name)
+      local md = assert(posix.read_file(self.registry .. "/" .. name .. ".md"))
+      for link in md:gmatch("%[[^%]]*%]%(([^%)]+)%)") do
+        local target = link:match("^([^#]+)") or ""
+        if target ~= "" and not target:find(":", 1, true) and not posix.exists(self.registry .. "/" .. target) then
+          fleet_error("missing linked page in " .. name .. ": " .. target)
+        end
+      end
+    end
+  end
+  if assert(posix.read_file(self.registry .. "/README-systems")) ~= self:index_text() then
+    fleet_error("fleet index is stale; run tam-fleet index")
+  end
+  if live then
+    self:local_check(live)
+    local host = self:host(live)
+    local cfg_home = os.getenv("XDG_CONFIG_HOME") or (M.hooks.home() .. "/.config")
+    local installed = cfg_home .. "/tamlinux/host.json"
+    if not posix.is_file(installed) or not deep_equal(json.decode(assert(posix.read_file(installed))), host) then
+      fleet_error("installed host profile does not match; deploy the selected profile first")
+    end
+    if M.hooks.user() ~= host.username or M.hooks.home() ~= host.home then
+      fleet_error("running account does not match the host profile")
+    end
+    for _, item in ipairs(self:root_files(live)) do
+      local src, target, mode = item[1], item[2], item[3]
+      if not posix.is_file(target) or posix.read_file(target) ~= posix.read_file(src) then
+        fleet_error("root-file drift: " .. target)
+      end
+      local st = posix.stat(target)
+      if not st or bit.band(st.mode, tonumber("7777", 8)) ~= mode then
+        fleet_error("root-file mode drift: " .. target)
+      end
+    end
+    if not posix.is_file("/var/lib/tamlinux/active.json") then
+      fleet_error("no active Tamlinux source installation record found")
+    end
+  end
+end
+
+function Fleet:register(name, user, role, hardware, capabilities, system, home)
+  require_name(name)
+  if not valid_user(user) then fleet_error("invalid username") end
+  local path = self.registry .. "/" .. name .. ".md"
+  local dir = self.config .. "/fleet/hosts/" .. name
+  if posix.exists(path) or posix.exists(dir) then
+    fleet_error("hostname already registered; preserve its existing record")
+  end
+  local hw_path = self.config .. "/" .. hardware
+  if not posix.is_file(hw_path) or not is_relative_to(hw_path, self.config) then
+    fleet_error("hardware page must exist inside the private configuration")
+  end
+  self:check_capabilities(capabilities)
+  local uniq, seen = json.array(), {}
+  for _, c in ipairs(capabilities) do
+    if not seen[c] then seen[c] = true; uniq[#uniq + 1] = c end
+  end
+  table.sort(uniq)
+  local value = {
+    hostname = name,
+    username = user,
+    home = home or ("/home/" .. user),
+    system = system,
+    capabilities = uniq,
+  }
+  local today = os.date("%Y-%m-%d")
+  local rec_lines = {
+    "+++",
+    "id = " .. json.encode(name),
+    "hostname = " .. json.encode(name),
+    "role = " .. json.encode(role),
+    'status = "planned"',
+    "config_profile = " .. json.encode(user .. "@" .. name),
+    "hardware_profile = " .. json.encode(hardware),
+    "registered = " .. today,
+    "+++",
+    "",
+    "# " .. name,
+    "",
+    "## Configuration",
+    "",
+    "Registered before installation. Hardware facts remain in the linked hardware page.",
+    "No reconciliation has succeeded yet. Each machine needs its own GitHub SSH key.",
+    "",
+  }
+  safe_write(dir .. "/host.json", dump_json(value))
+  safe_write(dir .. "/system/MANIFEST", "# Host-only root files: absolute path and octal mode.\n")
+  safe_write(path, table.concat(rec_lines, "\n"))
+  self:index()
+end
+
+function Fleet:with_lock(fn)
+  local git_dir = M.hooks.run({ "git", "rev-parse", "--absolute-git-dir" }, self.config)
+  local lock_path = git_dir .. "/tam-fleet.lock"
+  local fd = ffi.C.open(lock_path, bit.bor(posix.O_CREAT, posix.O_RDWR, posix.O_CLOEXEC), ffi.cast("int", tonumber("644", 8)))
+  if fd < 0 then fleet_error("cannot open lock: " .. posix.strerror()) end
+  if ffi.C.flock(fd, bit.bor(posix.LOCK_EX, posix.LOCK_NB)) ~= 0 then
+    ffi.C.close(fd)
+    fleet_error("another fleet writer is running")
+  end
+  local ok, res = pcall(fn)
+  ffi.C.flock(fd, posix.LOCK_UN)
+  ffi.C.close(fd)
+  if not ok then error(res, 0) end
+  return res
+end
+
+function Fleet:clean(repo, paths)
+  if M.hooks.run({ "git", "diff", "--name-only", "--diff-filter=U" }, repo) ~= "" then
+    fleet_error("resolve Git conflicts before reconciliation")
+  end
+  local argv = { "git", "status", "--porcelain", "--untracked-files=all", "--" }
+  for _, p in ipairs(paths) do argv[#argv + 1] = p end
+  if M.hooks.run(argv, repo) ~= "" then
+    fleet_error("reconciliation destinations have local edits; review and commit them first")
+  end
+end
+
+local function list_manifests(dir)
+  local out = {}
+  if not posix.is_dir(dir) then return out end
+  for _, sub in ipairs(posix.listdir(dir) or {}) do
+    local p = dir .. "/" .. sub .. "/manifest.json"
+    if posix.is_file(p) then out[#out + 1] = p end
+  end
+  return out
+end
+
+function Fleet:capture(name)
+  self:local_check(name)
+  local rel_state = "fleet/hosts/" .. name .. "/state"
+  local state = self.config .. "/" .. rel_state
+  self:clean(self.config, { rel_state })
+
+  local native = M.hooks.run({ "pacman", "-Qqen" })
+  local foreign = M.hooks.run({ "pacman", "-Qqem" })
+  local home = M.hooks.home()
+  local cfg_home = os.getenv("XDG_CONFIG_HOME") or (home .. "/.config")
+  local src_plugins = os.getenv("TAMLINUX_PLUGINS_DIR") or "/usr/lib/tamlinux/current/share/tamlinux/plugins"
+  local pfiles = list_manifests(src_plugins)
+  if #pfiles == 0 then pfiles = list_manifests(cfg_home .. "/tamlinux/plugins") end
+  local plugins = {}
+  for _, p in ipairs(pfiles) do
+    local man = json.decode(assert(posix.read_file(p)))
+    plugins[man.id] = man.version
+  end
+
+  local data_home = os.getenv("XDG_DATA_HOME") or (home .. "/.local/share")
+  local rev_file = data_home .. "/tamlinux/shell-revision"
+  local bom_path = state .. "/bom.json"
+  local bom = posix.exists(bom_path) and json.decode(assert(posix.read_file(bom_path))) or { components = {} }
+  bom.hostname = name
+  bom.components.plugins = plugins
+
+  local active_file = os.getenv("TAMLINUX_ACTIVE_JSON") or "/var/lib/tamlinux/active.json"
+  local manifest_dir = os.getenv("TAMLINUX_MANIFESTS_DIR") or "/var/lib/tamlinux/manifests"
+  local version_file = os.getenv("TAMLINUX_CURRENT_VERSION") or "/usr/lib/tamlinux/current/VERSION"
+  local shell_commit = nil
+  if posix.is_file(active_file) then
+    local active_digest = json.decode(assert(posix.read_file(active_file))).current
+    local mpath = active_digest and (manifest_dir .. "/" .. active_digest .. ".json") or nil
+    if mpath and posix.is_file(mpath) then
+      local mdata = json.decode(assert(posix.read_file(mpath)))
+      local comps = mdata.components or {}
+      shell_commit = comps.tamlinux
+      local entry = {
+        backend = "source-install",
+        components = comps,
+        manifest = active_digest,
+      }
+      if posix.is_file(version_file) then
+        entry.version = trim(assert(posix.read_file(version_file)))
+      elseif type(bom.components.tamlinux) == "table" and bom.components.tamlinux.version then
+        entry.version = bom.components.tamlinux.version
+      end
+      bom.components.tamlinux = entry
+    end
+  end
+  if shell_commit then
+    bom.components.shell = { commit = shell_commit }
+  elseif posix.is_file(rev_file) then
+    bom.components.shell = { commit = trim(assert(posix.read_file(rev_file))) }
+  end
+
+  local patches = {}
+  local pkgs_dir = home .. "/pkgs"
+  if posix.is_dir(pkgs_dir) then
+    for _, sub in ipairs(posix.listdir(pkgs_dir) or {}) do
+      local pb = pkgs_dir .. "/" .. sub .. "/PKGBUILD"
+      if posix.is_file(pb) then
+        patches[sub] = { recipe_sha256 = sha256_file(pb) }
+      end
+    end
+  end
+
+  local roots = json.array()
+  for _, item in ipairs(self:root_files(name)) do
+    local src, target, mode = item[1], item[2], item[3]
+    local st = posix.stat(target)
+    roots[#roots + 1] = {
+      path = target,
+      desired_sha256 = sha256_file(src),
+      observed_sha256 = posix.is_file(target) and sha256_file(target) or json.null,
+      desired_mode = string.format("0o%o", mode),
+      observed_mode = st and string.format("0o%o", bit.band(st.mode, tonumber("7777", 8))) or json.null,
+    }
+  end
+
+  safe_write(state .. "/pkglist-native.txt", native .. "\n")
+  safe_write(state .. "/pkglist-foreign.txt", foreign .. "\n")
+  safe_write(state .. "/bom.json", dump_json(bom))
+  safe_write(state .. "/patches.json", dump_json(patches))
+  safe_write(state .. "/root-files.json", dump_json(roots))
+  return state
+end
+
+local function rel_from(path, base)
+  local a = posix.abspath(path)
+  local b = posix.abspath(base)
+  if a:sub(1, #b + 1) == b .. "/" then return a:sub(#b + 2) end
+  return a
+end
+
+function Fleet:reconcile(name, commit)
+  self:local_check(name)
+  self:check()
+  local dossier = self.registry .. "/" .. name .. ".md"
+  self:clean(self.registry, { name .. ".md", "README-systems" })
+  if commit then
+    for _, repo in ipairs({ self.config, self.registry }) do
+      if M.hooks.run({ "git", "diff", "--cached", "--name-only" }, repo) ~= "" then
+        fleet_error("review staged changes before using --commit")
+      end
+    end
+  end
+  self:check(name)
+  local state = self:capture(name)
+  self:check(name)
+  local now = os.date("!%Y-%m-%dT%H:%M:%S+00:00")
+  safe_write(state .. "/reconciliation.json", dump_json({
+    hostname = name,
+    verified_at = now,
+    profile = self:records()[name].config_profile,
+    checks = "passed",
+    config_commit = M.hooks.run({ "git", "rev-parse", "HEAD" }, self.config),
+  }))
+  local text = assert(posix.read_file(dossier))
+  local _, front, rest = split_front_matter(text)
+  local out_lines = {}
+  for line in (front .. "\n"):gmatch("(.-)\n") do
+    if not line:match("^last_reconciled%s*=") then
+      line = line:gsub('^(status%s*=%s*)"planned"', '%1"active"')
+      line = line:gsub('^(status%s*=%s*)"installing"', '%1"active"')
+      out_lines[#out_lines + 1] = line
+    end
+  end
+  if #out_lines > 0 and out_lines[#out_lines] == "" then out_lines[#out_lines] = nil end
+  out_lines[#out_lines + 1] = "last_reconciled = " .. os.date("%Y-%m-%d")
+  local new_front = table.concat(out_lines, "\n") .. "\n"
+  safe_write(dossier, "+++" .. new_front .. "+++" .. rest)
+  self:index()
+  if commit then
+    local top_cfg = M.hooks.run({ "git", "rev-parse", "--show-toplevel" }, self.config)
+    local top_reg = M.hooks.run({ "git", "rev-parse", "--show-toplevel" }, self.registry)
+    if top_cfg == top_reg then
+      local paths = {
+        rel_from(state, top_cfg),
+        rel_from(dossier, top_cfg),
+        rel_from(self.registry .. "/README-systems", top_cfg),
+      }
+      local add_argv = { "git", "add", "--" }
+      local com_argv = { "git", "commit", "-m", "Reconcile " .. name, "--" }
+      for _, p in ipairs(paths) do add_argv[#add_argv + 1] = p; com_argv[#com_argv + 1] = p end
+      M.hooks.run(add_argv, top_cfg)
+      M.hooks.run(com_argv, top_cfg)
+    else
+      for _, spec in ipairs({
+        { self.config, { rel_from(state, self.config) } },
+        { self.registry, { name .. ".md", "README-systems" } },
+      }) do
+        local add_argv = { "git", "add", "--" }
+        local com_argv = { "git", "commit", "-m", "Reconcile " .. name, "--" }
+        for _, p in ipairs(spec[2]) do add_argv[#add_argv + 1] = p; com_argv[#com_argv + 1] = p end
+        M.hooks.run(add_argv, spec[1])
+        M.hooks.run(com_argv, spec[1])
+      end
+    end
+  end
+end
+
+function M.main(argv)
+  local cfg = os.getenv("TAMLINUX_CONFIG_REPO")
+  local reg = os.getenv("TAMLINUX_FLEET_REGISTRY")
+  local cmd = nil
+  local opts = { username = M.hooks.user(), capabilities = {}, system = "x86_64-linux", commit = false }
+  local pos = {}
+  local i = 1
+  while i <= #argv do
+    local a = argv[i]
+    if a == "-h" or a == "--help" then
+      io.stdout:write("usage: tam-fleet [--config DIR] [--registry DIR] {register,status,index,check,root-files,capture,reconcile} ...\n")
+      return 0
+    elseif a == "--config" then i = i + 1; cfg = argv[i]
+    elseif a:sub(1, 9) == "--config=" then cfg = a:sub(10)
+    elseif a == "--registry" then i = i + 1; reg = argv[i]
+    elseif a:sub(1, 11) == "--registry=" then reg = a:sub(12)
+    elseif not cmd and a:sub(1, 1) ~= "-" then
+      cmd = a
+    elseif a == "--username" then i = i + 1; opts.username = argv[i]
+    elseif a == "--role" then i = i + 1; opts.role = argv[i]
+    elseif a == "--hardware-profile" then i = i + 1; opts.hardware_profile = argv[i]
+    elseif a == "--capability" then i = i + 1; opts.capabilities[#opts.capabilities + 1] = argv[i]
+    elseif a == "--system" then i = i + 1; opts.system = argv[i]
+    elseif a == "--home" then i = i + 1; opts.home = argv[i]
+    elseif a == "--live" then i = i + 1; opts.live = argv[i]
+    elseif a == "--commit" then opts.commit = true
+    elseif a:sub(1, 1) == "-" then
+      io.stderr:write("tam-fleet: unknown option: " .. a .. "\n")
+      return 2
+    else
+      pos[#pos + 1] = a
+    end
+    i = i + 1
+  end
+
+  if not cmd then io.stderr:write("tam-fleet: missing command\n"); return 2 end
+  if not cfg or cfg == "" then io.stderr:write("tam-fleet: provide --config or TAMLINUX_CONFIG_REPO\n"); return 2 end
+  if not reg or reg == "" then
+    local def = cfg .. "/fleet/systems"
+    if posix.is_dir(def) then reg = def
+    else io.stderr:write("tam-fleet: provide --registry or TAMLINUX_FLEET_REGISTRY\n"); return 2 end
+  end
+
+  local ok, err = pcall(function()
+    local fleet = M.new(cfg, reg)
+    if cmd == "status" then
+      local recs = fleet:records()
+      local names = {}
+      for k in pairs(recs) do names[#names + 1] = k end
+      table.sort(names)
+      for _, name in ipairs(names) do
+        local rec = recs[name]
+        print(("%s: %s; %s; reconciled %s"):format(name, rec.status, rec.config_profile, rec.last_reconciled or "never"))
+      end
+    elseif cmd == "check" then
+      fleet:check(opts.live)
+      print("fleet checks passed" .. (opts.live and (" on " .. opts.live) or " (registry and configuration only)"))
+    elseif cmd == "root-files" then
+      local h = assert(pos[1], "hostname required")
+      fleet:local_check(h)
+      for _, item in ipairs(fleet:root_files(h)) do
+        print(("%s\t%o\t%s"):format(item[2], item[3], item[1]))
+      end
+    else
+      fleet:with_lock(function()
+        if cmd == "index" then
+          fleet:index()
+        elseif cmd == "register" then
+          if not pos[1] or not opts.role or not opts.hardware_profile then
+            fleet_error("register requires hostname, --role, and --hardware-profile")
+          end
+          fleet:register(pos[1], opts.username, opts.role, opts.hardware_profile, opts.capabilities, opts.system, opts.home)
+        elseif cmd == "capture" then
+          fleet:capture(assert(pos[1], "hostname required"))
+        elseif cmd == "reconcile" then
+          fleet:reconcile(assert(pos[1], "hostname required"), opts.commit)
+        else
+          fleet_error("unknown command: " .. cmd)
+        end
+      end)
+    end
+  end)
+  if not ok then
+    local msg = type(err) == "table" and err.message or tostring(err)
+    io.stderr:write("tam-fleet: " .. msg .. "\n")
+    return 1
+  end
+  return 0
+end
+
+if not pcall(debug.getlocal, 4, 1) then
+  os.exit(M.main(arg))
+end
+
+return M

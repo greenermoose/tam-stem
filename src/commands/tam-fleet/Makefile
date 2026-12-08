@@ -1,8 +1,9 @@
 PREFIX ?= /usr/local
+LUAJIT ?= luajit
 
 .PHONY: check install
 check:
-	python3 -B -m unittest discover -s tests -v
+	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_fleet.lua
 
 install:
 	install -Dm755 tam-fleet $(DESTDIR)$(PREFIX)/bin/tam-fleet

@@ -1,110 +1,216 @@
-#!/usr/bin/env python3
-"""Resolve a browser desktop entry to JSON argv without executing it."""
-import configparser
-import json
-import os
-from pathlib import Path
-import re
-import sys
+#!/usr/bin/env luajit
+-- Resolve a browser desktop entry to JSON argv without executing it.
 
+local bit = require("bit")
+local ffi = require("ffi")
 
-def unescape(value):
-    escapes = {"s": " ", "n": "\n", "t": "\t", "r": "\r", "\\": "\\"}
-    return re.sub(r"\\([sntr\\])", lambda match: escapes[match[1]], value)
+ffi.cdef[[
+struct tbc_stat {
+    unsigned long st_dev, st_ino, st_nlink;
+    unsigned int st_mode, st_uid, st_gid;
+    int __pad0;
+    unsigned long st_rdev;
+    long st_size, st_blksize, st_blocks;
+    long st_atim_s, st_atim_ns, st_mtim_s, st_mtim_ns, st_ctim_s, st_ctim_ns;
+    long __reserved[3];
+};
+int stat(const char *path, struct tbc_stat *buf);
+]]
 
+local function is_file(path)
+  local st = ffi.new("struct tbc_stat")
+  if ffi.C.stat(path, st) ~= 0 then return false end
+  return bit.band(tonumber(st.st_mode), 0xf000) == 0x8000
+end
 
-def exec_tokens(value):
-    # Desktop Exec is an argv grammar, never a shell expression. Single quotes
-    # are literal reserved characters rather than shell-style quoting.
-    tokens, word = [], []
-    quoted = started = False
-    index = 0
-    while index < len(value):
-        char = value[index]
-        if char == '"':
-            quoted = not quoted
-            started = True
-        elif char == "\\":
-            index += 1
-            if index == len(value):
-                raise ValueError("incomplete Exec escape")
-            word.append(value[index])
-            started = True
-        elif char.isspace() and not quoted:
-            if started:
-                tokens.append("".join(word))
-                word, started = [], False
-        else:
-            if not quoted and char in "'`$><~|&;*?#()":
-                raise ValueError("reserved Exec character must be quoted")
-            word.append(char)
-            started = True
-        index += 1
-    if quoted:
-        raise ValueError("unterminated Exec quote")
-    if started:
-        tokens.append("".join(word))
-    return tokens
+local function json_string(s)
+  local out = { '"' }
+  for i = 1, #s do
+    local b = s:byte(i)
+    if b == 34 then out[#out + 1] = '\\"'
+    elseif b == 92 then out[#out + 1] = '\\\\'
+    elseif b == 8 then out[#out + 1] = '\\b'
+    elseif b == 12 then out[#out + 1] = '\\f'
+    elseif b == 10 then out[#out + 1] = '\\n'
+    elseif b == 13 then out[#out + 1] = '\\r'
+    elseif b == 9 then out[#out + 1] = '\\t'
+    elseif b < 0x20 then out[#out + 1] = string.format("\\u%04x", b)
+    else out[#out + 1] = s:sub(i, i) end
+  end
+  out[#out + 1] = '"'
+  return table.concat(out)
+end
 
+local function json_array(list)
+  local parts = {}
+  for i = 1, #list do parts[i] = json_string(list[i]) end
+  return "[" .. table.concat(parts, ", ") .. "]"
+end
 
-def resolve(desktop_id):
-    if not re.fullmatch(r"[A-Za-z0-9_.-]+\.desktop", desktop_id) or desktop_id.startswith("."):
-        raise ValueError("expected a desktop-entry ID")
-    home = Path(os.environ["HOME"])
-    data_home = Path(os.environ.get("XDG_DATA_HOME") or home / ".local/share")
-    if not data_home.is_absolute():
-        data_home = home / ".local/share"
-    data_dirs = os.environ.get("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    roots = [data_home] + [Path(item) for item in data_dirs.split(":") if Path(item).is_absolute()]
-    # Nix's traditional user profile remains a supported provider when the
-    # session has not already exported it through XDG_DATA_DIRS.
-    roots.append(home / ".nix-profile/share")
-    path = next((root / "applications" / desktop_id for root in roots
-                 if (root / "applications" / desktop_id).is_file()), None)
-    if path is None:
-        raise ValueError(f"desktop entry is unavailable: {desktop_id}")
-    parser = configparser.ConfigParser(interpolation=None, strict=True)
-    parser.optionxform = str
-    parser.read_string(path.read_text())
-    entry = parser["Desktop Entry"]
-    if entry.get("Type", "Application") != "Application" or entry.getboolean("Hidden", fallback=False):
-        raise ValueError("desktop entry is hidden or not an application")
-    tokens = exec_tokens(unescape(entry["Exec"]))
-    argv = []
-    for token in tokens:
-        if token in ("%f", "%F", "%u", "%U", "%d", "%D", "%n", "%N", "%v", "%m"):
-            continue
-        if token == "%i":
-            if entry.get("Icon"):
-                argv.extend(("--icon", unescape(entry["Icon"])))
-            continue
-        def expand(match):
-            code = match[1]
-            if code == "%":
-                return "%"
-            if code == "c":
-                return unescape(entry.get("Name", ""))
-            if code == "k":
-                return str(path)
-            raise ValueError(f"unsupported or misplaced Exec field code: %{code}")
-        argv.append(re.sub(r"%(.)", expand, token))
-        if token.endswith("%") and not token.endswith("%%"):
-            raise ValueError("incomplete Exec field code")
-    if not argv or not argv[0] or "=" in argv[0]:
-        raise ValueError("desktop entry has no valid executable")
-    return argv
+local ESC = { s = " ", n = "\n", t = "\t", r = "\r", ["\\"] = "\\" }
+local function unescape(value)
+  return (value:gsub("\\([sntr\\])", ESC))
+end
 
+local RESERVED = {}
+for c in ("'`$><~|&;*?#()"):gmatch(".") do RESERVED[c] = true end
 
-def main():
-    try:
-        if len(sys.argv) != 2:
-            raise ValueError("usage: tam-browser-command <desktop-entry ID>")
-        print(json.dumps(resolve(sys.argv[1])))
-    except (OSError, ValueError, KeyError, configparser.Error) as error:
-        print(f"tam-browser-command: {error}", file=sys.stderr)
-        return 1
-    return 0
+local function exec_tokens(value)
+  local tokens, word = {}, {}
+  local quoted, started = false, false
+  local i, n = 1, #value
+  while i <= n do
+    local ch = value:sub(i, i)
+    if ch == '"' then
+      quoted = not quoted
+      started = true
+    elseif ch == "\\" then
+      i = i + 1
+      if i > n then error("incomplete Exec escape", 0) end
+      word[#word + 1] = value:sub(i, i)
+      started = true
+    elseif ch:match("%s") and not quoted then
+      if started then
+        tokens[#tokens + 1] = table.concat(word)
+        word, started = {}, false
+      end
+    else
+      if not quoted and RESERVED[ch] then
+        error("reserved Exec character must be quoted", 0)
+      end
+      word[#word + 1] = ch
+      started = true
+    end
+    i = i + 1
+  end
+  if quoted then error("unterminated Exec quote", 0) end
+  if started then tokens[#tokens + 1] = table.concat(word) end
+  return tokens
+end
 
+local function parse_desktop(text)
+  local sections = {}
+  local cur_name, cur_tbl = nil, nil
+  for raw in (text .. "\n"):gmatch("(.-)\r?\n") do
+    local line = raw:match("^%s*(.-)%s*$")
+    if line == "" or line:sub(1, 1) == "#" then
+      -- ignore comments and blank lines
+    elseif line:sub(1, 1) == "[" and line:sub(-1) == "]" then
+      cur_name = line:sub(2, -2)
+      if sections[cur_name] then error("duplicate section: " .. cur_name, 0) end
+      cur_tbl = {}
+      sections[cur_name] = cur_tbl
+    else
+      if not cur_tbl then error("entry outside section", 0) end
+      local k, v = raw:match("^%s*([^=]+)%s*=%s*(.*)$")
+      if not k then error("malformed desktop entry line", 0) end
+      k = k:match("^(.-)%s*$")
+      if cur_tbl[k] ~= nil then error("duplicate key: " .. k, 0) end
+      cur_tbl[k] = v
+    end
+  end
+  return sections
+end
 
-if __name__ == "__main__":
-    raise SystemExit(main())
+local function parse_bool(val)
+  if val == nil then return false end
+  local lo = val:lower():match("^%s*(.-)%s*$")
+  if lo == "true" or lo == "1" or lo == "yes" or lo == "on" then return true end
+  if lo == "false" or lo == "0" or lo == "no" or lo == "off" then return false end
+  error("invalid boolean: " .. tostring(val), 0)
+end
+
+local DROPPED_CODES = {
+  ["%f"] = true, ["%F"] = true, ["%u"] = true, ["%U"] = true,
+  ["%d"] = true, ["%D"] = true, ["%n"] = true, ["%N"] = true,
+  ["%v"] = true, ["%m"] = true,
+}
+
+local function resolve(desktop_id)
+  if not desktop_id:match("^[A-Za-z0-9_.-]+%.desktop$") or desktop_id:sub(1, 1) == "." then
+    error("expected a desktop-entry ID", 0)
+  end
+  local home = os.getenv("HOME")
+  if not home then error("HOME is not set", 0) end
+  local data_home = os.getenv("XDG_DATA_HOME")
+  if not data_home or data_home == "" or data_home:sub(1, 1) ~= "/" then
+    data_home = home .. "/.local/share"
+  end
+  local data_dirs = os.getenv("XDG_DATA_DIRS")
+  if not data_dirs or data_dirs == "" then data_dirs = "/usr/local/share:/usr/share" end
+  local roots = { data_home }
+  for item in (data_dirs .. ":"):gmatch("([^:]*):") do
+    if item:sub(1, 1) == "/" then roots[#roots + 1] = item end
+  end
+  roots[#roots + 1] = home .. "/.nix-profile/share"
+
+  local path = nil
+  for _, root in ipairs(roots) do
+    local cand = root .. "/applications/" .. desktop_id
+    if is_file(cand) then path = cand; break end
+  end
+  if not path then error("desktop entry is unavailable: " .. desktop_id, 0) end
+
+  local f, err = io.open(path, "rb")
+  if not f then error(err, 0) end
+  local text = f:read("*a")
+  f:close()
+
+  local sections = parse_desktop(text)
+  local entry = sections["Desktop Entry"]
+  if not entry then error("missing Desktop Entry section", 0) end
+  if (entry["Type"] or "Application") ~= "Application" or parse_bool(entry["Hidden"]) then
+    error("desktop entry is hidden or not an application", 0)
+  end
+  if not entry["Exec"] then error("missing Exec key", 0) end
+
+  local tokens = exec_tokens(unescape(entry["Exec"]))
+  local argv = {}
+  for _, token in ipairs(tokens) do
+    if DROPPED_CODES[token] then
+      -- omit file/URL placeholders
+    elseif token == "%i" then
+      if entry["Icon"] and entry["Icon"] ~= "" then
+        argv[#argv + 1] = "--icon"
+        argv[#argv + 1] = unescape(entry["Icon"])
+      end
+    else
+      local out, i, len = {}, 1, #token
+      while i <= len do
+        local ch = token:sub(i, i)
+        if ch == "%" then
+          if i == len then error("incomplete Exec field code", 0) end
+          local code = token:sub(i + 1, i + 1)
+          if code == "%" then
+            out[#out + 1] = "%"
+          elseif code == "c" then
+            out[#out + 1] = unescape(entry["Name"] or "")
+          elseif code == "k" then
+            out[#out + 1] = path
+          else
+            error("unsupported or misplaced Exec field code: %" .. code, 0)
+          end
+          i = i + 2
+        else
+          out[#out + 1] = ch
+          i = i + 1
+        end
+      end
+      argv[#argv + 1] = table.concat(out)
+    end
+  end
+  if #argv == 0 or argv[1] == "" or argv[1]:find("=", 1, true) then
+    error("desktop entry has no valid executable", 0)
+  end
+  return argv
+end
+
+local ok, res = pcall(function()
+  if #arg ~= 1 then error("usage: tam-browser-command <desktop-entry ID>", 0) end
+  return resolve(arg[1])
+end)
+if not ok then
+  io.stderr:write("tam-browser-command: " .. tostring(res) .. "\n")
+  os.exit(1)
+end
+io.stdout:write(json_array(res) .. "\n")
