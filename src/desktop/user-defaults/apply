@@ -1,162 +1,236 @@
-#!/usr/bin/env python3
-"""Give this user the Tamlinux bash defaults and GnuPG keyserver list, once.
+#!/usr/bin/env luajit
+-- Give this user the Tamlinux bash defaults and GnuPG keyserver list, once.
+--
+-- ~/.bashrc: a regular file gets two marked blocks (env first, so SSH and
+-- non-interactive shells get the paths; rc last, so the defaults are not
+-- overridden by the distribution's skeleton). The original is kept once under
+-- $XDG_STATE_HOME/tamlinux/user-defaults. A link means another manager owns the
+-- file; it is left alone. ~/.gnupg/dirmngr.conf is written only when missing,
+-- and never again after the user deletes it. --remove takes out exactly what
+-- this wrote and keeps every other change.
 
-~/.bashrc: a regular file gets two marked blocks (env first, so SSH and
-non-interactive shells get the paths; rc last, so the defaults are not
-overridden by the distribution's skeleton). The original is kept once under
-$XDG_STATE_HOME/tamlinux/user-defaults. A link means another manager owns the
-file; it is left alone. ~/.gnupg/dirmngr.conf is written only when missing,
-and never again after the user deletes it. --remove takes out exactly what
-this wrote and keeps every other change.
-"""
-import argparse
-import hashlib
-import json
-import os
-from pathlib import Path
-import stat
-import tempfile
+local ffi = require("ffi")
 
-HERE = Path(__file__).resolve().parent
-LIMIT = 1024 * 1024
-ENV_BLOCK = (
-    "# >>> tamlinux env >>>\n"
-    "# Added once by Tamlinux; delete both marked blocks to opt out.\n"
-    "[[ -r ~/.config/bash/tamlinux/env ]] && . ~/.config/bash/tamlinux/env\n"
-    "# <<< tamlinux env <<<\n")
-RC_BLOCK = (
-    "\n# >>> tamlinux rc >>>\n"
-    "[[ $- == *i* && -r ~/.config/bash/tamlinux/rc ]] && . ~/.config/bash/tamlinux/rc\n"
-    "# <<< tamlinux rc <<<\n")
-MARKERS = ("# >>> tamlinux env >>>", "# >>> tamlinux rc >>>")
+local HERE
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$")
+  ffi.cdef[[ char *realpath(const char *path, char *resolved_path); void free(void *ptr); ]]
+  local r = src and ffi.C.realpath(src, nil) or nil
+  local resolved = r ~= nil and ffi.string(r) or (src or ".")
+  if r ~= nil then ffi.C.free(r) end
+  HERE = resolved:match("^(.*)/[^/]+$") or "."
+  package.path = HERE .. "/../lua/?.lua;/usr/share/tamlinux/lua/?.lua;" .. package.path
+end
 
+local json = require("tam_stem.json")
+local P = require("tam_stem.posix")
+local sha256 = require("tam_stem.sha256")
 
-def locations(environ):
-    home = Path(environ["HOME"])
-    state = Path(environ.get("XDG_STATE_HOME") or home / ".local/state")
-    if not home.is_absolute() or not state.is_absolute():
-        raise ValueError("HOME and XDG_STATE_HOME must be absolute")
-    return home, state / "tamlinux/user-defaults"
+ffi.cdef[[
+  unsigned int getuid(void);
+  int mkstemp(char *tmpl);
+  long write(int fd, const void *buf, unsigned long count);
+  int fchmod(int fd, unsigned int mode);
+  int fsync(int fd);
+  int close(int fd);
+]]
 
+local LIMIT = 1024 * 1024
+local ENV_BLOCK = "# >>> tamlinux env >>>\n"
+  .. "# Added once by Tamlinux; delete both marked blocks to opt out.\n"
+  .. "[[ -r ~/.config/bash/tamlinux/env ]] && . ~/.config/bash/tamlinux/env\n"
+  .. "# <<< tamlinux env <<<\n"
+local RC_BLOCK = "\n# >>> tamlinux rc >>>\n"
+  .. "[[ $- == *i* && -r ~/.config/bash/tamlinux/rc ]] && . ~/.config/bash/tamlinux/rc\n"
+  .. "# <<< tamlinux rc <<<\n"
+local MARKERS = { "# >>> tamlinux env >>>", "# >>> tamlinux rc >>>" }
 
-def regular(path):
-    """Return (bytes, mode) for an owned bounded regular file, None if absent, 'link' for a link."""
-    try:
-        info = path.lstat()
-    except FileNotFoundError:
-        return None
-    if stat.S_ISLNK(info.st_mode):
-        return "link"
-    if not stat.S_ISREG(info.st_mode) or info.st_uid != os.getuid() or info.st_size > LIMIT:
-        raise ValueError("Expected an owned bounded regular file: " + str(path))
-    return path.read_bytes(), stat.S_IMODE(info.st_mode)
+local function locations()
+  local home = os.getenv("HOME") or ""
+  local state = os.getenv("XDG_STATE_HOME")
+  if not state or state == "" then state = home .. "/.local/state" end
+  if home:sub(1, 1) ~= "/" or state:sub(1, 1) ~= "/" then
+    error("HOME and XDG_STATE_HOME must be absolute")
+  end
+  return home, state .. "/tamlinux/user-defaults"
+end
 
+local function regular(path)
+  local info = P.lstat(path)
+  if not info then return nil end
+  if info.is_link then return "link" end
+  if not info.is_file or info.uid ~= tonumber(ffi.C.getuid()) or info.size > LIMIT then
+    error("Expected an owned bounded regular file: " .. path)
+  end
+  return { data = assert(P.read_file(path)), mode = info.perm }
+end
 
-def directory(path, mode):
-    if path.is_symlink():
-        raise ValueError("Redirected directory: " + str(path))
-    path.mkdir(mode=mode, parents=True, exist_ok=True)
+local function ensure_dir(path, mode)
+  if P.is_link(path) then error("Redirected directory: " .. path) end
+  assert(P.makedirs(path, mode))
+  P.chmod(path, mode)
+end
 
+local function write_atomic(path, data, mode)
+  local parent = P.dirname(path)
+  local tmpl = parent .. "/.tamlinux-defaults-XXXXXX"
+  local buf = ffi.new("char[?]", #tmpl + 1)
+  ffi.copy(buf, tmpl)
+  local fd = ffi.C.mkstemp(buf)
+  if fd < 0 then error("mkstemp failed: " .. P.strerror()) end
+  local name = ffi.string(buf)
+  local ok, err = pcall(function()
+    local off = 0
+    local ptr = ffi.cast("const char*", data)
+    while off < #data do
+      local n = tonumber(ffi.C.write(fd, ptr + off, #data - off))
+      if n <= 0 then error("write failed") end
+      off = off + n
+    end
+    ffi.C.fchmod(fd, mode)
+    ffi.C.fsync(fd)
+    ffi.C.close(fd)
+    fd = -1
+    assert(P.rename(name, path))
+  end)
+  if fd >= 0 then ffi.C.close(fd) end
+  if not ok then
+    P.unlink(name)
+    error(err, 0)
+  end
+end
 
-def write(path, data, mode):
-    descriptor, name = tempfile.mkstemp(prefix=".tamlinux-defaults-", dir=path.parent)
-    try:
-        os.write(descriptor, data)
-        os.fchmod(descriptor, mode)
-        os.fsync(descriptor)
-    finally:
-        os.close(descriptor)
-    try:
-        os.replace(name, path)
-    except BaseException:
-        Path(name).unlink(missing_ok=True)
-        raise
+local function count_plain(haystack, needle)
+  local count, pos = 0, 1
+  while true do
+    local s, e = haystack:find(needle, pos, true)
+    if not s then break end
+    count = count + 1
+    pos = e + 1
+  end
+  return count
+end
 
+local function replace_once(haystack, needle, repl)
+  local s, e = haystack:find(needle, 1, true)
+  if not s then return haystack end
+  return haystack:sub(1, s - 1) .. repl .. haystack:sub(e + 1)
+end
 
-def apply(home, record):
-    result = {}
-    bashrc = home / ".bashrc"
-    current = regular(bashrc)
-    if current == "link":
-        result["bashrc"] = "managed elsewhere; unchanged"
-    elif current is not None and any(m.encode() in current[0] for m in MARKERS):
-        result["bashrc"] = "already present"
-    else:
-        data, mode = current if current else (b"", 0o644)
-        text = data.decode("utf-8")
-        directory(record, 0o700)
-        original = record / "bashrc.original"
-        if not original.exists():
-            write(original, json.dumps({"kind": "file" if current else "absent", "text": text, "mode": mode}).encode(), 0o600)
-        write(bashrc, (ENV_BLOCK + text + RC_BLOCK).encode(), mode)
-        result["bashrc"] = "blocks added"
+local function apply(home, record)
+  local result = {}
+  local bashrc = home .. "/.bashrc"
+  local current = regular(bashrc)
+  if current == "link" then
+    result.bashrc = "managed elsewhere; unchanged"
+  elseif current ~= nil and (current.data:find(MARKERS[1], 1, true) or current.data:find(MARKERS[2], 1, true)) then
+    result.bashrc = "already present"
+  else
+    local text = current and current.data or ""
+    local mode = current and current.mode or tonumber("644", 8)
+    ensure_dir(record, tonumber("700", 8))
+    local original = record .. "/bashrc.original"
+    if not P.exists(original) then
+      local payload = json.encode({ kind = current and "file" or "absent", text = text, mode = mode }, { sort_keys = true })
+      write_atomic(original, payload, tonumber("600", 8))
+    end
+    write_atomic(bashrc, ENV_BLOCK .. text .. RC_BLOCK, mode)
+    result.bashrc = "blocks added"
+  end
 
-    conf = home / ".gnupg/dirmngr.conf"
-    marker = record / "dirmngr.json"
-    if conf.exists() or conf.is_symlink():
-        result["dirmngr"] = "present; unchanged"
-    elif marker.exists():
-        result["dirmngr"] = "removed by user; not recreated"
-    else:
-        data = (HERE / "gnupg/dirmngr.conf").read_bytes()
-        directory(home / ".gnupg", 0o700)
-        directory(record, 0o700)
-        write(conf, data, 0o600)
-        write(marker, json.dumps({"sha256": hashlib.sha256(data).hexdigest()}).encode(), 0o600)
-        result["dirmngr"] = "written"
-    return result
+  local conf = home .. "/.gnupg/dirmngr.conf"
+  local marker = record .. "/dirmngr.json"
+  if P.exists(conf) or P.is_link(conf) then
+    result.dirmngr = "present; unchanged"
+  elseif P.exists(marker) then
+    result.dirmngr = "removed by user; not recreated"
+  else
+    local data = assert(P.read_file(HERE .. "/gnupg/dirmngr.conf"))
+    ensure_dir(home .. "/.gnupg", tonumber("700", 8))
+    ensure_dir(record, tonumber("700", 8))
+    write_atomic(conf, data, tonumber("600", 8))
+    write_atomic(marker, json.encode({ sha256 = sha256.hex(data) }), tonumber("600", 8))
+    result.dirmngr = "written"
+  end
+  return result
+end
 
+local function remove(home, record)
+  local result = {}
+  local bashrc = home .. "/.bashrc"
+  local current = regular(bashrc)
+  if current == nil or current == "link" then
+    result.bashrc = "nothing to remove"
+  else
+    local text = current.data
+    if not (text:find(MARKERS[1], 1, true) or text:find(MARKERS[2], 1, true)) then
+      result.bashrc = "nothing to remove"
+    elseif count_plain(text, ENV_BLOCK) ~= 1 or count_plain(text, RC_BLOCK) ~= 1 then
+      error("Tamlinux blocks in ~/.bashrc were edited; remove them by hand")
+    else
+      local rest = replace_once(replace_once(text, ENV_BLOCK, ""), RC_BLOCK, "")
+      local original = record .. "/bashrc.original"
+      local created = false
+      if P.exists(original) then
+        local orig_doc = json.decode(assert(P.read_file(original)))
+        created = type(orig_doc) == "table" and orig_doc.kind == "absent"
+      end
+      if created and rest == "" then
+        P.unlink(bashrc)
+      else
+        write_atomic(bashrc, rest, current.mode)
+      end
+      result.bashrc = "blocks removed"
+    end
+  end
 
-def remove(home, record):
-    result = {}
-    bashrc = home / ".bashrc"
-    current = regular(bashrc)
-    if current is None or current == "link":
-        result["bashrc"] = "nothing to remove"
-    else:
-        text = current[0].decode("utf-8")
-        if not any(m in text for m in MARKERS):
-            result["bashrc"] = "nothing to remove"
-        elif text.count(ENV_BLOCK) != 1 or text.count(RC_BLOCK) != 1:
-            raise ValueError("Tamlinux blocks in ~/.bashrc were edited; remove them by hand")
-        else:
-            rest = text.replace(ENV_BLOCK, "", 1).replace(RC_BLOCK, "", 1)
-            original = record / "bashrc.original"
-            created = original.exists() and json.loads(original.read_text())["kind"] == "absent"
-            if created and not rest:
-                bashrc.unlink()
-            else:
-                write(bashrc, rest.encode(), current[1])
-            result["bashrc"] = "blocks removed"
+  local conf = home .. "/.gnupg/dirmngr.conf"
+  local marker = record .. "/dirmngr.json"
+  local cur_conf = regular(conf)
+  if not P.exists(marker) then
+    result.dirmngr = "nothing to remove"
+  elseif cur_conf == nil then
+    P.unlink(marker)
+    result.dirmngr = "already absent"
+  elseif cur_conf ~= "link" then
+    local mdoc = json.decode(assert(P.read_file(marker)))
+    if type(mdoc) == "table" and sha256.hex(cur_conf.data) == mdoc.sha256 then
+      P.unlink(conf)
+      P.unlink(marker)
+      result.dirmngr = "removed"
+    else
+      result.dirmngr = "changed since written; kept"
+    end
+  else
+    result.dirmngr = "changed since written; kept"
+  end
+  return result
+end
 
-    conf = home / ".gnupg/dirmngr.conf"
-    marker = record / "dirmngr.json"
-    current = regular(conf)
-    if not marker.exists():
-        result["dirmngr"] = "nothing to remove"
-    elif current is None:
-        marker.unlink()
-        result["dirmngr"] = "already absent"
-    elif current != "link" and hashlib.sha256(current[0]).hexdigest() == json.loads(marker.read_text())["sha256"]:
-        conf.unlink()
-        marker.unlink()
-        result["dirmngr"] = "removed"
-    else:
-        result["dirmngr"] = "changed since written; kept"
-    return result
+local function main(argv)
+  local do_remove = false
+  for _, a in ipairs(argv) do
+    if a == "--remove" then
+      do_remove = true
+    elseif a == "-h" or a == "--help" then
+      io.stdout:write("usage: apply [-h] [--remove]\n")
+      return 0
+    else
+      io.stderr:write("tamlinux-user-defaults: unknown argument: " .. tostring(a) .. "\n")
+      return 2
+    end
+  end
+  local ok, res = pcall(function()
+    local home, record = locations()
+    return do_remove and remove(home, record) or apply(home, record)
+  end)
+  if not ok then
+    local msg = tostring(res):gsub("^[^:]+:%d+:%s*", "")
+    io.stderr:write("tamlinux-user-defaults: " .. msg .. "\n")
+    return 2
+  end
+  io.stdout:write(json.encode(res, { sort_keys = true }) .. "\n")
+  return 0
+end
 
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--remove", action="store_true", help="take out exactly what this added")
-    args = parser.parse_args()
-    try:
-        home, record = locations(os.environ)
-        result = remove(home, record) if args.remove else apply(home, record)
-    except (OSError, ValueError, UnicodeError) as error:
-        parser.exit(2, "tamlinux-user-defaults: " + str(error) + "\n")
-    print(json.dumps(result, sort_keys=True))
-
-
-if __name__ == "__main__":
-    main()
+os.exit(main(arg))

@@ -1,53 +1,40 @@
 --- Exercise actual native conversion and later-write recovery in isolated roots.
 local H = require("harness")
-local P = require("pydriver")
 
 local ROOT = H.ROOT
-local SUBJECT = ROOT .. "/src/desktop/native/defaults/convert.py"
+package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local SUBJECT = ROOT .. "/src/desktop/native/defaults/convert.lua"
+
+local function load_convert()
+  local src = assert(H.read(SUBJECT))
+  src = src:gsub("^#![^\n]*\n", "\n")
+  local chunk, err = loadstring(src, "@" .. SUBJECT)
+  assert(chunk, err)
+  return chunk("__tam_native_defaults_convert_module__")
+end
+
+local c = load_convert()
 
 local T = H.suite("test_native_conversion")
 
-local PRE = ([==[
-import importlib.util, json, os, sys
-from pathlib import Path
-spec = importlib.util.spec_from_file_location("native_defaults_conversion", "SUBJECTPATH")
-c = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(c)
-def emit(v):
-    sys.stdout.write("__EMIT__" + json.dumps(v, default=str) + "\n")
-    sys.stdout.flush()
-]==]):gsub("SUBJECTPATH", SUBJECT)
-
 local function conv(op, root, ckpt, extra)
-  local env = { ROOTDIR = root, CKPTDIR = ckpt or "", CONV_OP = op }
-  if extra and extra.stop_after then env.STOP_AFTER = tostring(extra.stop_after) end
-  return P.eval(PRE .. [==[
-def emit(v):
-    sys.stdout.write("__EMIT__" + json.dumps(v, default=str) + "\n")
-    sys.stdout.flush()
-root = Path(os.environ["ROOTDIR"])
-ckpt_raw = os.environ.get("CKPTDIR", "")
-ckpt = Path(ckpt_raw) if ckpt_raw else None
-kw = {}
-if os.environ.get("STOP_AFTER"):
-    kw["stop_after"] = int(os.environ["STOP_AFTER"])
-op = os.environ["CONV_OP"]
-try:
-    if op == "apply":
-        result = c.apply(root, ckpt, **kw)
-    elif op == "restore":
-        result = c.restore(root, ckpt)
-    elif op == "plan":
-        result = c.plan(root)
-    emit({"ok": True, "result": result})
-except (ValueError, InterruptedError, OSError) as error:
-    emit({"ok": False, "error": type(error).__name__, "message": str(error)})
-]==], { env = env, cwd = ROOT })
+  local ok, res
+  if op == "apply" then
+    ok, res = pcall(c.apply, root, ckpt, extra and extra.stop_after or nil)
+  elseif op == "restore" then
+    ok, res = pcall(c.restore, root, ckpt)
+  elseif op == "plan" then
+    ok, res = pcall(c.plan, root)
+  end
+  if ok then
+    return { ok = true, result = res }
+  end
+  local msg = tostring(res)
+  local err_kind = msg:find("InterruptedError:", 1, true) and "InterruptedError" or "ValueError"
+  return { ok = false, error = err_kind, message = msg }
 end
 
-local consts = P.eval(PRE .. [==[
-emit({"arch_hosts": c.ARCH_HOSTS, "docker": c.DOCKER})
-]==], { cwd = ROOT })
+local consts = { arch_hosts = c.ARCH_HOSTS, docker = c.DOCKER }
 
 local S
 local function setup()
@@ -122,17 +109,17 @@ T("conflicts are checked before any write", function()
   setup()
   write("security/faillock.conf", "# Arch default\n# deny = 3\n")
   write("nsswitch.conf", "passwd: files systemd\nhosts: " .. consts.arch_hosts[1] .. "\n")
-  for _, c in ipairs({
+  for _, item in ipairs({
     { "docker/daemon.json", '{"dns":["8.8.8.8"]}' },
     { "sudoers.d/70-tamlinux-passwd-tries", "Defaults passwd_tries=2\n" },
     { "cups/cups-files.conf", "User administrator\n" },
   }) do
-    local target = write(c[1], c[2])
+    local target = write(item[1], item[2])
     local r = conv("apply", S.root, S.checkpoint)
-    H.eq(r.ok, false, c[1])
-    H.eq(r.error, "ValueError", c[1])
-    H.ok(not H.exists(S.checkpoint), c[1])
-    H.not_contains(H.read(S.root .. "/etc/security/faillock.conf"), "deny = 10", c[1])
+    H.eq(r.ok, false, item[1])
+    H.eq(r.error, "ValueError", item[1])
+    H.ok(not H.exists(S.checkpoint), item[1])
+    H.not_contains(H.read(S.root .. "/etc/security/faillock.conf"), "deny = 10", item[1])
     os.remove(target)
   end
 end)
@@ -164,7 +151,6 @@ T("interruption retry and changed destination refusal", function()
   H.eq(r.error, "ValueError")
   H.match(r.message, "changed since checkpoint")
   H.eq(conv("restore", S.root, S.checkpoint).ok, true)
-  -- A new transaction can now be interrupted and resumed without replacing originals.
   local second = S.root .. "/state/second"
   r = conv("apply", S.root, second, { stop_after = 1 })
   H.eq(r.ok, false)

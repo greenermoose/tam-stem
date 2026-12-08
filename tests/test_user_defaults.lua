@@ -31,7 +31,7 @@ local function setup()
 end
 
 local function run_apply(args, ok)
-  local argv = { "/usr/bin/python3", "-I", APPLY }
+  local argv = { "/usr/bin/luajit", "-E", APPLY }
   for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
   local r = H.run(argv, { env = { HOME = S.home, PATH = "/usr/bin" }, timeout = 60 })
   if ok == false then return r end
