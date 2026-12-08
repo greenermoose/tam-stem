@@ -1,0 +1,55 @@
+W31 SESSION TO TWIG
+
+Date: 2026-12-08
+AI harness: Claude Code 2.1.339
+AI model: claude-opus-5-5
+Pairs with: tam-twig W63-session-from-stem, tam-bud W39-session-placement
+
+GUIDANCE
+
+  agy had been looking for a make target in tam-twig to run a dev
+  tam-pane session and ran out of tokens. Fred asked whether tam-stem
+  and tam-twig needed a cleaner split: "tam-twig is intended to provide
+  all of the graphical desktop session and dock." Then: "drop the
+  stopgap make dev. Instead, let's cleanly separate tam-stem and
+  tam-twig. Your proposed line sounds good." The line: a command moves
+  when it can do nothing useful without a running tam-pane session.
+  Recorded as D303. Moving changes which repository owns a file, not
+  where it is installed.
+
+DONE
+
+  - Version 0.3.0.
+  - 239 tracked files moved to tam-twig byte for byte: the session
+    launcher and owner, tam-pane.lua, the .desktop files, tam-app, the
+    shell host, menus, fred.* plugins, capture portal, lock licence,
+    protocol-shadow, virtual_input.py, the session's user units, 44
+    commands (capture, window, monitor, menu, shell, theme pickers,
+    watchers, tam-macro) and their tests.
+  - Kept here: the console entry (src/desktop/session/console.py,
+    desktop -> bin/tam-desktop, console-welcome.lua, initialize.py),
+    themes, assets, user defaults, native, browser, skills.
+  - install-stem.lua and the Makefile stop installing the moved files.
+    test_product_install asserts tam-stem never stages them.
+  - test_theme_ownership: the QML palette case moved to tam-twig; the
+    menu ownership case became an asset fastfetch case.
+  - test_browser_chain finds tam-pane-focus-app in a sibling tam-twig.
+  - README, src/desktop/README, UPSTREAM.md and ROADMAP describe D303.
+  - make test and tam-idol idol-check pass.
+  - Stage check: Grow built a stage from the pre-move pins and one from
+    these commits. Paths, modes and installed integration files match;
+    contents differ only in share/tamlinux/README, dock_start.lua and
+    13 binaries that also differ when one pin set is built twice.
+
+FAILED
+
+  Nothing new. The console entry still starts tam-pane-session from its
+  own bin directory, not PATH first; see HANDOFF.
+
+HANDOFF
+
+  - console.py could find tam-pane-session through PATH first, the way
+    tam-pane-session finds tam-pane, so a ~/.local tam-twig install
+    could run the whole session. That changes the login path, so it
+    waits for Fred's approval.
+  - Nothing is pinned or deployed. Packaging waits for Fred's word.

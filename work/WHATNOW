@@ -2,6 +2,13 @@ WHATNOW
 
 STATE
 
+  W31 (0.3.0) hands the graphical session to tam-twig (D303): the
+  session launcher, tam-pane.lua, shell host, menus, plugins, capture
+  portal, session units and 44 session commands now live there, at the
+  same installed paths. tam-stem keeps the workstation commands,
+  themes, assets, user defaults and the console entry (tam-desktop).
+  Tests that need a session command look in a sibling tam-twig.
+
   W30 (0.2.10) exports TAM_PANE_BIN, the compositor binary the session
   started, to the systemd user manager, so the dock's `tam-pane msg`
   calls (tam-twig 0.4.13) use the same build as the compositor even
@@ -86,11 +93,11 @@ STATE
   The tests use LuaJIT. W12 removes the retired Hyprland logging test
   and fixes the browser-policy fixture used for the restore check.
 
-  The graphical launcher uses a systemd user scope and target. The
-  Tamlinux capture portal uses the compositor grant and PipeWire.
-
 NEXT
 
   1. Verify this revision with the locked libtam development files for
      Tamlinux 0.7.15.
   2. Keep wlroots active until the later compositor P6 milestones pass.
+  3. With Fred's approval (login path): have console.py start
+     tam-pane-session through PATH first, so a ~/.local tam-twig install
+     can run a whole development session (W31 HANDOFF).
