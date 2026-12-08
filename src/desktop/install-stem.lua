@@ -99,7 +99,7 @@ local function install(options)
 
     -- The graphical session, shell host, menus and plugins come from tam-twig (D303).
     -- session/ here holds the console entry and session-init helpers.
-    for _, name in ipairs({ "session", "skills", "browser", "assets", "native" }) do
+    for _, name in ipairs({ "session", "skills", "browser", "assets", "native", "lua" }) do
         tree("src/desktop/" .. name, "share/tamlinux/" .. name)
     end
     tree("src/share/nftables", "share/tamlinux/nftables")
