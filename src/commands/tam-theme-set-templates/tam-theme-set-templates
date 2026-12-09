@@ -1,407 +1,415 @@
-#!/bin/bash
-# Derived from Omarchy 4.0.4 by David Heinemeier Hansson (MIT).
-# Maintained by Tamlinux; see LICENSE for historical attribution.
+#!/usr/bin/env luajit
+-- Derived from Omarchy 4.0.4 by David Heinemeier Hansson (MIT).
+-- Maintained by Tamlinux; see LICENSE for historical attribution.
 
+-- tamlinux:summary=Generate themed config files from Tamlinux templates
+-- tamlinux:hidden=true
 
-# tamlinux:summary=Generate themed config files from Tamlinux templates
-# tamlinux:hidden=true
+-- Fills every template from the staged theme's colors.toml and writes it into
+-- TAMLINUX_THEME_STAGE unless the theme already ships that file. User
+-- templates (XDG_CONFIG_HOME/tamlinux/themed/*.tpl) come first and win.
+-- Then any staged shell.<section>.toml replaces that section of shell.toml.
+--
+-- Tokens: {{ key }}, {{ key_strip }} (no #), {{ key_rgb }} (r,g,b);
+-- {{ mix[_strip|_rgb] start end amount }} where amount is 0.3 or 30%;
+-- {{ hypr_gradient|gradient_start|shell_gradient key [fallback] }}.
+--
+-- This LuaJIT port does in one process what the Bash version did with
+-- awk, sed and a subshell per colour: one theme switch took about 0.5 s.
+-- Generated files are byte-identical to the Bash version's.
 
-TEMPLATES_DIR="${TAMLINUX_ASSETS_DIR:-$(dirname "$(readlink -f "$0")")/../share/tamlinux/assets}/templates"
-USER_TEMPLATES_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/tamlinux/themed"
-NEXT_THEME_DIR="${TAMLINUX_THEME_STAGE:?theme staging directory required}"
-COLORS_FILE="$NEXT_THEME_DIR/colors.toml"
+local bit = require("bit")
+local ffi = require("ffi")
 
-declare -A THEME_COLORS
+ffi.cdef[[
+typedef struct tsst_dir tsst_dir;
+struct tsst_dirent { unsigned long d_ino; long d_off; unsigned short d_reclen; unsigned char d_type; char d_name[256]; };
+tsst_dir *opendir(const char *path);
+struct tsst_dirent *readdir(tsst_dir *dir);
+int closedir(tsst_dir *dir);
+int tsst_statx(int dirfd, const char *path, int flags, unsigned int mask, void *buf) __asm__("statx");
+int tsst_mkstemp(char *template) __asm__("mkstemp");
+int tsst_close(int fd) __asm__("close");
+]]
+local C = ffi.C
 
-# Convert hex color to decimal RGB (e.g., "#1e1e2e" -> "30,30,46")
-hex_to_rgb() {
-  local hex="${1#\#}"
-  printf "%d,%d,%d" "0x${hex:0:2}" "0x${hex:2:2}" "0x${hex:4:2}"
-}
+local function fail(message)
+  io.stderr:write("tam-theme-set-templates: ", message, "\n")
+  os.exit(1)
+end
 
-# Mix two hex colors. Amount may be a fraction (0.30) or percentage (30%).
-mix_color() {
-  local start="${1#\#}"
-  local end="${2#\#}"
-  local amount="$3"
+-- ---------------------------------------------------------------- files
 
-  awk -v start="$start" -v end="$end" -v amount="$amount" '
-    function hex_value(char) {
-      return index("0123456789abcdef", tolower(char)) - 1
-    }
+local statx_buf = ffi.new("uint8_t[256]")
 
-    function hex_pair_to_int(hex, idx) {
-      return hex_value(substr(hex, idx, 1)) * 16 + hex_value(substr(hex, idx + 1, 1))
-    }
+-- True when path is a regular file, following symlinks (Bash's -f).
+local function is_file(path)
+  if C.tsst_statx(-100, path, 0, 3, statx_buf) ~= 0 then return false end
+  return bit.band(ffi.cast("uint16_t *", statx_buf + 28)[0], 0xF000) == 0x8000
+end
 
-    BEGIN {
-      if (amount ~ /%$/) {
-        sub(/%$/, "", amount)
-        amount = amount / 100
-      } else {
-        amount += 0
-        if (amount > 1) amount = amount / 100
-      }
+-- Sorted names in dir matching a Lua pattern; empty when dir is missing.
+local function list(dir, pattern)
+  local names = {}
+  local handle = C.opendir(dir)
+  if handle == nil then return names end
+  while true do
+    local entry = C.readdir(handle)
+    if entry == nil then break end
+    local name = ffi.string(entry.d_name)
+    if name:sub(1, 1) ~= "." and name:match(pattern) then names[#names + 1] = name end
+  end
+  C.closedir(handle)
+  table.sort(names)
+  return names
+end
 
-      if (amount < 0) amount = 0
-      if (amount > 1) amount = 1
+local function read_file(path)
+  local f = io.open(path, "rb")
+  if not f then return nil end
+  local data = f:read("*a")
+  f:close()
+  return data
+end
 
-      start_r = hex_pair_to_int(start, 1)
-      start_g = hex_pair_to_int(start, 3)
-      start_b = hex_pair_to_int(start, 5)
-      end_r = hex_pair_to_int(end, 1)
-      end_g = hex_pair_to_int(end, 3)
-      end_b = hex_pair_to_int(end, 5)
+local function write_file(path, data)
+  local f, err = io.open(path, "wb")
+  if not f then
+    io.stderr:write("tam-theme-set-templates: ", tostring(err), "\n")
+    return false
+  end
+  f:write(data)
+  f:close()
+  return true
+end
 
-      red = int(start_r * (1 - amount) + end_r * amount + 0.5)
-      green = int(start_g * (1 - amount) + end_g * amount + 0.5)
-      blue = int(start_b * (1 - amount) + end_b * amount + 0.5)
+-- Replace path through a temporary file in the same directory. Like the
+-- Bash version's mktemp and mv, the result has mode 0600.
+local function replace_file(path, data)
+  local pattern = path .. ".XXXXXX"
+  local buffer = ffi.new("char[?]", #pattern + 1, pattern)
+  local fd = C.tsst_mkstemp(buffer)
+  if fd < 0 then fail("cannot create a temporary file beside " .. path) end
+  C.tsst_close(fd)
+  local tmp = ffi.string(buffer)
+  if not write_file(tmp, data) then os.remove(tmp); os.exit(1) end
+  local ok, err = os.rename(tmp, path)
+  if not ok then os.remove(tmp); fail(tostring(err)) end
+end
 
-      printf "#%02x%02x%02x\n", red, green, blue
-    }
-  '
-}
+-- Lines as awk reads them: a final newline does not start another record.
+local function lines_of(text)
+  local out = {}
+  for line in text:gmatch("([^\n]*)\n") do out[#out + 1] = line end
+  local tail = text:match("([^\n]+)$")
+  if tail then out[#out + 1] = tail end
+  return out
+end
 
-trim() {
-  local value="$1"
+-- ---------------------------------------------------------------- colours
 
-  value="${value#"${value%%[![:space:]]*}"}"
-  value="${value%"${value##*[![:space:]]}"}"
-  printf "%s" "$value"
-}
+local function trim(s)
+  return (s:gsub("^%s+", ""):gsub("%s+$", ""))
+end
 
-resolve_theme_ref() {
-  local ref="$1"
-  local fallback="${2:-}"
+local function is_hex6(value)
+  return #value == 7 and value:match("^#%x%x%x%x%x%x$") ~= nil
+end
 
-  if [[ -n ${THEME_COLORS[$ref]+_} ]]; then
-    printf "%s" "${THEME_COLORS[$ref]}"
-  elif [[ -n $fallback && -n ${THEME_COLORS[$fallback]+_} ]]; then
-    printf "%s" "${THEME_COLORS[$fallback]}"
-  elif [[ -n $fallback ]]; then
-    printf "%s" "$fallback"
+local function hex_to_rgb(hex)
+  hex = hex:gsub("^#", "")
+  return ("%d,%d,%d"):format(tonumber(hex:sub(1, 2), 16), tonumber(hex:sub(3, 4), 16),
+    tonumber(hex:sub(5, 6), 16))
+end
+
+-- awk's numeric reading of a string: the longest leading number, else 0.
+local function awk_number(s)
+  local n = s:match("^%s*([+-]?%d*%.?%d*[eE][+-]?%d+)") or s:match("^%s*([+-]?%d*%.?%d*)")
+  return tonumber(n) or 0
+end
+
+-- Mix two #rrggbb colours. Amount may be a fraction (0.30) or a percentage
+-- (30%); a bare number above 1 is also a percentage. Rounds half up.
+local function mix_color(start, finish, amount)
+  if amount:sub(-1) == "%" then
+    amount = awk_number(amount:sub(1, -2)) / 100
   else
-    printf "%s" "$ref"
-  fi
-}
+    amount = awk_number(amount)
+    if amount > 1 then amount = amount / 100 end
+  end
+  if amount < 0 then amount = 0 end
+  if amount > 1 then amount = 1 end
+  local out = {}
+  for i = 2, 6, 2 do
+    local a, b = tonumber(start:sub(i, i + 1), 16), tonumber(finish:sub(i, i + 1), 16)
+    out[#out + 1] = math.floor(a * (1 - amount) + b * amount + 0.5)
+  end
+  return ("#%02x%02x%02x"):format(out[1], out[2], out[3])
+end
 
-resolve_gradient_color() {
-  local color
+-- ---------------------------------------------------------------- gradients
 
-  color=$(trim "$1")
-  if [[ -n ${THEME_COLORS[$color]+_} ]]; then
-    color="${THEME_COLORS[$color]}"
-  fi
+local function new_palette(colors)
+  local P = {}
 
-  printf "%s" "$color"
-}
+  function P.resolve_ref(ref, fallback)
+    if colors[ref] then return colors[ref] end
+    if fallback ~= "" and colors[fallback] then return colors[fallback] end
+    if fallback ~= "" then return fallback end
+    return ref
+  end
 
-parse_gradient() {
-  local spec="$1"
-  local part color
-  local -a parts
+  function P.resolve_color(part)
+    local color = trim(part)
+    return colors[color] or color
+  end
 
-  GRADIENT_COLORS=()
-  GRADIENT_ANGLE=""
+  -- Colours and the last NNNdeg angle in a whitespace-separated spec.
+  function P.parse_gradient(spec)
+    local list, angle = {}, ""
+    for part in spec:gmatch("%S+") do
+      local number = part:match("^(-?%d+)deg$") or part:match("^(-?%d+%.%d+)deg$")
+      if number then angle = number else list[#list + 1] = P.resolve_color(part) end
+    end
+    return list, angle
+  end
 
-  read -ra parts <<<"$spec"
-  for part in "${parts[@]}"; do
-    [[ -n $part ]] || continue
+  function P.shell_hex(color)
+    color = P.resolve_color(color)
+    local hex = color:match("^#(%x%x%x%x%x%x)$") or color:match("^#(%x%x%x%x%x%x)%x%x$")
+    if hex then return "#" .. hex end
+    local fn, inner = color:match("^([Rr][Gg][Bb][Aa]?)%((.*)%)$")
+    if fn and (#fn == 3 or #fn == 4) then
+      hex = inner:match("^(%x%x%x%x%x%x)$") or inner:match("^(%x%x%x%x%x%x)%x%x$")
+      if hex then return "#" .. hex end
+      local r, g, b, rest = inner:match("^(%d+),(%d+),(%d+)(.*)$")
+      if r and (rest == "" or rest:match("^,[%d.]+$")) then
+        local function clamp(v) v = tonumber(v); return v > 255 and 255 or v end
+        return ("#%02x%02x%02x"):format(clamp(r), clamp(g), clamp(b))
+      end
+    end
+    if color:match("^0x%x%x%x%x%x%x%x%x$") then return "#" .. color:sub(5, 10) end
+    return color
+  end
 
-    if [[ $part =~ ^-?[0-9]+([.][0-9]+)?deg$ ]]; then
-      GRADIENT_ANGLE="${part%deg}"
-    else
-      color=$(resolve_gradient_color "$part")
-      GRADIENT_COLORS+=("$color")
-    fi
-  done
-}
+  function P.hypr_gradient(key, fallback)
+    local spec = P.resolve_ref(key, fallback)
+    local list, angle = P.parse_gradient(spec)
+    if #list == 0 then return '"' .. spec .. '"' end
+    if #list == 1 then return '"' .. list[1] .. '"' end
+    local out = { "{ colors = {" }
+    for i, color in ipairs(list) do
+      if i > 1 then out[#out + 1] = "," end
+      out[#out + 1] = ' "' .. color .. '"'
+    end
+    out[#out + 1] = " }"
+    if angle ~= "" then out[#out + 1] = ", angle = " .. angle end
+    out[#out + 1] = " }"
+    return table.concat(out)
+  end
 
-color_to_shell_hex() {
-  local color r g b
+  function P.gradient_start(key, fallback)
+    local spec = P.resolve_ref(key, fallback)
+    local list = P.parse_gradient(spec)
+    return P.shell_hex(#list == 0 and spec or list[1])
+  end
 
-  color=$(resolve_gradient_color "$1")
+  function P.shell_gradient(key, fallback)
+    local spec = P.resolve_ref(key, fallback)
+    local list, angle = P.parse_gradient(spec)
+    if #list == 0 then return spec end
+    local out = table.concat(list, " ")
+    if angle ~= "" then out = out .. " " .. angle .. "deg" end
+    return out
+  end
 
-  if [[ $color =~ ^#[0-9A-Fa-f]{6}([0-9A-Fa-f]{2})?$ ]]; then
-    printf "#%s" "${color:1:6}"
-  elif [[ $color =~ ^[Rr][Gg][Bb][Aa]?\(([0-9A-Fa-f]{6})([0-9A-Fa-f]{2})?\)$ ]]; then
-    printf "#%s" "${BASH_REMATCH[1]}"
-  elif [[ $color =~ ^[Rr][Gg][Bb][Aa]?\(([0-9]+),([0-9]+),([0-9]+)(,[0-9.]+)?\)$ ]]; then
-    r=${BASH_REMATCH[1]}
-    g=${BASH_REMATCH[2]}
-    b=${BASH_REMATCH[3]}
-    (( r > 255 )) && r=255
-    (( g > 255 )) && g=255
-    (( b > 255 )) && b=255
-    printf "#%02x%02x%02x" "$r" "$g" "$b"
-  elif [[ $color =~ ^0x[0-9A-Fa-f]{8}$ ]]; then
-    printf "#%s" "${color:4:6}"
-  else
-    printf "%s" "$color"
-  fi
-}
+  return P
+end
 
-hypr_gradient_value() {
-  local spec color index
+-- ---------------------------------------------------------------- tokens
 
-  spec=$(resolve_theme_ref "$1" "${2:-}")
-  parse_gradient "$spec"
+-- Offer each one-line "{{ ... }}" candidate to visit, which returns true
+-- when it took the token. Like grep -o, a rejected "{{" is retried one
+-- character later and a taken token is not scanned again.
+local function each_token(text, visit)
+  local i = 1
+  while true do
+    i = text:find("{{", i, true)
+    if not i then return end
+    local j = text:find("}}", i + 2, true)
+    if not j then return end
+    local token = text:sub(i, j + 1)
+    if not token:find("\n", 1, true) and visit(token) then i = j + 2 else i = i + 1 end
+  end
+end
 
-  if (( ${#GRADIENT_COLORS[@]} == 0 )); then
-    printf '"%s"' "$spec"
-  elif (( ${#GRADIENT_COLORS[@]} == 1 )); then
-    printf '"%s"' "${GRADIENT_COLORS[0]}"
-  else
-    printf '{ colors = {'
-    for index in "${!GRADIENT_COLORS[@]}"; do
-      (( index > 0 )) && printf ','
-      printf ' "%s"' "${GRADIENT_COLORS[$index]}"
-    done
-    printf ' }'
-    [[ -n $GRADIENT_ANGLE ]] && printf ', angle = %s' "$GRADIENT_ANGLE"
-    printf ' }'
-  fi
-}
 
-gradient_start_value() {
-  local spec
+-- nil: not a mix token. false: a mix token without two #rrggbb colours,
+-- which stays in the output unchanged.
+local function mix_value(token, colors)
+  local fn, a, b, amount = token:match("^{{%s*(mix[_%a]*)%s+([%w_]+)%s+([%w_]+)%s+([%d.]+%%?)%s*}}$")
+  if not fn then return nil end
+  if fn ~= "mix" and fn ~= "mix_strip" and fn ~= "mix_rgb" then return nil end
+  if not (amount:match("^%d+%%?$") or amount:match("^%d+%.%d+%%?$")) then return nil end
+  local start, finish = colors[a] or "", colors[b] or ""
+  if not (is_hex6(start) and is_hex6(finish)) then return false end
+  local value = mix_color(start, finish, amount)
+  if fn == "mix_strip" then return value:sub(2) end
+  if fn == "mix_rgb" then return hex_to_rgb(value) end
+  return value
+end
 
-  spec=$(resolve_theme_ref "$1" "${2:-}")
-  parse_gradient "$spec"
+local function gradient_value(token, palette)
+  local fn, rest = token:match("^{{%s*(%a[%a_]*)%s+([^}]+)}}$")
+  if not fn or (fn ~= "hypr_gradient" and fn ~= "gradient_start" and fn ~= "shell_gradient") then
+    return nil
+  end
+  -- Like `read -r fn key fallback`: the fallback is the rest, trimmed.
+  local key, fallback = trim(rest):match("^(%S+)%s*(.*)$")
+  if not key then return nil end
+  return palette[fn](key, trim(fallback))
+end
 
-  if (( ${#GRADIENT_COLORS[@]} == 0 )); then
-    color_to_shell_hex "$spec"
-  else
-    color_to_shell_hex "${GRADIENT_COLORS[0]}"
-  fi
-}
+-- Plain-text global replacement, in the order the rules were added.
+local function substitute(text, rules)
+  for _, rule in ipairs(rules) do
+    local from, to = rule[1], rule[2]
+    local start = 1
+    local parts = {}
+    while true do
+      local i, j = text:find(from, start, true)
+      if not i then break end
+      parts[#parts + 1] = text:sub(start, i - 1)
+      parts[#parts + 1] = to
+      start = j + 1
+    end
+    if #parts > 0 then
+      parts[#parts + 1] = text:sub(start)
+      text = table.concat(parts)
+    end
+  end
+  return text
+end
 
-shell_gradient_value() {
-  local spec index
+-- ---------------------------------------------------------------- shell sections
 
-  spec=$(resolve_theme_ref "$1" "${2:-}")
-  parse_gradient "$spec"
+local function header_line(line)
+  return line:match("^%s*%[[^%]]+%]%s*$") or line:match("^%s*%[[^%]]+%]%s*#")
+end
 
-  if (( ${#GRADIENT_COLORS[@]} == 0 )); then
-    printf "%s" "$spec"
-    return
-  fi
+local function section_header(line, section)
+  local name = line:match("^%s*%[([^%]]+)%]%s*$") or line:match("^%s*%[([^%]]+)%]%s*#")
+  return name == section
+end
 
-  for index in "${!GRADIENT_COLORS[@]}"; do
-    (( index > 0 )) && printf " "
-    printf "%s" "${GRADIENT_COLORS[$index]}"
-  done
+-- Replace (or append) [section] in shell.toml with the override's body.
+local function apply_override(stage, file)
+  local shell = stage .. "/shell.toml"
+  if not is_file(shell) or not is_file(stage .. "/" .. file) then return end
+  local section = file:match("^shell%.(.*)%.toml$")
+  if not section or not section:match("^[%w_-]+$") then return end
 
-  [[ -n $GRADIENT_ANGLE ]] && printf " %sdeg" "$GRADIENT_ANGLE"
-}
+  local body = {}
+  for _, line in ipairs(lines_of(read_file(stage .. "/" .. file) or "")) do
+    if not (header_line(line) and section_header(line, section)) then body[#body + 1] = line end
+  end
 
-add_template_value() {
-  local key="$1"
-  local value="$2"
-  local rgb
+  local out, emitted, in_section = {}, false, false
+  local function emit()
+    if emitted then return end
+    out[#out + 1] = "[" .. section .. "]"
+    for _, line in ipairs(body) do out[#out + 1] = line end
+    emitted = true
+  end
+  local records = lines_of(read_file(shell) or "")
+  for _, line in ipairs(records) do
+    local skip = false
+    if header_line(line) then
+      if in_section then emit(); in_section = false end
+      if section_header(line, section) then in_section = true; skip = true end
+    end
+    if not skip and not in_section then out[#out + 1] = line end
+  end
+  if in_section or not emitted then
+    if #records > 0 then out[#out + 1] = "" end
+    emit()
+  end
+  replace_file(shell, table.concat(out, "\n") .. "\n")
+end
 
-  printf 's|{{ %s }}|%s|g\n' "$key" "$value" >>"$sed_script"
-  printf 's|{{ %s_strip }}|%s|g\n' "$key" "${value#\#}" >>"$sed_script"
+-- ---------------------------------------------------------------- main
 
-  if [[ $value =~ ^#[0-9A-Fa-f]{6}$ ]]; then
-    rgb=$(hex_to_rgb "$value")
-    printf 's|{{ %s_rgb }}|%s|g\n' "$key" "$rgb" >>"$sed_script"
-  fi
-}
+local function read_colors(colors_file)
+  local handle = io.popen("tam-theme-color --file '" .. colors_file:gsub("'", "'\\''") .. "' --all")
+  local colors, order = {}, {}
+  for line in handle:lines() do
+    local key, value = line:match("^\t*([^\t]*)\t*(.-)\t*$")
+    if key and key ~= "" then
+      if colors[key] == nil then order[#order + 1] = key end
+      colors[key] = value
+    end
+  end
+  handle:close()
+  return colors, order
+end
 
-add_mix_value() {
-  local token="$1"
-  local content fn start_key end_key amount start end value
+local function templates_dir()
+  local assets = os.getenv("TAMLINUX_ASSETS_DIR")
+  if assets then return assets .. "/templates" end
+  local handle = io.popen("readlink -f '" .. arg[0]:gsub("'", "'\\''") .. "'")
+  local self = handle:read("*l") or arg[0]
+  handle:close()
+  return (self:match("^(.*)/[^/]*$") or ".") .. "/../share/tamlinux/assets/templates"
+end
 
-  content="${token#\{\{}"
-  content="${content%\}\}}"
-  read -r fn start_key end_key amount <<<"$content"
+local function generate(stage)
+  local colors_file = stage .. "/colors.toml"
+  if not is_file(colors_file) then return end
 
-  start="${THEME_COLORS[$start_key]:-}"
-  end="${THEME_COLORS[$end_key]:-}"
+  local config = os.getenv("XDG_CONFIG_HOME")
+  if not config or config == "" then config = (os.getenv("HOME") or "") .. "/.config" end
+  local templates = {}
+  for _, dir in ipairs({ config .. "/tamlinux/themed", templates_dir() }) do
+    for _, name in ipairs(list(dir, "%.tpl$")) do
+      templates[#templates + 1] = { path = dir .. "/" .. name, name = name:sub(1, -5) }
+    end
+  end
 
-  [[ $start =~ ^#[0-9A-Fa-f]{6}$ && $end =~ ^#[0-9A-Fa-f]{6}$ ]] || return
+  local colors, order = read_colors(colors_file)
+  local rules = {}
+  for _, key in ipairs(order) do
+    local value = colors[key]
+    rules[#rules + 1] = { "{{ " .. key .. " }}", value }
+    rules[#rules + 1] = { "{{ " .. key .. "_strip }}", (value:gsub("^#", "")) }
+    if is_hex6(value) then rules[#rules + 1] = { "{{ " .. key .. "_rgb }}", hex_to_rgb(value) } end
+  end
 
-  value=$(mix_color "$start" "$end" "$amount")
+  for _, template in ipairs(templates) do template.text = read_file(template.path) or "" end
+  local palette = new_palette(colors)
+  for _, kind in ipairs({ "mix", "gradient" }) do
+    local seen = {}
+    for _, template in ipairs(templates) do
+      each_token(template.text, function(token)
+        if seen[token] then return true end
+        local value
+        if kind == "mix" then value = mix_value(token, colors) else value = gradient_value(token, palette) end
+        if value == nil then return false end
+        seen[token] = true
+        if value ~= false then rules[#rules + 1] = { token, value } end
+        return true
+      end)
+    end
+  end
 
-  case "$fn" in
-    mix)
-      ;;
-    mix_strip)
-      value="${value#\#}"
-      ;;
-    mix_rgb)
-      value=$(hex_to_rgb "$value")
-      ;;
-    *)
-      return
-      ;;
-  esac
+  for _, template in ipairs(templates) do
+    local output = stage .. "/" .. template.name
+    if not is_file(output) then write_file(output, substitute(template.text, rules)) end
+  end
+end
 
-  printf 's|%s|%s|g\n' "$token" "$value" >>"$sed_script"
-}
-
-add_mix_values() {
-  local tpl token
-  local -A seen=()
-
-  for tpl in "${template_files[@]}"; do
-    while IFS= read -r token; do
-      [[ -n ${seen[$token]:-} ]] && continue
-      seen[$token]=1
-      add_mix_value "$token"
-    done < <(grep -hEo '\{\{[[:space:]]*mix(_strip|_rgb)?[[:space:]]+[A-Za-z0-9_]+[[:space:]]+[A-Za-z0-9_]+[[:space:]]+[0-9]+([.][0-9]+)?%?[[:space:]]*\}\}' "$tpl" 2>/dev/null || true)
-  done
-}
-
-add_gradient_function_value() {
-  local token="$1"
-  local content fn key fallback value
-
-  content="${token#\{\{}"
-  content="${content%\}\}}"
-  read -r fn key fallback <<<"$content"
-
-  case "$fn" in
-    hypr_gradient)
-      value=$(hypr_gradient_value "$key" "$fallback")
-      ;;
-    gradient_start)
-      value=$(gradient_start_value "$key" "$fallback")
-      ;;
-    shell_gradient)
-      value=$(shell_gradient_value "$key" "$fallback")
-      ;;
-    *)
-      return
-      ;;
-  esac
-
-  printf 's|%s|%s|g\n' "$token" "$value" >>"$sed_script"
-}
-
-add_gradient_function_values() {
-  local tpl token
-  local -A seen=()
-
-  for tpl in "${template_files[@]}"; do
-    while IFS= read -r token; do
-      [[ -n ${seen[$token]:-} ]] && continue
-      seen[$token]=1
-      add_gradient_function_value "$token"
-    done < <(grep -hEo '\{\{[[:space:]]*(hypr_gradient|gradient_start|shell_gradient)[[:space:]]+[^}]+[[:space:]]*\}\}' "$tpl" 2>/dev/null || true)
-  done
-}
-
-strip_shell_section_header() {
-  local section="$1"
-  local file="$2"
-
-  awk -v section="$section" '
-    BEGIN { skipping_header = 0 }
-    /^[[:space:]]*\[[^]]+\][[:space:]]*($|#)/ {
-      if ($0 ~ "^[[:space:]]*\\[" section "\\][[:space:]]*($|#)") {
-        skipping_header = 1
-        next
-      }
-    }
-    { print }
-  ' "$file"
-}
-
-apply_shell_section_override() {
-  local override="$1"
-  local section tmp body
-
-  [[ -f $NEXT_THEME_DIR/shell.toml ]] || return
-  [[ -f $override ]] || return
-
-  section=$(basename "$override")
-  section="${section#shell.}"
-  section="${section%.toml}"
-  [[ $section =~ ^[A-Za-z0-9_-]+$ ]] || return
-
-  tmp=$(mktemp)
-  body=$(mktemp)
-
-  strip_shell_section_header "$section" "$override" >"$body"
-
-  awk -v section="$section" -v body="$body" '
-    function emit_override() {
-      if (emitted) return
-      print "[" section "]"
-      while ((getline line < body) > 0) print line
-      close(body)
-      emitted = 1
-    }
-
-    /^[[:space:]]*\[[^]]+\][[:space:]]*($|#)/ {
-      if (in_section) {
-        emit_override()
-        in_section = 0
-      }
-      if ($0 ~ "^[[:space:]]*\\[" section "\\][[:space:]]*($|#)") {
-        in_section = 1
-        next
-      }
-    }
-
-    !in_section { print }
-
-    END {
-      if (in_section || !emitted) {
-        if (NR > 0) print ""
-        emit_override()
-      }
-    }
-  ' "$NEXT_THEME_DIR/shell.toml" >"$tmp"
-
-  mv "$tmp" "$NEXT_THEME_DIR/shell.toml"
-  rm "$body"
-}
-
-apply_shell_section_overrides() {
-  local override
-
-  shopt -s nullglob
-  for override in "$NEXT_THEME_DIR"/shell.*.toml; do
-    [[ $(basename "$override") != "shell.toml" ]] || continue
-    apply_shell_section_override "$override"
-  done
-}
-
-# Only generate dynamic templates for themes with a colors.toml definition
-if [[ -f $COLORS_FILE ]]; then
-  sed_script=$(mktemp)
-
-  shopt -s nullglob
-  template_files=("$USER_TEMPLATES_DIR"/*.tpl "$TEMPLATES_DIR"/*.tpl)
-
-  # Parsing and alias/fallback resolution (legacy colorN names, derived
-  # shades, mode/theme_type) is shared with every other colors.toml consumer.
-  while IFS=$'\t' read -r key value; do
-    THEME_COLORS[$key]="$value"
-  done < <(tam-theme-color --file "$COLORS_FILE" --all)
-
-  for key in "${!THEME_COLORS[@]}"; do
-    add_template_value "$key" "${THEME_COLORS[$key]}"
-  done
-
-  add_mix_values
-  add_gradient_function_values
-
-  # Process user templates first, then built-in templates (user overrides built-in)
-  for tpl in "${template_files[@]}"; do
-    filename=$(basename "$tpl" .tpl)
-    output_path="$NEXT_THEME_DIR/$filename"
-
-    # Don't overwrite configs already exists in the output directory (copied from theme specific folder)
-    if [[ ! -f $output_path ]]; then
-      sed -f "$sed_script" "$tpl" >"$output_path"
-    fi
-  done
-
-  rm "$sed_script"
-fi
-
-apply_shell_section_overrides
+local stage = os.getenv("TAMLINUX_THEME_STAGE")
+if not stage or stage == "" then fail("TAMLINUX_THEME_STAGE: theme staging directory required") end
+generate(stage)
+for _, file in ipairs(list(stage, "^shell%..+%.toml$")) do
+  if file ~= "shell.toml" then apply_override(stage, file) end
+end

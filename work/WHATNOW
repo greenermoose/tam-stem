@@ -2,6 +2,10 @@ WHATNOW
 
 STATE
 
+  W35 (0.3.3) ports tam-theme-set-templates to LuaJIT with
+  byte-identical output: a theme switch takes 0.10 s instead of 0.52 s,
+  and tests/check-all takes 37 s instead of 49 s.
+
   W34 (0.3.2) moves the test harness to fork/exec and FFI file calls,
   as tam-twig W65 did: tests/check-all goes from 60 s to 49 s. The theme
   engine's set (about 0.5 s each) now sets the pace.

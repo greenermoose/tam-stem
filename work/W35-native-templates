@@ -1,0 +1,37 @@
+W35 NATIVE THEME TEMPLATES
+
+Date: 2026-12-09
+AI harness: Claude Code 2.1.340
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  W34 found that a theme switch spent about 0.5 s in
+  tam-theme-set-templates, a Bash script that started awk, sed and a
+  subshell for every colour it mixed. Fred: "Make the theme colour
+  mixing native."
+
+DONE
+
+  - Version 0.3.3.
+  - tam-theme-set-templates is LuaJIT. It fills tokens, mixes colours,
+    resolves gradients and applies shell.<section>.toml overrides in one
+    process. It still runs tam-theme-color once for the palette.
+  - Generated files are byte-identical to the Bash version's for all 24
+    bundled themes and for edge cases (user templates, malformed and
+    unknown tokens, decimal, 0x and rgba gradients, duplicate and
+    appended shell sections, empty and invalid overrides).
+    shell.toml keeps mode 0600, as before.
+  - One change: a stage with an override but no shell.toml now exits 0.
+    The Bash version exited 1 only because its last test failed. The
+    theme engine always stages shell.toml.
+  - New check: tests/test_templates.lua (4 tests) replaces bash -n.
+  - Theme engine set: 0.52 s -> 0.10 s. tests/check-all: 49 s -> 37 s;
+    test_theme_ownership 45 s -> 8.4 s. 198 of 199 units pass and the
+    same 21 tests skip; test_native_defaults still fails on this host's
+    fonts (W34). tam-twig's milestone 14 theme test passes.
+
+HANDOFF
+
+  - Not installed; nothing pinned or deployed. Theme switches get
+    faster once tam-stem 0.3.3 is installed.
