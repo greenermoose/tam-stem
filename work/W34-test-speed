@@ -1,0 +1,44 @@
+W34 TEST SPEED
+
+Date: 2026-12-09
+AI harness: Claude Code 2.1.340
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  After tam-twig W65 cut its test-session gate from 210 s to 34 s, Fred:
+  "Do the same for tam-stem's harness." tam-stem's tests/lua/harness.lua
+  was the same file as tam-twig's before W65: every file check and
+  command ran as a shell script with three mktemp calls.
+
+DONE
+
+  - Version 0.3.2.
+  - tests/lua/harness.lua is tam-twig W65's harness: commands run
+    through tam_test.process (fork and exec, no shell), file checks use
+    LuaJIT FFI calls, H.now and H.sleep use the monotonic clock, and the
+    ambient environment is read once. New H.executable.
+  - Vendored tam_test synced to libtam 1ee86c8 (a spawn removes its
+    scratch files directly, not with rm -rf); --check verified.
+  - tests/check-all on this tree: 60 s -> 49 s wall, 203 s -> 143 s of
+    summed unit time. test_product_install 11.9 -> 6.3 s,
+    test_hibernate_swap 10.3 -> 5.0 s, tam-launch-terminal 11.9 ->
+    1.6 s, test_theme_ownership 55.8 -> 45.1 s. 198 of 199 units pass
+    and the same 21 tests skip, as before.
+
+FAILED
+
+  - test_native_defaults fails before and after: this host's fontconfig
+    resolves f015 to "JetBrainsMono Nerd Font", and the test expects
+    "Symbols Nerd Font Mono".
+
+HANDOFF
+
+  - The wall time is now set by test_theme_ownership (45 s). Its cost
+    is the product: each theme engine set takes about 0.5 s, mostly in
+    tam-theme-set-templates, a Bash script that starts awk and
+    subshells for each colour it mixes. Fred's own theme switches pay
+    that too. Native colour mixing would shorten both.
+  - tam-monitor's check (34 s) compiles and runs native fixtures; it
+    does not use the harness.
+  - Not installed; nothing pinned or deployed.

@@ -2,6 +2,10 @@ WHATNOW
 
 STATE
 
+  W34 (0.3.2) moves the test harness to fork/exec and FFI file calls,
+  as tam-twig W65 did: tests/check-all goes from 60 s to 49 s. The theme
+  engine's set (about 0.5 s each) now sets the pace.
+
   W33 replaces all Python scripts, inline python3 invocations, and
   tests/lua/pydriver.lua in tam-stem with standalone LuaJIT 2.1 modules
   and scripts (shared helpers under src/desktop/lua/tam_stem/). Zero
