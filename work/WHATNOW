@@ -2,6 +2,9 @@ WHATNOW
 
 STATE
 
+  The native Fontconfig test uses a private set of selected fonts.
+  See W37.
+
   W36 (0.3.4) writes the templates data path of
   tam-theme-set-templates in the form Grow rewrites at install. The
   0.3.3 form stopped the Tamlinux 0.7.26 build.

@@ -1,0 +1,25 @@
+W37 ISOLATE FONTCONFIG TEST INPUTS
+
+Date: 2026-12-12
+AI harness: Codex 0.177.3
+AI model: gpt-6.2-sol
+Transcript: Retained privately by the author.
+Commits: This commit.
+
+GUIDANCE
+
+  Fred: "Fix the problems that are preventing fred-stage from producing a
+  Run plan for 0.7.26. Consider fixes to fred-stage as well as fixes to
+  the two component test failures. We do not need to be taking idle
+  energy readings any more. Note that decision."
+
+  Fred: "Implement the plan."
+
+DONE
+
+  The focused real-Fontconfig check passes with the three native
+  font families isolated from legacy fonts.
+
+HANDOFF
+
+  The fix belongs in a separately authorized candidate.

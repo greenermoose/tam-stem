@@ -15,3 +15,5 @@ The systemd session and capture portal development record is [here](work/W9-syst
 
 Codex 0.173.0 with gpt-6.2-sol assisted with the
 [LuaJIT test migration](work/W15-luajit-tests).
+
+Codex 0.177.3 with gpt-6.2-sol assisted with the [test fixture fix](work/W37-isolate-font-test).

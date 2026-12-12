@@ -222,7 +222,7 @@ end)
 
 -- A private fontconfig setup: the system defaults with this checkout's
 -- 50-tamlinux.conf in place of any installed copy.
-local function fontconfig_env()
+local function fontconfig_env(families)
   local dir = H.tmpdir("tamlinux-fonts")
   local confd = dir .. "/conf.d"
   H.mkdirp(confd)
@@ -233,19 +233,30 @@ local function fontconfig_env()
   end
   H.symlink(NATIVE_ROOT .. "/usr/share/fontconfig/conf.avail/50-tamlinux.conf",
     confd .. "/50-tamlinux.conf")
+  local fonts = "/usr/share/fonts"
+  if families then
+    fonts = dir .. "/fonts"
+    H.mkdirp(fonts)
+    local index = 0
+    for _, family in ipairs(families) do
+      local listing = H.run({ "fc-list", "-f", "%{file}\n", ":family=" .. family },
+        { env = { PATH = "/usr/bin", HOME = dir } })
+      H.eq(listing.code, 0, listing.err)
+      local paths = H.splitlines(listing.out)
+      H.skip_unless(#paths > 0 and paths[1] ~= "", family .. " not installed")
+      for _, path in ipairs(paths) do
+        index = index + 1
+        H.symlink(path, fonts .. "/" .. index .. "-" .. path:match("[^/]+$"))
+      end
+    end
+  end
   local config = dir .. "/fonts.conf"
   H.write(config, '<?xml version="1.0"?><!DOCTYPE fontconfig SYSTEM "fonts.dtd"><fontconfig>'
-    .. "<dir>/usr/share/fonts</dir>"
+    .. "<dir>" .. fonts .. "</dir>"
     .. "<cachedir>" .. dir .. "/cache</cachedir>"
     .. "<include>" .. confd .. "</include>"
     .. "</fontconfig>")
   return { FONTCONFIG_FILE = config, PATH = "/usr/bin", HOME = dir }
-end
-
-local function installed(env, family)
-  local r = H.run({ "fc-list", ":family=" .. family, "family" }, { env = env })
-  H.eq(r.code, 0, r.err)
-  return r.out:gsub("%s+", "") ~= ""
 end
 
 T("font rules resolve with real fontconfig", function()
@@ -265,10 +276,9 @@ end)
 T("monospace text and Nerd Font icons resolve with real fontconfig", function()
   H.skip_unless(H.which("fc-match") and H.isdir("/usr/share/fontconfig/conf.default"),
     "fontconfig not installed")
-  local env = fontconfig_env()
-  if not (installed(env, "JetBrains Mono") and installed(env, "Symbols Nerd Font Mono")) then
-    H.skip("JetBrains Mono or Symbols Nerd Font Mono not installed")
-  end
+  -- Limit this test to the fonts in the native defaults. A legacy full
+  -- Nerd Font can supply the same codepoints while a host is transitioning.
+  local env = fontconfig_env({ "JetBrains Mono", "Symbols Nerd Font Mono", "Liberation Sans" })
   local text = H.run({ "fc-match", "-f", "%{family[0]}", "monospace" }, { env = env })
   H.eq(text.code, 0, text.err)
   H.eq(text.out, "JetBrains Mono")
