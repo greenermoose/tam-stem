@@ -359,7 +359,9 @@ local function templates_dir()
   local handle = io.popen("readlink -f '" .. arg[0]:gsub("'", "'\\''") .. "'")
   local self = handle:read("*l") or arg[0]
   handle:close()
-  return (self:match("^(.*)/[^/]*$") or ".") .. "/../share/tamlinux/assets/templates"
+  local dir = self:match("^(.*)/[^/]*$") or "."
+  -- Grow rewrites this exact form to the installed share path.
+  return dir .. "/../share/tamlinux/assets/templates"
 end
 
 local function generate(stage)

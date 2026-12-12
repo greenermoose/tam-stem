@@ -2,6 +2,10 @@ WHATNOW
 
 STATE
 
+  W36 (0.3.4) writes the templates data path of
+  tam-theme-set-templates in the form Grow rewrites at install. The
+  0.3.3 form stopped the Tamlinux 0.7.26 build.
+
   W35 (0.3.3) ports tam-theme-set-templates to LuaJIT with
   byte-identical output: a theme switch takes 0.10 s instead of 0.52 s,
   and tests/check-all takes 37 s instead of 49 s.

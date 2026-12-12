@@ -1,0 +1,24 @@
+W36 GROW DATA PATH
+
+Date: 2026-12-12
+AI harness: Claude Code 2.1.346
+AI model: claude-sonnet-5-5
+Commits: This commit.
+
+GUIDANCE
+
+  Fred: "Then package up and test Tamlinux 0.7.26." (excerpt)
+  Fred chose "tam-stem 0.3.4" over teaching Grow the new path form.
+
+DONE
+
+  - Grow stopped the 0.7.26 build: "Unmapped relative product data
+    path in tam-theme-set-templates". Grow rewrites
+    dir .. "/../share/tamlinux/ to the installed share path; 0.3.3
+    built the path from a parenthesised match instead. 0.3.4 assigns
+    the match to dir first.
+
+FAILED
+
+  The 0.3.3 tests run from the checkout and did not exercise Grow's
+  rewrite.
