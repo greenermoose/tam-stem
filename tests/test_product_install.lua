@@ -80,8 +80,9 @@ end)
 T("validate cultivar", function()
   local tmp = H.tmpdir("stem-cultivars")
   for _, c in ipairs({
-    { "0.7.11", "Northern Torch" }, { "0.6.42", "KBN WB" }, { "0.8.0", "Stubby" },
-    { "1.0.0", "Craftsbury Flats" }, { "0.1.0", "Development" }, { "0.1.0", "" },
+    { "0.7.11", "Northern Torch" }, { "0.6.42", "KBN WB" }, { "0.8.0", "Bear Swamp" },
+    { "0.9.0", "Newport Beauty" }, { "1.0.0", "Craftsbury Flats" },
+    { "0.1.0", "Development" }, { "0.1.0", "" },
   }) do
     local r = install(CURRENT, tmp, c[1], c[2])
     H.eq(r.code, 0, r.err)

@@ -2,6 +2,11 @@ WHATNOW
 
 STATE
 
+  Bear Swamp (Tamlinux 0.8.0) preparation has started while Northern Torch
+  closes at 0.7.27. src/desktop/install-stem.lua and tests/test_product_install.lua
+  now carry the D294 cultivar table (0.8 Bear Swamp, 0.9 Newport Beauty,
+  1.2 Deborah Waxman, 1.3 Stubby).
+
   The native Fontconfig test uses a private set of selected fonts.
   See W37.
 

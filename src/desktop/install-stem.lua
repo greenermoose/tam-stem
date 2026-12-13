@@ -42,9 +42,9 @@ end
 
 local cultivars = {
     ["0.4"] = "Incipiens", ["0.5"] = "Blue Sparkler", ["0.6"] = "KBN WB",
-    ["0.7"] = "Northern Torch", ["0.8"] = "Stubby", ["0.9"] = "Deborah Waxman",
+    ["0.7"] = "Northern Torch", ["0.8"] = "Bear Swamp", ["0.9"] = "Newport Beauty",
     ["0.10"] = "Nash Pendula", ["1.0"] = "Craftsbury Flats", ["1.1"] = "Postus",
-    ["1.2"] = "Newport Beauty", ["1.3"] = "Bear Swamp",
+    ["1.2"] = "Deborah Waxman", ["1.3"] = "Stubby",
 }
 
 local function validate(version, cultivar)
