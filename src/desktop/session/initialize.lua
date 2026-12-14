@@ -106,7 +106,6 @@ function M.initialize(assets, environ)
   end
   add(config .. "/mimeapps.list", table.concat(mime, "\n") .. "\n")
   add(state .. "/tamlinux/defaults/editor", "helix\n")
-  add(config .. "/tamlinux/hypr/monitors.lua", "-- BEGIN fred.monitor managed displays\n-- END fred.monitor managed displays\n")
 
   local written = json.array()
   for _, item in ipairs(entries) do

@@ -29,7 +29,8 @@ T("empty configuration pairs custom state theme editor and kitty socket", functi
   local r = initialize(env)
   H.eq(r.code, 0, r.err)
   local created = H.json_decode(r.out).created
-  H.eq(#created, 14)
+  H.eq(#created, 13)
+  H.ok(not H.exists(S.root .. "/config/tamlinux/hypr"))
   local config = S.root .. "/config"
   H.eq(H.read(config .. "/xdg-terminals.list"):match("^[^\n]+"), "tamlinux-tam-last.desktop")
   H.contains(H.read(config .. "/alacritty/alacritty.toml"),

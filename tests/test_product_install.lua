@@ -15,7 +15,7 @@ local function install(prefix, stage, version, name)
 end
 
 local function payload_install(tmp)
-  local r = install(CURRENT, tmp, "0.7.11", "Northern Torch")
+  local r = install(CURRENT, tmp, "0.7.27", "Northern Torch")
   H.eq(r.code, 0, r.err)
   return tmp .. CURRENT
 end
@@ -48,7 +48,7 @@ T("native payload", function()
   H.ok(H.isfile(root .. "/share/fonts/truetype/TamlinuxIcons.ttf"))
   H.eq(#H.find(root .. "/share/tamlinux", "*.pyc"), 0)
   H.eq(#H.find(root .. "/share/tamlinux/assets/themes", "vscode.json"), 0)
-  H.eq((H.read(root .. "/share/tamlinux/version"):gsub("%s+$", "")), "0.7.11")
+  H.eq((H.read(root .. "/share/tamlinux/version"):gsub("%s+$", "")), "0.7.27")
   H.eq((H.read(root .. "/share/tamlinux/cultivar"):gsub("%s+$", "")), "Northern Torch")
 end)
 
@@ -71,7 +71,7 @@ end)
 
 T("bad prefix", function()
   for _, prefix in ipairs({ "relative", "/usr/../etc", "/usr/./lib" }) do
-    local r = install(prefix, "/unused", "0.7.11", "Northern Torch")
+    local r = install(prefix, "/unused", "0.7.27", "Northern Torch")
     H.eq(r.code, 1, prefix)
     H.contains(r.err, "PREFIX must be absolute")
   end
@@ -80,7 +80,7 @@ end)
 T("validate cultivar", function()
   local tmp = H.tmpdir("stem-cultivars")
   for _, c in ipairs({
-    { "0.7.11", "Northern Torch" }, { "0.6.42", "KBN WB" }, { "0.8.0", "Bear Swamp" },
+    { "0.7.27", "Northern Torch" }, { "0.8.0", "Bear Swamp" },
     { "0.9.0", "Newport Beauty" }, { "1.0.0", "Craftsbury Flats" },
     { "0.1.0", "Development" }, { "0.1.0", "" },
   }) do
@@ -90,7 +90,7 @@ T("validate cultivar", function()
     H.eq(H.read(tmp .. CURRENT .. "/share/tamlinux/cultivar"), expected .. "\n")
   end
   for _, c in ipairs({
-    { "0.7.3", "KBN WB" }, { "0.8.0", "Northern Torch" }, { "1.4.0", "Northern Torch" },
+    { "0.6.42", "KBN WB" }, { "0.7.26", "Northern Torch" }, { "0.8.0", "Northern Torch" }, { "1.4.0", "Northern Torch" },
     { "invalid", "Northern Torch" },
   }) do
     local r = install(CURRENT, tmp, c[1], c[2])

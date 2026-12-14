@@ -41,7 +41,6 @@ local function trim(value)
 end
 
 local cultivars = {
-    ["0.4"] = "Incipiens", ["0.5"] = "Blue Sparkler", ["0.6"] = "KBN WB",
     ["0.7"] = "Northern Torch", ["0.8"] = "Bear Swamp", ["0.9"] = "Newport Beauty",
     ["0.10"] = "Nash Pendula", ["1.0"] = "Craftsbury Flats", ["1.1"] = "Postus",
     ["1.2"] = "Deborah Waxman", ["1.3"] = "Stubby",
@@ -51,6 +50,10 @@ local function validate(version, cultivar)
     local minor = version:match("^(%d+%.%d+)$") or version:match("^(%d+%.%d+)%.")
     assert(minor, "invalid cultivar version format: " .. version)
     if cultivar == "Development" then return end
+    local patch = version:match("^0%.7%.(%d+)$")
+    assert(version:match("^%d+%.%d+%.%d+$") and not version:find("^0%d") and not version:find("%.0%d")
+        and not version:match("^0%.[0-6]%.") and (not patch or tonumber(patch) >= 27),
+        "unsupported cultivar version: " .. version)
     local expected = cultivars[minor]
     if expected then
         assert(cultivar == expected, ("cultivar %q does not match version %q (expected %q for %s)")

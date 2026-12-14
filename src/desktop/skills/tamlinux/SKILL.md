@@ -17,7 +17,8 @@ processes rather than inferring ownership from an inherited logo or filename.
 ## Establish the effective installation
 
 - Inspect the active installation manifest under `/var/lib/tamlinux/`
-  and run `tam grow verify` as the normal user.
+  and run `tam grow verify` as the normal user. Check `tam grow status`
+  for the previous digest and protected 0.7.27 anchor before an upgrade.
 - Read `systemctl --user status tamlinux-dock.service` and its unit definition
   to identify the actual executable, package revision and resource paths.
 - For a health report, inspect the relevant journal, compositor configuration

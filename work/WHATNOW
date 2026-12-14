@@ -2,6 +2,10 @@ WHATNOW
 
 STATE
 
+  Rejected pre-0.7.27 cultivars and stopped seeding Hyprland settings.
+  Product and user defaults passed. Native defaults passed from Git with
+  standard permissions. This checkout has group-writable defaults.
+
   Bear Swamp (Tamlinux 0.8.0) preparation has started while Northern Torch
   closes at 0.7.27. src/desktop/install-stem.lua and tests/test_product_install.lua
   now carry the D294 cultivar table (0.8 Bear Swamp, 0.9 Newport Beauty,
