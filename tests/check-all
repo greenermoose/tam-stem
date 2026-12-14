@@ -2,7 +2,11 @@
 -- Run the committed tests in a clean checkout. --proofs starts real programs
 -- under private headless compositors. Live tests have their own entry point.
 local here = arg[0]:match("^(.*)/[^/]+$") or "."
-package.path = here .. "/lua/?.lua;" .. here .. "/vendor/?.lua;" .. here .. "/vendor/?/init.lua;" .. package.path
+local home = os.getenv("HOME") or ""
+package.path = here .. "/lua/?.lua;" .. here .. "/vendor/?.lua;" .. here .. "/vendor/?/init.lua;"
+  .. here .. "/../../libtam/lua/?.lua;"
+  .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local ffi = require("ffi")
 ffi.cdef[[unsigned int umask(unsigned int mask);]]
 ffi.C.umask(18) -- 022

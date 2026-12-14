@@ -8,10 +8,13 @@ local ENGINE_PATH = assert(os.getenv("TAMLINUX_THEME_ENGINE_PATH"))
 local ADAPTER = assert(os.getenv("TAM_THEME_ADAPTER"))
 
 local eng_dir = ENGINE_PATH:match("^(.*)/[^/]+$") or "."
-package.path = eng_dir .. "/../lua/?.lua;" .. package.path
+local home = os.getenv("HOME") or ""
+package.path = eng_dir .. "/../lua/?.lua;" .. eng_dir .. "/../../../../libtam/lua/?.lua;"
+  .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+local json = require("tam.json")
+local P = require("tam.posix")
 
 local function load_engine()
   local src = assert(P.read_file(ENGINE_PATH))

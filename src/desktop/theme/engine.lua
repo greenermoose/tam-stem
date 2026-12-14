@@ -15,15 +15,18 @@ do
     local resolved = r ~= nil and ffi.string(r) or src
     if r ~= nil then ffi.C.free(r) end
     local dir = resolved:match("^(.*)/[^/]+$") or "."
-    -- Installed: /usr/share/tamlinux/theme/engine.lua -> ../lua/?.lua
-    -- Checkout:  src/desktop/theme/engine.lua         -> ../lua/?.lua
-    package.path = dir .. "/../lua/?.lua;" .. package.path
+    local home = os.getenv("HOME") or ""
+    -- Installed: <prefix>/share/tamlinux/theme/engine.lua -> ../lua/?.lua
+    -- Checkout:  src/desktop/theme/engine.lua             -> ../../../../libtam/lua/?.lua
+    package.path = dir .. "/../lua/?.lua;" .. dir .. "/../../../../libtam/lua/?.lua;"
+      .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+      .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
   end
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
-local toml = require("tam_stem.toml")
+local json = require("tam.json")
+local P = require("tam.posix")
+local toml = require("tam.toml")
 
 ffi.cdef[[
   int renameat2(int olddirfd, const char *oldpath, int newdirfd, const char *newpath, unsigned int flags);

@@ -1,8 +1,11 @@
 -- Check conflict detection and simultaneous writers, using temporary registries.
-package.path = "../../../tests/lua/?.lua;../../../src/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = "../../../tests/lua/?.lua;../../../../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local C = require("command_test")
 local T, P, H = C.T, C.P, C.H
-local posix = require("tam_stem.posix")
+local posix = require("tam.posix")
 local claim = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work claim")
 

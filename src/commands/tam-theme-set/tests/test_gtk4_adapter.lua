@@ -20,9 +20,12 @@ end
 
 local TESTS_DIR = script_dir()
 local SRC_ROOT = TESTS_DIR:match("^(.*)/commands/tam%-theme%-set/tests$")
-package.path = SRC_ROOT .. "/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = SRC_ROOT .. "/../../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local P = require("tam_stem.posix")
+local P = require("tam.posix")
 
 local ENGINE_PATH = SRC_ROOT .. "/desktop/theme/engine.lua"
 local function load_engine()

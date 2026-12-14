@@ -4,7 +4,7 @@
 -- core dump, even when the proof passed. Upstream change 443 in 1.5.0 is expected
 -- to fix it, so from that version the proof lets the portal exit normally.
 
-local P = require("tam_stem.posix")
+local P = require("tam.posix")
 
 local M = {
   PORTAL = "/usr/lib/xdg-desktop-portal-hyprland",

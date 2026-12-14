@@ -15,9 +15,12 @@ end
 
 local TESTS_DIR = script_dir()
 local CMD_DIR = TESTS_DIR:match("^(.*)/[^/]+$")
-package.path = CMD_DIR .. "/../../desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = CMD_DIR .. "/../../../../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local P = require("tam_stem.posix")
+local P = require("tam.posix")
 local SOURCE = CMD_DIR .. "/tam-theme-set-browser"
 
 local function sh_quote(s)

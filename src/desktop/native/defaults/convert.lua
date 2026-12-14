@@ -16,12 +16,16 @@ do
   local resolved = r ~= nil and ffi.string(r) or (src or "")
   if r ~= nil then ffi.C.free(r) end
   HERE = resolved:match("^(.*)/[^/]+$") or "."
-  package.path = HERE .. "/?.lua;" .. HERE .. "/../../lua/?.lua;/usr/share/tamlinux/lua/?.lua"
+  if HERE:sub(-24) == "/desktop/native/defaults" then
+    package.path = HERE .. "/?.lua;" .. HERE .. "/../../../../../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
+  else
+    package.path = HERE .. "/?.lua;" .. HERE .. "/../../lua/?.lua;/usr/share/tamlinux/lua/?.lua"
+  end
   package.cpath = ""
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+local json = require("tam.json")
+local P = require("tam.posix")
 local rec = require("native_recovery")
 
 pcall(ffi.cdef, "struct timespec { long tv_sec; long tv_nsec; };")

@@ -3,7 +3,10 @@ local H = require("harness")
 local FX = require("theme_fixture")
 
 local ROOT = H.ROOT
-package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = ROOT .. "/../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local ENGINE = ROOT .. "/src/desktop/theme/engine.lua"
 local ASSETS = ROOT .. "/src/desktop/assets"
 
@@ -480,9 +483,9 @@ end)
 
 local function fake_dconf(fx)
   local path = fx.bin .. "/dconf"
-  H.write(path, "#!/usr/bin/env luajit\npackage.path = " .. string.format("%q", ROOT .. "/src/desktop/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+  H.write(path, "#!/usr/bin/env luajit\npackage.path = " .. string.format("%q", ROOT .. "/../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
+local json = require("tam.json")
+local P = require("tam.posix")
 local path = os.getenv("TEST_DCONF")
 local state = assert(json.decode(assert(P.read_file(path))))
 local op, key, value = arg[1], arg[2], arg[3]

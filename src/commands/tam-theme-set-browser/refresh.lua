@@ -12,13 +12,16 @@ do
     local resolved = r ~= nil and ffi.string(r) or src
     if r ~= nil then ffi.C.free(r) end
     local dir = resolved:match("^(.*)/[^/]+$") or "."
-    -- Installed: /usr/share/tamlinux/browser-refresh.lua -> ./lua/?.lua
-    -- Checkout:  src/commands/tam-theme-set-browser/refresh.lua -> ../../desktop/lua/?.lua
-    package.path = dir .. "/lua/?.lua;" .. dir .. "/../../desktop/lua/?.lua;" .. package.path
+    local home = os.getenv("HOME") or ""
+    -- Installed: <prefix>/share/tamlinux/browser-refresh.lua   -> ./lua/?.lua
+    -- Checkout:  src/commands/tam-theme-set-browser/refresh.lua -> ../../../../libtam/lua/?.lua
+    package.path = dir .. "/lua/?.lua;" .. dir .. "/../../../../libtam/lua/?.lua;"
+      .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+      .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
   end
 end
 
-local P = require("tam_stem.posix")
+local P = require("tam.posix")
 
 pcall(ffi.cdef, "struct timespec { long tv_sec; long tv_nsec; };")
 ffi.cdef[[

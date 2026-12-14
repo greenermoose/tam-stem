@@ -7,8 +7,11 @@ local script_dir = script_path:match("^(.*)/[^/]*$")
 local tests_dir = script_dir:match("^(.*)/[^/]*$") and script_dir or "tests"
 -- script is tests/run.lua: tests_dir == <root>/tests, root == parent of tests
 local root = script_dir:match("^(.*)/[^/]*$") or "."
+local home = os.getenv("HOME") or ""
 package.path = script_dir .. "/lua/?.lua;" .. script_dir .. "/vendor/?/init.lua;"
-  .. script_dir .. "/vendor/?.lua;" .. package.path
+  .. script_dir .. "/vendor/?.lua;" .. root .. "/../libtam/lua/?.lua;"
+  .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local H = require("harness")
 -- Absolute repo root: relative roots break symlinks created by tests.

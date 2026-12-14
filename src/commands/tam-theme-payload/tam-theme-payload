@@ -13,14 +13,17 @@ do
     local resolved = r ~= nil and ffi.string(r) or src
     if r ~= nil then ffi.C.free(r) end
     local dir = resolved:match("^(.*)/[^/]+$") or "."
+    local home = os.getenv("HOME") or ""
     package.path = dir .. "/../share/tamlinux/lua/?.lua;"
-      .. dir .. "/../../desktop/lua/?.lua;" .. package.path
+      .. dir .. "/../../../../libtam/lua/?.lua;"
+      .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+      .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
   end
 end
 
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
-local toml = require("tam_stem.toml")
+local json = require("tam.json")
+local posix = require("tam.posix")
+local toml = require("tam.toml")
 
 local MAX_FILE_BYTES = 64 * 1024
 local MAX_RESOLUTIONS = 16

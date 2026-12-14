@@ -12,15 +12,18 @@ do
     local resolved = r ~= nil and ffi.string(r) or src
     if r ~= nil then ffi.C.free(r) end
     local dir = resolved:match("^(.*)/[^/]+$") or "."
-    -- Installed: /usr/share/tamlinux/browser/native_host.lua -> ../lua/?.lua
-    -- Checkout:  src/desktop/browser/native_host.lua         -> ../lua/?.lua
-    package.path = dir .. "/../lua/?.lua;" .. package.path
+    local home = os.getenv("HOME") or ""
+    -- Installed: <prefix>/share/tamlinux/browser/native_host.lua -> ../lua/?.lua
+    -- Checkout:  src/desktop/browser/native_host.lua             -> ../../../../libtam/lua/?.lua
+    package.path = dir .. "/../lua/?.lua;" .. dir .. "/../../../../libtam/lua/?.lua;"
+      .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+      .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
     package.cpath = ""
   end
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+local json = require("tam.json")
+local P = require("tam.posix")
 
 pcall(ffi.cdef, "struct pollfd { int fd; short events; short revents; };")
 pcall(ffi.cdef, "struct timespec { long tv_sec; long tv_nsec; };")

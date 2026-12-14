@@ -8,13 +8,16 @@ do
   local src = debug.getinfo(1, "S").source:match("^@(.*)$")
   if src then
     local dir = src:match("^(.*)/[^/]+$") or "."
+    local home = os.getenv("HOME") or ""
     package.path = dir .. "/../share/tamlinux/lua/?.lua;"
-      .. dir .. "/../../desktop/lua/?.lua;" .. package.path
+      .. dir .. "/../../../../libtam/lua/?.lua;"
+      .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+      .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
   end
 end
 
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 
 local M = {}
 

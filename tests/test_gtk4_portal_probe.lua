@@ -4,7 +4,10 @@ local FX = require("theme_fixture")
 
 local ROOT = H.ROOT
 local DESKTOP = ROOT .. "/src/desktop"
-package.path = ROOT .. "/tests/fixtures/?.lua;" .. ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = ROOT .. "/tests/fixtures/?.lua;" .. ROOT .. "/../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local portal_exit = require("portal_exit")
 
 local T = H.suite("test_gtk4_portal_probe")

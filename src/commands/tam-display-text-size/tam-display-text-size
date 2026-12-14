@@ -62,16 +62,23 @@ restore_failed_change() {
   trap - ERR
   set +e
   [[ -n $text_snapshot ]] || exit "$status"
-  local lua_root
-  lua_root=$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")/share/tamlinux/lua
-  if [[ ! -d $lua_root ]]; then
-    lua_root=$(dirname "$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")")/desktop/lua
+  local lua_root self
+  self=$(readlink -f -- "${BASH_SOURCE[0]}")
+  lua_root=$(dirname "$(dirname "$self")")/share/tamlinux/lua
+  if [[ ! -f $lua_root/tam/json.lua && -n ${HOME:-} && -f $HOME/.local/share/tamlinux/lua/tam/json.lua ]]; then
+    lua_root=$HOME/.local/share/tamlinux/lua
+  fi
+  if [[ ! -f $lua_root/tam/json.lua && -f /usr/share/tamlinux/lua/tam/json.lua ]]; then
+    lua_root=/usr/share/tamlinux/lua
+  fi
+  if [[ ! -f $lua_root/tam/json.lua ]]; then
+    lua_root=$(dirname "$(dirname "$(dirname "$(dirname "$(dirname "$self")")")")")/libtam/lua
   fi
   luajit -E - "$lua_root" "$text_snapshot" <<'LUA'
 package.path = arg[1] .. "/?.lua"
 package.cpath = ""
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 local snapshot = arg[2]
 local manifest = json.decode(assert(posix.read_file(snapshot .. "/manifest.json")))
 for _, item in ipairs(manifest.files or {}) do
@@ -98,8 +105,8 @@ LUA
   previous_factor=$(luajit -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
 package.path = arg[1] .. "/?.lua"
 package.cpath = ""
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 local d = json.decode(assert(posix.read_file(arg[2])))
 io.stdout:write(tostring(d.observations["gtk-factor"] or ""))
 LUA
@@ -107,8 +114,8 @@ LUA
   previous_user=$(luajit -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
 package.path = arg[1] .. "/?.lua"
 package.cpath = ""
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 local d = json.decode(assert(posix.read_file(arg[2])))
 io.stdout:write(tostring(d.observations["gtk-user-value"] or ""))
 LUA

@@ -12,13 +12,17 @@ do
     local resolved = r ~= nil and ffi.string(r) or src
     if r ~= nil then ffi.C.free(r) end
     local dir = resolved:match("^(.*)/[^/]+$") or "."
-    package.path = dir .. "/../lua/?.lua"
+    if dir:sub(-16) == "/desktop/session" then
+      package.path = dir .. "/../../../../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
+    else
+      package.path = dir .. "/../lua/?.lua;/usr/share/tamlinux/lua/?.lua"
+    end
     package.cpath = ""
   end
 end
 
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 
 ffi.cdef[[
 struct console_termios {

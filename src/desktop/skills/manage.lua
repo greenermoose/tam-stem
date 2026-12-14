@@ -10,11 +10,14 @@ do
   local resolved = r ~= nil and ffi.string(r) or (src or "")
   if r ~= nil then ffi.C.free(r) end
   local dir = resolved:match("^(.*)/[^/]+$") or "."
-  package.path = dir .. "/../lua/?.lua;/usr/share/tamlinux/lua/?.lua;" .. package.path
+  local home = os.getenv("HOME") or ""
+  package.path = dir .. "/../lua/?.lua;" .. dir .. "/../../../../libtam/lua/?.lua;"
+    .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+    .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+local json = require("tam.json")
+local P = require("tam.posix")
 
 local SKILLS = { "tamlinux", "diagnose-crash" }
 local DIRECTORIES = {

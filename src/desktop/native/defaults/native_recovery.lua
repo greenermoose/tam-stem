@@ -15,15 +15,15 @@ do
   if r ~= nil then ffi.C.free(r) end
   local dir = resolved:match("^(.*)/[^/]+$") or ""
   if dir:sub(-24) == "/desktop/native/defaults" then
-    package.path = dir .. "/../../lua/?.lua;" .. package.path
+    package.path = dir .. "/../../../../../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua;" .. package.path
   else
-    package.path = "/usr/share/tamlinux/lua/?.lua;" .. package.path
+    package.path = dir .. "/../../lua/?.lua;/usr/share/tamlinux/lua/?.lua;" .. package.path
   end
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
-local sha256 = require("tam_stem.sha256")
+local json = require("tam.json")
+local P = require("tam.posix")
+local sha256 = require("tam.sha256")
 
 pcall(ffi.cdef, "struct timespec { long tv_sec; long tv_nsec; };")
 ffi.cdef[[

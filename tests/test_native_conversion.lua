@@ -2,7 +2,10 @@
 local H = require("harness")
 
 local ROOT = H.ROOT
-package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = ROOT .. "/../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local SUBJECT = ROOT .. "/src/desktop/native/defaults/convert.lua"
 
 local function load_convert()

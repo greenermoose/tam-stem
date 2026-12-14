@@ -64,15 +64,19 @@ if [[ ! -f $record || -L $record || $(/usr/bin/stat -c %u "$record") != 0 || $(/
   echo "Native updates require the separate boot provider's recovery handoff: $record" >&2
   exit 1
 fi
-lua_root=$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")/share/tamlinux/lua
-if [[ ! -d $lua_root ]]; then
-  lua_root=$(dirname "$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")")/desktop/lua
+self=$(readlink -f -- "${BASH_SOURCE[0]}")
+lua_root=$(dirname "$(dirname "$self")")/share/tamlinux/lua
+if [[ ! -f $lua_root/tam/json.lua && -f /usr/share/tamlinux/lua/tam/json.lua ]]; then
+  lua_root=/usr/share/tamlinux/lua
+fi
+if [[ ! -f $lua_root/tam/json.lua ]]; then
+  lua_root=$(dirname "$(dirname "$(dirname "$(dirname "$(dirname "$self")")")")")/libtam/lua
 fi
 /usr/bin/luajit -E - "$lua_root" "$record" "$updates" <<'LUA'
 package.path = arg[1] .. "/?.lua"
 package.cpath = ""
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 local function die(msg) io.stderr:write(msg .. "\n"); os.exit(1) end
 local raw = posix.read_file(arg[2])
 if not raw then die("Native/boot recovery record is unreadable") end

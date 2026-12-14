@@ -17,16 +17,16 @@ do
   if r ~= nil then ffi.C.free(r) end
   local dir = resolved:match("^(.*)/[^/]+$") or ""
   if dir:sub(-15) == "/desktop/native" then
-    package.path = dir .. "/../lua/?.lua"
+    package.path = dir .. "/../../../../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
   else
-    package.path = dir .. "/../share/tamlinux/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
+    package.path = dir .. "/../lua/?.lua;" .. dir .. "/../share/tamlinux/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
   end
   package.cpath = ""
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
-local sha256 = require("tam_stem.sha256")
+local json = require("tam.json")
+local P = require("tam.posix")
+local sha256 = require("tam.sha256")
 
 ffi.cdef[[
   unsigned int geteuid(void);

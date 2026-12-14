@@ -254,7 +254,7 @@ T("console is held through desktop exit and unknown cleanup", function()
     .. "  f:close()\n"
     .. "  return false\n"
     .. "end\n"
-    .. ("os.exit(console.guarded_session(%q, require('tam_stem.posix').environ(), probe))\n"):format(endpoint))
+    .. ("os.exit(console.guarded_session(%q, require('tam.posix').environ(), probe))\n"):format(endpoint))
 
   local m, s = ffi.new("int[1]"), ffi.new("int[1]")
   assert(ffi.C.tcd_openpty(m, s, nil, nil, nil) == 0, "openpty failed")

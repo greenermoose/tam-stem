@@ -15,12 +15,15 @@ do
   SELF_PATH = r ~= nil and ffi.string(r) or (src or "")
   if r ~= nil then ffi.C.free(r) end
   local dir = SELF_PATH:match("^(.*)/[^/]+$") or "."
-  package.path = dir .. "/../src/desktop/lua/?.lua;/usr/share/tamlinux/lua/?.lua;" .. package.path
+  local home = os.getenv("HOME") or ""
+  package.path = dir .. "/../../libtam/lua/?.lua;"
+    .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+    .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
-local sha256 = require("tam_stem.sha256")
+local json = require("tam.json")
+local P = require("tam.posix")
+local sha256 = require("tam.sha256")
 
 ffi.cdef[[
   unsigned int getuid(void);

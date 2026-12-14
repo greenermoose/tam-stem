@@ -16,10 +16,13 @@ end
 
 local TESTS_DIR = script_dir()
 local ROOT = TESTS_DIR:match("^(.*)/[^/]+$")
-package.path = ROOT .. "/../../desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = ROOT .. "/../../../../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+local json = require("tam.json")
+local P = require("tam.posix")
 
 ffi.cdef[[
   int mkfifo(const char *pathname, unsigned int mode);

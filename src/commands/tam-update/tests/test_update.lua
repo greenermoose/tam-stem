@@ -1,13 +1,18 @@
 -- Execute the real read-only update preflight against recovery/transaction data.
-package.path = "../../../tests/lua/?.lua;../../../src/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = "../../../tests/lua/?.lua;../../../../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 local C = require("command_test")
 local T, P, H = C.T, C.P, C.H
-local json = require("tam_stem.json")
-local posix = require("tam_stem.posix")
+local json = require("tam.json")
+local posix = require("tam.posix")
 local suite = T.suite("tam-update")
 
 local COMMANDS = posix.realpath("..")
-local LUA_ROOT = posix.realpath("../../../src/desktop/lua")
+local LUA_ROOT = posix.realpath("../../../../libtam/lua")
+  or (HOME ~= "" and posix.realpath(HOME .. "/.local/share/tamlinux/lua"))
+  or posix.realpath("/usr/share/tamlinux/lua")
 local LUAJIT = os.getenv("LUAJIT") or "luajit"
 
 local function with_preflight(fn)

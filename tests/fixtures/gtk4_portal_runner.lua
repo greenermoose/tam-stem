@@ -12,11 +12,14 @@ do
   local resolved = r ~= nil and ffi.string(r) or (src or ".")
   if r ~= nil then ffi.C.free(r) end
   FIXDIR = resolved:match("^(.*)/[^/]+$") or "."
-  package.path = FIXDIR .. "/?.lua;" .. FIXDIR .. "/../../src/desktop/lua/?.lua;" .. package.path
+  local home = os.getenv("HOME") or ""
+  package.path = FIXDIR .. "/?.lua;" .. FIXDIR .. "/../../../libtam/lua/?.lua;"
+    .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
+    .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 end
 
-local json = require("tam_stem.json")
-local P = require("tam_stem.posix")
+local json = require("tam.json")
+local P = require("tam.posix")
 local portal_exit = require("portal_exit")
 
 pcall(ffi.cdef, "struct pollfd { int fd; short events; short revents; };")

@@ -4,7 +4,10 @@ local ffi = require("ffi")
 local H = require("harness")
 
 local ROOT = H.ROOT
-package.path = ROOT .. "/src/desktop/lua/?.lua;" .. package.path
+local HOME = os.getenv("HOME") or ""
+package.path = ROOT .. "/../libtam/lua/?.lua;"
+  .. (HOME ~= "" and (HOME .. "/.local/share/tamlinux/lua/?.lua;") or "")
+  .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
 
 local NATIVE = ROOT .. "/src/desktop/browser"
 local HOST = NATIVE .. "/native_host.lua"
