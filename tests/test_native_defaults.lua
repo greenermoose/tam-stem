@@ -114,6 +114,11 @@ T("memory and swap values", function()
     if line ~= "" and line:sub(1, 1) ~= "#" then preset[#preset + 1] = line end
   end
   H.eq(preset, { "enable systemd-oomd.service" })
+  local modprobe = {}
+  for _, line in ipairs(H.splitlines(H.read(NATIVE_ROOT .. "/usr/lib/modprobe.d/50-tamlinux-nouveau.conf"))) do
+    if line ~= "" and line:sub(1, 1) ~= "#" then modprobe[#modprobe + 1] = line end
+  end
+  H.eq(modprobe, { "options nouveau atomic=1" })
 end)
 
 T("session manager and service values", function()

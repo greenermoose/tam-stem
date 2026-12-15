@@ -12,6 +12,11 @@
       "mode": "0644",
       "sha256": "8b077b6ea2594dc1d4b57592a3bc62703df4959e86b93ea0fc488b6686309095"
     },
+    "usr/lib/modprobe.d/50-tamlinux-nouveau.conf": {
+      "mode": "0644",
+      "origin": "Tamlinux nouveau atomic KMS default for tam-pane; developed in this repository",
+      "sha256": "0a943d1597f532222a5db474289479382e1d47ab5391d874138bdd1986652d16"
+    },
     "usr/lib/sysctl.d/70-tamlinux.conf": {
       "derivedFrom": "/etc/sysctl.d/99-omarchy-sysctl.conf",
       "derivedFromSha256": "f918a55f2cf6d1c278a6348c163c7f0b0b9740ddfe6f9895047bebba583b9b7d",
