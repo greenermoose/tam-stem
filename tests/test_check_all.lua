@@ -128,6 +128,23 @@ T("uncommitted edits are not tested", function()
   H.eq(done.code, 0, done.out)
 end)
 
+T("units load the shared lua modules beside the clean clone", function()
+  setup()
+  local tmp = S.base
+  H.mkdirp(tmp .. "/libtam/lua/tam")
+  H.write(tmp .. "/libtam/lua/tam/json.lua", "return {}\n")
+  for _, args in ipairs({ { "init", "-q" }, { "add", "." },
+      { "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "lua" } }) do
+    local argv = { "git", "-C", tmp .. "/libtam" }
+    for _, arg in ipairs(args) do argv[#argv + 1] = arg end
+    H.eq(H.run(argv, { timeout = 30 }).code, 0)
+  end
+  local parent = tmp .. "/parent"
+  H.mkdirp(parent)
+  require("check_all").prepare_lua(tmp .. "/tam-stem", parent)
+  H.ok(H.isfile(parent .. "/libtam/lua/tam/json.lua"))
+end)
+
 T("units do not see session variables", function()
   setup()
   local repo = repository(S.base .. "/repo", { ["test_a.lua"] = SESSION_CHECK })

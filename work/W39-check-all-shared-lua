@@ -1,0 +1,21 @@
+W39 CLEAN-CLONE CHECK STAGES THE SHARED LUA MODULES
+
+Date: 2026-12-15
+AI harness: Claude Code 2.1.347
+AI model: claude-opus-5-5
+Commits: this commit.
+Continues: W38
+Transcript: Retained privately by the author.
+
+GUIDANCE
+
+  Fred: "continue checking muse's work and make sure tam-stem,
+  tam-twig, and tam-pane have no bugs."
+
+DONE
+
+  - tests/check-all clones the repository alone, so commands that now
+    load tam.* from a libtam checkout beside it could not start. The
+    check places libtam's committed lua/ beside the clone, or an
+    installed copy when there is no sibling checkout (0.3.5).
+  - tests/test_check_all.lua covers the staging.

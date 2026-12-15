@@ -111,6 +111,27 @@ function M.prepare_libtam(repo, clone, parent, env)
   if usable(prefix, env) then return prefix end
 end
 
+-- The tests and commands load the shared tam.* Lua modules from a libtam
+-- checkout beside this one, so put one beside the clean clone.
+function M.prepare_lua(repo, parent)
+  local beside = parent .. "/libtam"
+  H.mkdirp(beside)
+  local sibling = repo .. "/../libtam"
+  if H.exists(sibling .. "/.git") then
+    local archive = parent .. "/libtam-lua.tar"
+    checked({ "git", "-C", sibling, "archive", "-o", archive, "HEAD", "lua" })
+    checked({ "tar", "-xf", archive, "-C", beside })
+    return
+  end
+  local home = os.getenv("HOME") or ""
+  for _, installed in ipairs({ home .. "/.local/share/tamlinux/lua", "/usr/share/tamlinux/lua" }) do
+    if H.isfile(installed .. "/tam/json.lua") then
+      checked({ "cp", "-r", installed, beside .. "/lua" })
+      return
+    end
+  end
+end
+
 local function discover(clone, luajit)
   local units = {}
   local function add(kind, name, path, argv)
@@ -284,6 +305,7 @@ function M.main(repo, args)
     env.XDG_RUNTIME_DIR, env.TAM_CHECK_ALL = parent .. "/runtime", "1"
     checked({ "mkdir", "-m", "700", env.XDG_RUNTIME_DIR })
     local prefix = M.prepare_libtam(repo, clone, parent, env)
+    M.prepare_lua(repo, parent)
     if prefix then
       env.LIBTAM_PREFIX = prefix
       env.PKG_CONFIG_PATH = prefix .. "/lib/pkgconfig" .. (env.PKG_CONFIG_PATH and ":" .. env.PKG_CONFIG_PATH or "")
