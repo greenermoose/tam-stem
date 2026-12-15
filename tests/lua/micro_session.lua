@@ -26,8 +26,8 @@ local P = require("tam.posix")
 
 pcall(ffi.cdef, "struct pollfd { int fd; short events; short revents; };")
 pcall(ffi.cdef, "struct timespec { long tv_sec; long tv_nsec; };")
+pcall(ffi.cdef, "struct winsize { unsigned short ws_row; unsigned short ws_col; unsigned short ws_xpixel; unsigned short ws_ypixel; };")
 ffi.cdef[[
-  struct winsize { unsigned short ws_row; unsigned short ws_col; unsigned short ws_xpixel; unsigned short ws_ypixel; };
   int posix_openpt(int flags);
   int grantpt(int fd);
   int unlockpt(int fd);
