@@ -19,3 +19,12 @@ DONE
     check places libtam's committed lua/ beside the clone, or an
     installed copy when there is no sibling checkout (0.3.5).
   - tests/test_check_all.lua covers the staging.
+  - The tam-launch-terminal and tam-browser-command fixtures stage the
+    same modules in their install prefix. The micro session helper
+    guards its winsize declaration, which tam.posix also makes.
+
+VERIFIED
+
+  make test: 199 units, 0 failed. The clean-clone check has no
+  tam-twig beside it and skips 16 tam-browser-command tests; they pass
+  when run in the checkout.

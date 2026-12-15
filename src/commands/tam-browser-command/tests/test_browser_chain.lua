@@ -126,6 +126,11 @@ local function ensure_stage()
     local r = P.run({ "make", "install", "PREFIX=" .. STAGE_DIR }, { cwd = command_dir(name), timeout = 30 })
     T.eq(r.code, 0, name .. " install failed:\n" .. r.stderr)
   end
+  -- Grow stages libtam's shared Lua modules for these commands.
+  local lua_dir = STAGE_DIR .. "/share/tamlinux/lua"
+  H.mkdirp(lua_dir)
+  local copied = P.run({ "cp", "-r", COMMANDS .. "/../../../libtam/lua/tam", lua_dir })
+  T.eq(copied.code, 0, copied.stderr)
   return STAGE_DIR
 end
 
