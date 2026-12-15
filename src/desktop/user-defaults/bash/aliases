@@ -63,5 +63,22 @@ alias gcam='git commit -a -m'
 alias gcad='git commit -a --amend'
 
 # Open the Tamlinux orientation and start menu from the command line.
-alias hi='tam hi'
-alias start='tam start'
+if [[ $- == *i* ]]; then
+  case $(type -t hi) in alias|function) ;; *) alias hi="tam hi" ;; esac
+  case $(type -t hello) in alias|function) ;; *) alias hello="tam hi" ;; esac
+  case $(type -t start) in alias|function) ;; *) alias start="tam go" ;; esac
+  if ! alias go &>/dev/null && ! declare -F go >/dev/null; then
+    function go {
+      if (( $# )) || ! type -P tam >/dev/null; then command go "$@"
+      else command tam go
+      fi
+    }
+  fi
+  if ! alias help &>/dev/null && ! declare -F help >/dev/null; then
+    function help {
+      if (( $# )) || ! type -P tam >/dev/null; then builtin help "$@"
+      else command tam help
+      fi
+    }
+  fi
+fi

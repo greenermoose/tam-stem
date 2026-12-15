@@ -2,6 +2,9 @@ WHATNOW
 
 STATE
 
+  W40. Version 0.3.6 adds interactive Bash shortcuts for Welcome, Go and
+  help. Existing functions and aliases take priority.
+
   0.3.5 (W39): tests/check-all stages libtam's shared Lua modules
   beside its clean clone. It failed after the move to tam.*.
 
