@@ -15,7 +15,7 @@ local function run_prompt(args, tty_input, stdin_text)
             TAM_PROMPT_TTY = tty,
             TAM_PROMPT_OUT = out,
         }
-        result = P.run({ "/usr/bin/bash", "./tam-prompt", unpack(args) },
+        result = P.run({ "/usr/bin/bash", "./tam-prompt", table.unpack(args) },
             { env = env, clear_env = true, stdin = stdin_text or "", timeout = 5 })
         result.tty_out = P.read(out)
     end)

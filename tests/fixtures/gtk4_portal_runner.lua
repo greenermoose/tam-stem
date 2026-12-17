@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Private D-Bus child for the opt-in GTK portal test; never run in a user bus.
 
 local bit = require("bit")

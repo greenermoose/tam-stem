@@ -1,9 +1,18 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Staged pty driver for interactive micro sessions.
--- Usage: luajit -E micro_session.lua spec.json
+-- Usage: lua -E micro_session.lua spec.json
 -- spec: {"argv": [...], "env": {...}, "timeout": seconds,
 --        "steps": [{"expect_b64": ..., "send_b64": ..., "clear": true}]}
 -- Prints one JSON line: {"code": ..., "output_b64": ...}.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local dir = src:match("^(.*)/[^/]+$") or "."
+  local home = os.getenv("HOME") or ""
+  package.cpath = dir .. "/../../../tam-moon/build/lua55/?.so;"
+    .. (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
+end
 
 local bit = require("bit")
 local ffi = require("ffi")

@@ -11,7 +11,7 @@ local SCRIPT = ROOT .. "/src/desktop/native/pam-transaction.lua"
 local function load_pam()
   local src = assert(H.read(SCRIPT))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. SCRIPT)
+  local chunk, err = load(src, "@" .. SCRIPT)
   assert(chunk, err)
   return chunk("__tam_pam_transaction_module__")
 end
@@ -61,7 +61,7 @@ local function setup()
 end
 
 local function cli(...)
-  local argv = { "/usr/bin/luajit", "-E", SCRIPT }
+  local argv = { "/usr/bin/lua", "-E", SCRIPT }
   for _, a in ipairs({ ... }) do argv[#argv + 1] = a end
   return H.run(argv, { timeout = 30 })
 end

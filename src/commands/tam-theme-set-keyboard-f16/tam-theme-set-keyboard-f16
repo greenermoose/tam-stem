@@ -15,7 +15,7 @@ if tam-cmd-present qmk_hid && [[ -f $FRAMEWORK16_THEME ]]; then
   [[ $hex =~ ^[0-9A-Fa-f]{6}$ ]] || exit 0
 
   # Convert hex to QMK HSV (0-255 scale) in LuaJIT
-  read -r h s <<< $(luajit -E -e '
+  read -r h s <<< $(lua -E -e '
 local hex = arg[1]
 local r = tonumber(hex:sub(1, 2), 16) / 255
 local g = tonumber(hex:sub(3, 4), 16) / 255

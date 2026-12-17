@@ -8,10 +8,10 @@ local function fixture(fn)
         local bin, dev = root .. "/bin", root .. "/dev"
         C.checked({ "mkdir", "-p", bin, dev })
         P.write(root .. "/fb0", "fake-fb")
-        P.write(bin .. "/tam-fb-png", [[#!/usr/bin/env luajit
+        P.write(bin .. "/tam-fb-png", [[#!/usr/bin/env lua
 io.write("PNG_BYTES_FROM_", table.concat(arg, " "))
 ]])
-        P.write(bin .. "/stat", [[#!/usr/bin/env luajit
+        P.write(bin .. "/stat", [[#!/usr/bin/env lua
 local path = assert(arg[3])
 if path:match("/tty1$") then print("0") else print("1001") end
 ]])

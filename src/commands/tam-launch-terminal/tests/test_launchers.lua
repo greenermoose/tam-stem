@@ -30,7 +30,7 @@ local NAMES = {
 local LUA_ROOT = posix.realpath("../../../../libtam/lua")
   or (HOME ~= "" and posix.realpath(HOME .. "/.local/share/tamlinux/lua"))
   or posix.realpath("/usr/share/tamlinux/lua")
-local STUB_SOURCE = [=[#!/usr/bin/env luajit
+local STUB_SOURCE = [=[#!/usr/bin/env lua
 package.path = ]=] .. string.format("%q", LUA_ROOT .. "/?.lua") .. [=[ .. ";" .. package.path
 local ffi = require("ffi")
 local json = require("tam.json")
@@ -171,6 +171,7 @@ local function with_fixture(fn)
     local base_env = {
       HOME = home,
       XDG_CONFIG_HOME = config,
+      LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5"),
       XDG_STATE_HOME = state,
       XDG_RUNTIME_DIR = runtime,
       PATH = prefix .. "/bin:" .. bindir,
@@ -182,7 +183,7 @@ local function with_fixture(fn)
     }
     for _, name in ipairs({
       "bash", "awk", "grep", "tail", "mkdir", "dirname",
-      "cat", "basename", "jq", "luajit", "mktemp", "mv", "rm",
+      "cat", "basename", "jq", "lua", "mktemp", "mv", "rm",
     }) do
       local prog = assert(posix.which(name), "Tests require " .. name)
       H.symlink(prog, bindir .. "/" .. name)

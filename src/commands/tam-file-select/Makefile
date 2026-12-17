@@ -20,7 +20,7 @@ endif
 all: build/tam-file-select
 
 check: build/tam-file-select
-	TAM_FILE_SELECT_BIN=build/tam-file-select luajit ../../../tests/run.lua ../../../tests/tools/test_file_select.lua
+	TAM_FILE_SELECT_BIN=build/tam-file-select $(LUA) ../../../tests/run.lua ../../../tests/tools/test_file_select.lua
 
 build:
 	mkdir -p $@

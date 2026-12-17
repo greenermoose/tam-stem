@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 CC ?= cc
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla
@@ -20,7 +20,7 @@ clean:
 
 check: $(BIN)
 	bash -n tam-vt-screenshot
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_vt_screenshot.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_vt_screenshot.lua
 
 install: $(BIN)
 	install -Dm755 tam-vt-screenshot $(DESTDIR)$(PREFIX)/bin/tam-vt-screenshot

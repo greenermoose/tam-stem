@@ -6,7 +6,7 @@ local H = require("harness")
 local ROOT = H.ROOT
 local SOURCE = ROOT .. "/src/desktop/session"
 local console = assert(loadfile(SOURCE .. "/console.lua"))()
-local LUAJIT = os.getenv("LUAJIT") or "luajit"
+local LUA = os.getenv("LUA") or "lua"
 
 ffi.cdef[[
 int tcd_openpty(int *m, int *s, char *name, const void *t, const void *w) __asm__("openpty");
@@ -219,7 +219,7 @@ T("a session launcher on PATH wins over the installed one", function()
 end)
 
 T("help does not require a tty or start anything", function()
-  local r = H.run({ LUAJIT, "-E", SOURCE .. "/console.lua", "/missing", "--help" },
+  local r = H.run({ LUA, "-E", SOURCE .. "/console.lua", "/missing", "--help" },
     { timeout = 10 })
   H.eq(r.code, 0)
   H.contains(r.out, "Usage: tam-desktop [tam-pane]")
@@ -231,7 +231,7 @@ end)
 T("console is held through desktop exit and unknown cleanup", function()
   local root = H.tmpdir("console guard ")
   local endpoint = root .. "/desktop"
-  H.write(endpoint, "#!/usr/bin/env luajit\n"
+  H.write(endpoint, "#!/usr/bin/env lua\n"
     .. "local ffi = require('ffi')\n"
     .. "ffi.cdef[[ struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
     .. ("local root = %q\n"):format(root)
@@ -271,11 +271,11 @@ T("console is held through desktop exit and unknown cleanup", function()
     ffi.C.close(master)
     if slave > 2 then ffi.C.close(slave) end
     local argv = ffi.new("char *[4]")
-    argv[0] = ffi.cast("char *", LUAJIT)
+    argv[0] = ffi.cast("char *", LUA)
     argv[1] = ffi.cast("char *", "-E")
     argv[2] = ffi.cast("char *", runner)
     argv[3] = nil
-    ffi.C.execvp(LUAJIT, argv)
+    ffi.C.execvp(LUA, argv)
     ffi.C._exit(127)
   end
   assert(pid > 0, "fork failed")
@@ -319,7 +319,11 @@ T("console is held through desktop exit and unknown cleanup", function()
     end
     H.eq(code, 23)
     local after = console.hooks.tcgetattr(slave)
-    H.eq(ffi.string(after, ffi.sizeof(after)), ffi.string(original, ffi.sizeof(original)))
+    local function termios_bytes(t)
+      local b = ffi.new("struct console_termios[1]", { t })
+      return ffi.string(ffi.cast("const char *", b), ffi.sizeof(t))
+    end
+    H.eq(termios_bytes(after), termios_bytes(original))
     ffi.C.fcntl(slave, 4, ffi.cast("int", 2048)) -- O_NONBLOCK
     local buf = ffi.new("char[4096]")
     local n = tonumber(ffi.C.read(slave, buf, 4096))
@@ -343,9 +347,13 @@ T("failed exec restores console and signal handlers", function()
   assert(ffi.C.tcd_openpty(m, s, nil, nil, nil) == 0)
   local original = console.hooks.tcgetattr(s[0])
   local last_set = nil
+  local function termios_bytes(t)
+    local b = ffi.new("struct console_termios[1]", { t })
+    return ffi.string(ffi.cast("const char *", b), ffi.sizeof(t))
+  end
   local ok, err = pcall(with_hooks, {
     tcgetattr = function() return original end,
-    tcsetattr = function(fd, act, t) last_set = { fd = fd, act = act, bytes = ffi.string(t, ffi.sizeof(t)) } end,
+    tcsetattr = function(fd, act, t) last_set = { fd = fd, act = act, bytes = termios_bytes(t) } end,
     spawn = function() error({ kind = "FileNotFoundError", message = "missing" }, 0) end,
   }, function()
     console.guarded_session("/missing", {})
@@ -355,7 +363,7 @@ T("failed exec restores console and signal handlers", function()
   H.eq(type(err) == "table" and err.kind, "FileNotFoundError")
   H.eq(last_set.fd, 0)
   H.eq(last_set.act, console.TCSAFLUSH)
-  H.eq(last_set.bytes, ffi.string(original, ffi.sizeof(original)))
+  H.eq(last_set.bytes, termios_bytes(original))
 end)
 
 T("external termination stops graphics before releasing console", function()

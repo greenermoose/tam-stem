@@ -11,7 +11,7 @@ local work = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work")
 
 local SCRIPT = posix.realpath("tam-work")
-local LUAJIT = os.getenv("LUAJIT") or "luajit"
+local LUA = os.getenv("LUA") or "lua"
 
 local function with_repo(fn)
   T.with_tempdir(function(ws)
@@ -39,7 +39,7 @@ local function with_repo(fn)
       local env = H.ambient_env()
       env.TAM_WORK_OWNER = "codex"
       env.TAM_WORK_SESSION = opts.session or "s1"
-      local argv = { LUAJIT, SCRIPT, "--registry", reg, "--workspace", ws }
+      local argv = { LUA, SCRIPT, "--registry", reg, "--workspace", ws }
       for _, a in ipairs(args) do argv[#argv + 1] = a end
       return P.run(argv, { cwd = opts.cwd or repo, env = env, clear_env = true, timeout = 30 })
     end
@@ -260,7 +260,7 @@ suite.test("claim race gives each path exactly one writer", function()
       env.TAM_WORK_OWNER = "codex"
       env.TAM_WORK_SESSION = "s" .. i
       handles[#handles + 1] = P.spawn({
-        LUAJIT, SCRIPT, "--registry", f.reg, "--workspace", f.ws,
+        LUA, SCRIPT, "--registry", f.reg, "--workspace", f.ws,
         "begin", "--scope", (i % 2 == 1) and "a" or "b", "--note", "race",
       }, { cwd = f.repo, env = env, clear_env = true })
     end

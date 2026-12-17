@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Refresh existing default browser profiles without starting a closed browser.
 
 local bit = require("bit")

@@ -2,6 +2,12 @@ WHATNOW
 
 STATE
 
+  W41. Ported tam-stem (top-level and 17 command Makefiles, 21 Lua
+  shebangs, shell wrappers, src/desktop/install-stem.lua, -E entry
+  points, tests, and vendored tam_test) from LuaJIT to Lua 5.5 so
+  every script runs unchanged under stock lua 5.5.1 and tam-moon.
+  find-51-habits reports 0 sure hits across all 102 Lua files.
+
   W40. Version 0.3.6 adds interactive Bash shortcuts for Welcome, Go and
   help. Existing functions and aliases take priority.
 

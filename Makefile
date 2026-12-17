@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 PREFIX ?= $(HOME)/.local
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
@@ -25,7 +25,7 @@ install-commands: all
 	done
 
 install-data:
-	LUAJIT="$(LUAJIT)" $(LUAJIT) -E src/desktop/install-stem.lua --prefix "$(PREFIX)" --destdir "$(DESTDIR)" \
+	LUA="$(LUA)" $(LUA) -E src/desktop/install-stem.lua --prefix "$(PREFIX)" --destdir "$(DESTDIR)" \
 		$(if $(CULTIVAR_VERSION),--cultivar-version "$(CULTIVAR_VERSION)") \
 		$(if $(CULTIVAR_NAME),--cultivar-name "$(CULTIVAR_NAME)")
 
@@ -38,12 +38,12 @@ uninstall:
 	@exit 1
 
 check-tools: tam-file-select tam-journal
-	$(MAKE) -C src/commands/tam-journal check
-	TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select $(LUAJIT) tests/run.lua tests/tools/test_file_select.lua
-	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUAJIT) tests/run.lua tests/tools/test_man.lua
+	$(MAKE) -C src/commands/tam-journal check LUA="$(LUA)"
+	TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select $(LUA) tests/run.lua tests/tools/test_file_select.lua
+	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUA) tests/run.lua tests/tools/test_man.lua
 
 check-install:
-	LUAJIT="$(LUAJIT)" $(LUAJIT) tests/run.lua tests/test_product_install.lua
+	LUA="$(LUA)" $(LUA) tests/run.lua tests/test_product_install.lua
 
 test: check-tools check-install
-	./tests/check-all
+	LUA="$(LUA)" $(LUA) ./tests/check-all

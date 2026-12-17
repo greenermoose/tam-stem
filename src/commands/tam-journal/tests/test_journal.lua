@@ -6,7 +6,7 @@ local suite = T.suite("tam-journal")
 
 local BIN = os.getenv("TAM_JOURNAL_TEST_BIN") or "./build/tam-journal"
 
-local FAKE_EDITOR = [=[#!/usr/bin/env luajit
+local FAKE_EDITOR = [=[#!/usr/bin/env lua
 local ffi = require("ffi")
 ffi.cdef[[
 struct ts { long sec, nsec; };
@@ -51,6 +51,7 @@ local function with_fixture(fn)
     local base_env = {
       HOME = home,
       PATH = root .. ":/usr/bin",
+      LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5"),
       TZ = "UTC",
       LANG = "C.UTF-8",
     }

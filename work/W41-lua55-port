@@ -1,0 +1,55 @@
+W41 PORT TAM-STEM FROM LUAJIT TO LUA 5.5
+
+Date: 2026-12-16
+AI harness: Antigravity 1.5.32
+AI model: gemini-4-neon
+Commits: the commit that adds this record
+Continues: W40
+Transcript: Retained privately by the author.
+
+
+GUIDANCE
+
+  Port tam-stem (top-level Makefile, 17 command Makefiles, 21 executable
+  Lua shebangs, shell wrappers, src/desktop/install-stem.lua, desktop
+  session/native/theme helpers, tests, and vendored tam_test) from
+  LuaJIT 2.1 to Lua 5.5 so every script runs unchanged under stock
+  lua 5.5.1 (with ffi.so/bit.so) and tam-moon.
+
+
+DONE
+
+  - Replaced LUAJIT ?= luajit with LUA ?= lua across the top-level
+    Makefile and all 17 command Makefiles; replaced LuaJIT-only -bl
+    syntax checks in tam-dns and tam-settings-preserve Makefiles with
+    $(LUA) -e 'assert(loadfile(...))'.
+  - Updated all 21 Lua shebangs and all shell wrappers calling luajit
+    or /usr/bin/luajit -E to lua / /usr/bin/lua.
+  - Updated package.cpath before require("bit")/require("ffi") in all
+    -E entry points so stock /usr/bin/lua -E finds /usr/lib/lua/5.5/?.so
+    (and checkout/user module paths when non-privileged or in checkout
+    mode).
+  - Fixed all 22 sure Lua 5.1 habits (3 compile-for-assign, 7 unpack,
+    12 loadstring -> load), plus generated test stub unpack calls in
+    tam-notification-send and tam-webapp-handler-zoom.
+  - Fixed Lua 5.5 runtime differences: os.execute == true checks in
+    src/desktop/install-stem.lua and tests/lua/harness.lua, gsub
+    replacement escaping in tests/test_user_defaults.lua, and
+    struct-to-const-char* casts for ffi.string in
+    tests/test_console_desktop.lua and
+    src/commands/tam-monitor/tests/test_monitor.lua.
+  - Synced tests/vendor/tam_test from libtam and forwarded
+    LUA_CPATH_5_5 in clear_env test fixtures.
+  - Rollback revision: 769b5e4.
+
+
+VERIFIED
+
+  - find-51-habits: 0 sure hits across all 102 Lua files.
+  - Desktop tests (tests/test_*.lua, tests/tools/test_*.lua) and
+    command check suites (src/commands/*/Makefile) verified under both
+    /usr/bin/lua 5.5.1 (with ffi.so/bit.so) and tam-moon 0.7.0.
+    (Note: test_native_defaults reflects the existing group-writable
+    checkout umask noted in W38/WHATNOW; tam-monitor's 72/73 Lua tests
+    pass under both runners, with the C make-install sub-test needing
+    system libtam-display-session.pc.)

@@ -74,9 +74,9 @@ restore_failed_change() {
   if [[ ! -f $lua_root/tam/json.lua ]]; then
     lua_root=$(dirname "$(dirname "$(dirname "$(dirname "$(dirname "$self")")")")")/libtam/lua
   fi
-  luajit -E - "$lua_root" "$text_snapshot" <<'LUA'
+  lua -E - "$lua_root" "$text_snapshot" <<'LUA'
 package.path = arg[1] .. "/?.lua"
-package.cpath = ""
+local _h = os.getenv("HOME") or ""; package.cpath = (_h ~= "" and (_h .. "/.local/lib/lua/5.5/?.so;") or "") .. "/usr/lib/lua/5.5/?.so"
 local json = require("tam.json")
 local posix = require("tam.posix")
 local snapshot = arg[2]
@@ -102,18 +102,18 @@ for _, item in ipairs(manifest.files or {}) do
   end
 end
 LUA
-  previous_factor=$(luajit -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
+  previous_factor=$(lua -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
 package.path = arg[1] .. "/?.lua"
-package.cpath = ""
+local _h = os.getenv("HOME") or ""; package.cpath = (_h ~= "" and (_h .. "/.local/lib/lua/5.5/?.so;") or "") .. "/usr/lib/lua/5.5/?.so"
 local json = require("tam.json")
 local posix = require("tam.posix")
 local d = json.decode(assert(posix.read_file(arg[2])))
 io.stdout:write(tostring(d.observations["gtk-factor"] or ""))
 LUA
 )
-  previous_user=$(luajit -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
+  previous_user=$(lua -E - "$lua_root" "$text_snapshot/manifest.json" <<'LUA'
 package.path = arg[1] .. "/?.lua"
-package.cpath = ""
+local _h = os.getenv("HOME") or ""; package.cpath = (_h ~= "" and (_h .. "/.local/lib/lua/5.5/?.so;") or "") .. "/usr/lib/lua/5.5/?.so"
 local json = require("tam.json")
 local posix = require("tam.posix")
 local d = json.decode(assert(posix.read_file(arg[2])))

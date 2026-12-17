@@ -1,5 +1,5 @@
 PREFIX ?= /usr/local
-LUAJIT ?= luajit
+LUA ?= lua
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -Wall -Wextra -Wpedantic -std=c17
@@ -43,7 +43,7 @@ build/tam-open: $(OBJS)
 -include $(OBJS:.o=.d)
 
 check: build/tam-open
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
 
 install: build/tam-open
 	install -Dm755 build/tam-open $(DESTDIR)$(PREFIX)/bin/tam-open

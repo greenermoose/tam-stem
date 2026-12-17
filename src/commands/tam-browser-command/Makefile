@@ -1,10 +1,10 @@
 PREFIX ?= /usr/local
-LUAJIT ?= luajit
+LUA ?= lua
 
 .PHONY: check install
 
 check:
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_browser_chain.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_browser_chain.lua
 
 install:
 	install -Dm755 tam-browser-command $(DESTDIR)$(PREFIX)/bin/tam-browser-command

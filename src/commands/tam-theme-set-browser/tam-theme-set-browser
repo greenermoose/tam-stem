@@ -9,7 +9,7 @@ done
 theme_file="${XDG_STATE_HOME:-$HOME/.local/state}/tamlinux/current/theme/chromium.theme"
 color="#1c2027"
 if [[ -f $theme_file ]]; then
-  color=$(luajit -E -e 'local f=assert(io.open(arg[1],"rb")); local s=f:read("*a"):match("^%s*(.-)%s*$"); f:close(); local r,g,b=s:match("^(%d+)%s*,%s*(%d+)%s*,%s*(%d+)$"); r,g,b=tonumber(r),tonumber(g),tonumber(b); assert(r and g and b and r<=255 and g<=255 and b<=255); io.write(string.format("#%02x%02x%02x\n",r,g,b))' "$theme_file")
+  color=$(lua -E -e 'local f=assert(io.open(arg[1],"rb")); local s=f:read("*a"):match("^%s*(.-)%s*$"); f:close(); local r,g,b=s:match("^(%d+)%s*,%s*(%d+)%s*,%s*(%d+)$"); r,g,b=tonumber(r),tonumber(g),tonumber(b); assert(r and g and b and r<=255 and g<=255 and b<=255); io.write(string.format("#%02x%02x%02x\n",r,g,b))' "$theme_file")
 fi
 [[ $color =~ ^#[0-9a-f]{6}$ ]] || exit 1
 adapter=/usr/lib/tamlinux/browser-policy-exec
@@ -30,4 +30,4 @@ pkexec "$adapter" "${color#\#}" || exit $?
 base=$(dirname "$(readlink -f "$0")")
 refresh="$base/refresh.lua"
 [[ -f $refresh ]] || refresh="$base/../share/tamlinux/browser-refresh.lua"
-luajit "$refresh" "${browsers[@]}"
+lua "$refresh" "${browsers[@]}"

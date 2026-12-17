@@ -11,7 +11,7 @@ end
 
 local function run(...)
     local line = command(...)
-    assert(os.execute(line) == 0, "command failed: " .. line)
+    assert(os.execute(line) == true, "command failed: " .. line)
 end
 
 local function capture(...)
@@ -136,14 +136,14 @@ local function install(options)
         '{"asdcontrol": "/usr/lib/tamlinux/asdcontrol", "tensaku": "/usr/bin/tensaku"}\n')
 
     local welcome = source .. "/src/desktop/session/console-welcome.lua"
-    local interpreter = os.getenv("LUAJIT") or "/usr/bin/luajit"
+    local interpreter = os.getenv("LUA") or "/usr/bin/lua"
     write(data .. "/console/welcome-generic.issue", capture(interpreter, "-E", welcome))
     write(data .. "/console/welcome.issue",
         capture(interpreter, "-E", welcome, "--version", version, "--cultivar", cultivar))
 
     for _, scope in ipairs({ "user", "system" }) do
         local templates = source .. "/src/desktop/systemd/" .. scope
-        if os.execute(command("/usr/bin/test", "-d", templates)) == 0 then
+        if os.execute(command("/usr/bin/test", "-d", templates)) == true then
             local units = root .. "/share/systemd/" .. scope
             run("/usr/bin/mkdir", "-p", "--", units)
             local listing = capture("/usr/bin/find", "-L", templates, "-maxdepth", "1", "-type", "f", "-printf", "%f\\0")

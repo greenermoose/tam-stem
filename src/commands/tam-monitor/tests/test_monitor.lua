@@ -31,9 +31,9 @@ local FIXTURE_BIN = posix.realpath("./build/tam-monitor-fixture")
 local PRODUCT_BIN = posix.realpath("./build/tam-monitor")
 
 local function termios_bytes(fd)
-  local t = ffi.new("struct tam_mon_termios")
+  local t = ffi.new("struct tam_mon_termios[1]")
   assert(ffi.C.tcgetattr(fd, t) == 0, posix.strerror())
-  return ffi.string(t, ffi.sizeof(t))
+  return ffi.string(ffi.cast("const char *", t), ffi.sizeof(t))
 end
 
 local function set_winsize(fd, rows, cols)
@@ -499,7 +499,7 @@ suite.test("timeout kills helper descendants", function()
     H.write(drm .. "/card1-DP-1/status", "connected")
     H.write(drm .. "/card1-DP-1/enabled", "enabled")
     local ddc = bindir .. "/tam-brightness-display-ddc"
-    H.write(ddc, "#!/usr/bin/env luajit\n"
+    H.write(ddc, "#!/usr/bin/env lua\n"
       .. "local ffi = require('ffi')\n"
       .. "ffi.cdef[[ int fork(void); struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
       .. "local pid = ffi.C.fork()\n"

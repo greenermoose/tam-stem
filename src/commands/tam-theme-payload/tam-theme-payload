@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- tam-theme-payload — print one validated JSON theme payload for the Tamlinux
 -- shell on stdout, and nothing else.
 

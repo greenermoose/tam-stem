@@ -1,10 +1,20 @@
-#!/usr/bin/luajit
+#!/usr/bin/lua
 -- Apply or reverse the reviewed 0.4.4g SDDM PAM hook cleanup.
 --
 -- The tool is deliberately narrow: it knows the two SDDM files and exact
 -- pre-cleanup hashes from the reviewed 0.4.4g baseline. It never edits either
 -- file until both inputs have passed validation and the checkpoint is durable.
 -- Use only from the retained recovery console with SDDM stopped.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local home = os.getenv("HOME") or ""
+  if src:find("/src/desktop/native/", 1, true) and home ~= "" then
+    package.cpath = home .. "/.local/lib/lua/5.5/?.so;/usr/lib/lua/5.5/?.so"
+  else
+    package.cpath = "/usr/lib/lua/5.5/?.so"
+  end
+end
 
 local bit = require("bit")
 local ffi = require("ffi")
@@ -21,7 +31,6 @@ do
   else
     package.path = dir .. "/../lua/?.lua;" .. dir .. "/../share/tamlinux/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
   end
-  package.cpath = ""
 end
 
 local json = require("tam.json")

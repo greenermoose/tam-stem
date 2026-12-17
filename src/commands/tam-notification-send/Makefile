@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 
 PREFIX ?= /usr/local
 
@@ -6,7 +6,7 @@ PREFIX ?= /usr/local
 
 check:
 	bash -n tam-notification-send
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_notification_send.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_notification_send.lua
 
 install:
 	install -Dm755 tam-notification-send $(DESTDIR)$(PREFIX)/bin/tam-notification-send

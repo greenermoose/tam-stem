@@ -120,7 +120,7 @@ T("generated palette follows portal without restarting window", function()
     return table.concat(parts, " ") .. " 1.000"
   end
   local ok, err = pcall(function()
-    local r = H.run({ "dbus-run-session", "--", "luajit",
+    local r = H.run({ "dbus-run-session", "--", "lua",
       ROOT .. "/tests/fixtures/gtk4_portal_runner.lua", tmp,
       color("dark"), color("light"), H.json_encode(tokens) },
       { env = env, timeout = 45 })

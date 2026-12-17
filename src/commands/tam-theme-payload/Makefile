@@ -1,10 +1,10 @@
 PREFIX ?= /usr/local
-LUAJIT ?= luajit
+LUA ?= lua
 
 .PHONY: check install
 
 check:
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_theme_payload.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_theme_payload.lua
 
 install:
 	install -Dm755 tam-theme-payload $(DESTDIR)$(PREFIX)/bin/tam-theme-payload

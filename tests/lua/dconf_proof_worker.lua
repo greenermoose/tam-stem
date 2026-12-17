@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Opt-in theme recovery proof worker: runs inside dbus-run-session with a
 -- private D-Bus and dconf profile. Paths come from the environment.
 
@@ -19,7 +19,7 @@ local P = require("tam.posix")
 local function load_engine()
   local src = assert(P.read_file(ENGINE_PATH))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. ENGINE_PATH)
+  local chunk, err = load(src, "@" .. ENGINE_PATH)
   assert(chunk, err)
   return chunk("__tam_theme_engine_module__")
 end

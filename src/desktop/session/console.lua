@@ -1,5 +1,11 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Start the installed desktop only from an authenticated foreground text VT.
+
+do
+  local home = os.getenv("HOME") or ""
+  package.cpath = (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
+end
 
 local bit = require("bit")
 local ffi = require("ffi")
@@ -17,7 +23,6 @@ do
     else
       package.path = dir .. "/../lua/?.lua;/usr/share/tamlinux/lua/?.lua"
     end
-    package.cpath = ""
   end
 end
 
@@ -255,7 +260,7 @@ function M.session_environment(tty, uid, foreground, command, compositor_probe)
   local fields = { "Active", "Remote", "Type", "Class", "User", "VTNr", "Seat", "Id" }
   local args = { "/usr/bin/loginctl", "show-session", "self", "--no-pager" }
   for _, f in ipairs(fields) do args[#args + 1] = "--property=" .. f end
-  local output = command(unpack(args))
+  local output = command(table.unpack(args))
   local session = {}
   for line in (output .. "\n"):gmatch("(.-)\r?\n") do
     local k, v = line:match("^([^=]+)=(.*)$")

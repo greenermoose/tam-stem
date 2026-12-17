@@ -10,7 +10,7 @@ local tam_work = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work defaults")
 
 local SCRIPT = posix.realpath("tam-work")
-local LUAJIT = os.getenv("LUAJIT") or "luajit"
+local LUA = os.getenv("LUA") or "lua"
 
 suite.test("d1 defaults", function()
   local r, w = tam_work.resolve_paths(nil, nil, {}, "/h")
@@ -60,7 +60,7 @@ suite.test("d9 status no current claims", function()
     env.TAM_WORK_WORKSPACE = nil
     env.TAM_WORK_OWNER = nil
     env.TAM_WORK_SESSION = nil
-    local r = P.run({ LUAJIT, SCRIPT, "status" }, { env = env, clear_env = true, timeout = 30 })
+    local r = P.run({ LUA, SCRIPT, "status" }, { env = env, clear_env = true, timeout = 30 })
     T.eq(r.code, 0)
     T.eq(r.stdout, "No current claims\n")
   end)
@@ -74,7 +74,7 @@ suite.test("d10 release unknown id error", function()
     env.TAM_WORK_WORKSPACE = nil
     env.TAM_WORK_OWNER = nil
     env.TAM_WORK_SESSION = nil
-    local r = P.run({ LUAJIT, SCRIPT, "release", "nope", "--owner", "x", "--note", "y" },
+    local r = P.run({ LUA, SCRIPT, "release", "nope", "--owner", "x", "--note", "y" },
       { env = env, clear_env = true, timeout = 30 })
     T.eq(r.code, 1)
     T.eq(r.stderr:sub(1, 10), "tam-work: ")

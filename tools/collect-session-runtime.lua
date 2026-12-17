@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Observe the running desktop without changing units, settings or applications.
 --
 -- The report distinguishes mapped files from configured resources and Fontconfig

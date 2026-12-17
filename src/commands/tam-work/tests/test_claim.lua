@@ -10,7 +10,7 @@ local claim = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work claim")
 
 local SCRIPT = posix.realpath("tam-work")
-local LUAJIT = os.getenv("LUAJIT") or "luajit"
+local LUA = os.getenv("LUA") or "lua"
 
 local function with_reg(fn)
   T.with_tempdir(function(reg)
@@ -75,7 +75,7 @@ suite.test("concurrent processes get only one claim", function()
     local handles = {}
     for i = 0, 7 do
       handles[#handles + 1] = P.spawn({
-        LUAJIT, SCRIPT, "--registry", reg, "claim", "writer-" .. i,
+        LUA, SCRIPT, "--registry", reg, "claim", "writer-" .. i,
         "--owner", "codex", "--scope", "repo/file", "--worktree", "/tree-" .. i, "--note", "race",
       }, { env = env, clear_env = true })
     end

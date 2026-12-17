@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 
 PREFIX ?= /usr/local
 CC ?= cc
@@ -47,7 +47,7 @@ build/test_boot: tests/test_boot.c journal.c report.c | build
 
 check: build/tam-boot build/test_boot
 	./build/test_boot
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
 
 install: build/tam-boot
 	install -Dm755 build/tam-boot $(DESTDIR)$(PREFIX)/bin/tam-boot

@@ -1,5 +1,14 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Publish absent application/session defaults. Existing files and links win.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local dir = src:match("^(.*)/[^/]+$") or "."
+  local home = os.getenv("HOME") or ""
+  package.cpath = (src:find("/src/desktop/", 1, true) and (dir .. "/../../../../tam-moon/build/lua55/?.so;") or "")
+    .. (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
+end
 
 local ffi = require("ffi")
 
@@ -16,7 +25,6 @@ do
     else
       package.path = dir .. "/../lua/?.lua;/usr/share/tamlinux/lua/?.lua"
     end
-    package.cpath = ""
   end
 end
 

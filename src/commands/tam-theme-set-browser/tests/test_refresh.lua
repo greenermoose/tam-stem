@@ -35,7 +35,7 @@ local REFRESH_PATH = CMD_DIR .. "/refresh.lua"
 local function load_refresh()
   local src = assert(P.read_file(REFRESH_PATH))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. REFRESH_PATH)
+  local chunk, err = load(src, "@" .. REFRESH_PATH)
   assert(chunk, err)
   return chunk("__tam_browser_refresh_module__")
 end

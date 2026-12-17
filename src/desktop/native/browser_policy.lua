@@ -1,10 +1,20 @@
-#!/usr/bin/luajit
+#!/usr/bin/lua
 -- Fixed native browser-color endpoint with explicit, preserving recovery.
 --
 -- Other managed policy files must be inspectable as bounded JSON, including
 -- comments and trailing commas, and must not define either theme key. They are
 -- never modified by this endpoint. The read-only --check is available without
 -- privilege; apply repeats the preflight.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local home = os.getenv("HOME") or ""
+  if src:find("/src/desktop/native/", 1, true) and home ~= "" then
+    package.cpath = home .. "/.local/lib/lua/5.5/?.so;/usr/lib/lua/5.5/?.so"
+  else
+    package.cpath = "/usr/lib/lua/5.5/?.so"
+  end
+end
 
 local bit = require("bit")
 local ffi = require("ffi")
@@ -24,7 +34,6 @@ do
   else
     package.path = dir .. "/../lua/?.lua;" .. dir .. "/../share/tamlinux/lua/?.lua;/usr/share/tamlinux/lua/?.lua"
   end
-  package.cpath = ""
 end
 
 local json = require("tam.json")

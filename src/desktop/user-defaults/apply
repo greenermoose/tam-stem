@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Give this user the Tamlinux bash defaults and GnuPG keyserver list, once.
 --
 -- ~/.bashrc: a regular file gets two marked blocks (env first, so SSH and
@@ -8,6 +8,15 @@
 -- file; it is left alone. ~/.gnupg/dirmngr.conf is written only when missing,
 -- and never again after the user deletes it. --remove takes out exactly what
 -- this wrote and keeps every other change.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local dir = src:match("^(.*)/[^/]+$") or "."
+  local home = os.getenv("HOME") or ""
+  package.cpath = (src:find("/src/desktop/", 1, true) and (dir .. "/../../../../tam-moon/build/lua55/?.so;") or "")
+    .. (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
+end
 
 local ffi = require("ffi")
 

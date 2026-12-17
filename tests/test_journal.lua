@@ -30,7 +30,7 @@ T("launcher preserves argv and editor lifetime", function()
   H.write(journal, "#!/bin/sh\nexit 0\n")
   H.chmod("755", journal)
   local launcher = bindir .. "/tam-launch-tui"
-  H.write(launcher, "#!/usr/bin/env luajit\n"
+  H.write(launcher, "#!/usr/bin/env lua\n"
     .. "local ffi = require('ffi')\n"
     .. "ffi.cdef[[ int getpid(void); int getsid(int); struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
     .. "local args = {}\n"
@@ -42,7 +42,7 @@ T("launcher preserves argv and editor lifetime", function()
   H.chmod("755", launcher)
   local record = temp .. "/record"
   -- Exact environment (no ambient inheritance) like the Python suite.
-  local env = { PATH = "/usr/bin", HOME = temp, TAMLINUX_BIN = bindir, CAPTURE = record }
+  local env = { PATH = "/usr/bin", HOME = temp, TAMLINUX_BIN = bindir, CAPTURE = record, LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5") }
   local started = H.now()
   local r = H.run({ BIN, "add", "--date", "2026-11-03" }, { env = env, timeout = 4 })
   H.eq(r.code, 0, r.err)

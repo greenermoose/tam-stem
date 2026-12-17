@@ -1,5 +1,11 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Single-request Chromium native messaging endpoints. GPL-3.0-or-later.
+
+do
+  local home = os.getenv("HOME") or ""
+  package.cpath = (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
+end
 
 local bit = require("bit")
 local ffi = require("ffi")
@@ -18,7 +24,6 @@ do
     package.path = dir .. "/../lua/?.lua;" .. dir .. "/../../../../libtam/lua/?.lua;"
       .. (home ~= "" and (home .. "/.local/share/tamlinux/lua/?.lua;") or "")
       .. "/usr/share/tamlinux/lua/?.lua;" .. package.path
-    package.cpath = ""
   end
 end
 

@@ -31,7 +31,7 @@ local ENGINE_PATH = SRC_ROOT .. "/desktop/theme/engine.lua"
 local function load_engine()
   local src = assert(P.read_file(ENGINE_PATH))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. ENGINE_PATH)
+  local chunk, err = load(src, "@" .. ENGINE_PATH)
   assert(chunk, err)
   return chunk("__tam_theme_engine_module__")
 end

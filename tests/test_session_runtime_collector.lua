@@ -11,7 +11,7 @@ local SCRIPT = ROOT .. "/tools/collect-session-runtime.lua"
 local function load_collector()
   local src = assert(H.read(SCRIPT))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. SCRIPT)
+  local chunk, err = load(src, "@" .. SCRIPT)
   assert(chunk, err)
   return chunk("__tam_collect_session_runtime_module__")
 end

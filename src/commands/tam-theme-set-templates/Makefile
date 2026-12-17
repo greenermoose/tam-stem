@@ -1,11 +1,11 @@
 PREFIX ?= /usr/local
-LUAJIT ?= luajit
+LUA ?= lua
 
 .PHONY: check install
 
 check:
-	$(LUAJIT) -e 'assert(loadfile("tam-theme-set-templates"))'
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_templates.lua
+	$(LUA) -e 'assert(loadfile("tam-theme-set-templates"))'
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_templates.lua
 
 install:
 	install -Dm755 tam-theme-set-templates $(DESTDIR)$(PREFIX)/bin/tam-theme-set-templates

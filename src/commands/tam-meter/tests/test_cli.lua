@@ -8,7 +8,7 @@ local reading = { "reading", "--settle", "0", "--minutes", "0.01", "--interval",
 
 local function document(args, root)
   root = root or fixture
-  local raw = C.checked({ bin, unpack(args) }, { env = {
+  local raw = C.checked({ bin, table.unpack(args) }, { env = {
     TAM_METER_SYSFS_ROOT = root .. "/sysfs", TAM_METER_PROC_ROOT = root .. "/procfs",
   } })
   return H.json_decode(raw), raw

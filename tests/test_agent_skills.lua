@@ -12,7 +12,7 @@ local MANAGE = SOURCE .. "/manage.lua"
 local function load_manage()
   local src = assert(H.read(MANAGE))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. MANAGE)
+  local chunk, err = load(src, "@" .. MANAGE)
   assert(chunk, err)
   return chunk("__tam_agent_skills_module__")
 end
@@ -36,7 +36,7 @@ local function setup()
 end
 
 local function manage(args, opts)
-  local argv = { "luajit", "-E", MANAGE }
+  local argv = { "lua", "-E", MANAGE }
   for _, a in ipairs(args) do argv[#argv + 1] = a end
   return H.run(argv, { timeout = 60 })
 end

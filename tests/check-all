@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Run the committed tests in a clean checkout. --proofs starts real programs
 -- under private headless compositors. Live tests have their own entry point.
 local here = arg[0]:match("^(.*)/[^/]+$") or "."

@@ -11,7 +11,7 @@ local SUBJECT = ROOT .. "/src/desktop/native/defaults/convert.lua"
 local function load_convert()
   local src = assert(H.read(SUBJECT))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. SUBJECT)
+  local chunk, err = load(src, "@" .. SUBJECT)
   assert(chunk, err)
   return chunk("__tam_native_defaults_convert_module__")
 end

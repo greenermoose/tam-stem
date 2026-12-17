@@ -1,9 +1,19 @@
-#!/usr/bin/luajit
+#!/usr/bin/lua
 -- Explicit, checkpointed native defaults. Never run from a package hook.
 --
 -- The CLI uses fixed host paths and requires root. Stop configuration writers
 -- before apply/restore; reload services separately after inspecting the result.
 -- plan is read-only. A checkpoint label is single-use, including after rollback.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local home = os.getenv("HOME") or ""
+  if src:find("/src/desktop/native/defaults/", 1, true) and home ~= "" then
+    package.cpath = home .. "/.local/lib/lua/5.5/?.so;/usr/lib/lua/5.5/?.so"
+  else
+    package.cpath = "/usr/lib/lua/5.5/?.so"
+  end
+end
 
 local bit = require("bit")
 local ffi = require("ffi")
@@ -21,7 +31,6 @@ do
   else
     package.path = HERE .. "/?.lua;" .. HERE .. "/../../lua/?.lua;/usr/share/tamlinux/lua/?.lua"
   end
-  package.cpath = ""
 end
 
 local json = require("tam.json")

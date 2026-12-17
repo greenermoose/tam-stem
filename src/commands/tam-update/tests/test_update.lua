@@ -13,7 +13,7 @@ local COMMANDS = posix.realpath("..")
 local LUA_ROOT = posix.realpath("../../../../libtam/lua")
   or (HOME ~= "" and posix.realpath(HOME .. "/.local/share/tamlinux/lua"))
   or posix.realpath("/usr/share/tamlinux/lua")
-local LUAJIT = os.getenv("LUAJIT") or "luajit"
+local LUA = os.getenv("LUA") or "lua"
 
 local function with_preflight(fn)
   T.with_tempdir(function(root)
@@ -32,7 +32,7 @@ local function with_preflight(fn)
       local script = H.read(COMMANDS .. "/" .. name .. "/" .. name)
       local code = assert(script:match("<<'LUA'\n(.-)\nLUA"))
       H.write(record, json.encode(value))
-      return P.run({ LUAJIT, "-E", "-", LUA_ROOT, record, updates or "" }, { stdin = code, timeout = 3 })
+      return P.run({ LUA, "-E", "-", LUA_ROOT, record, updates or "" }, { stdin = code, timeout = 3 })
     end
     fn({ root = root, artifact = artifact, record = record, value = value, validate = validate })
   end)

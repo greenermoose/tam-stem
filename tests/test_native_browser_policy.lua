@@ -14,7 +14,7 @@ local BP_PATH = ROOT .. "/src/desktop/native/browser_policy.lua"
 local function load_bp()
   local src = assert(H.read(BP_PATH))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. BP_PATH)
+  local chunk, err = load(src, "@" .. BP_PATH)
   assert(chunk, err)
   return chunk("__tam_browser_policy_module__")
 end

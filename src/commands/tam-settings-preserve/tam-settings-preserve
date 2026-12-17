@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Preserve selected user files/observations before a settings mutation.
 -- Print the private snapshot directory only after every requested item is saved.
 

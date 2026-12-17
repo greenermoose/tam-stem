@@ -29,7 +29,7 @@ local NAMES = {
   "tam-notification-send", "tam-settings-preserve",
 }
 
-local RECORDER = [=[#!/usr/bin/env luajit
+local RECORDER = [=[#!/usr/bin/env lua
 package.path = ]=] .. string.format("%q", LUA_ROOT .. "/?.lua") .. [=[ .. ";" .. package.path
 local ffi = require("ffi")
 local json = require("tam.json")
@@ -146,6 +146,7 @@ local function with_fixture(fn)
     local base_env = {
       HOME = home,
       PATH = prefix .. "/bin:" .. bindir,
+      LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5"),
       XDG_DATA_HOME = data,
       XDG_DATA_DIRS = root .. "/system-data",
       XDG_CONFIG_HOME = root .. "/config",
@@ -154,7 +155,7 @@ local function with_fixture(fn)
       BROWSER = "must-be-unset",
       LANG = "C",
     }
-    for _, name in ipairs({ "luajit", "bash", "env", "jq", "grep", "date", "basename", "head", "awk" }) do
+    for _, name in ipairs({ "lua", "bash", "env", "jq", "grep", "date", "basename", "head", "awk" }) do
       local prog = assert(posix.which(name), "missing " .. name)
       H.symlink(prog, bindir .. "/" .. name)
     end

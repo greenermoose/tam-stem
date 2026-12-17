@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 
 PREFIX ?= /usr/local
 
@@ -6,7 +6,7 @@ PREFIX ?= /usr/local
 
 check:
 	bash -n tam-webapp-handler-zoom
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_handlers.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_handlers.lua
 
 install:
 	install -Dm755 tam-webapp-handler-zoom $(DESTDIR)$(PREFIX)/bin/tam-webapp-handler-zoom

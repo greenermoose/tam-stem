@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Derived from Omarchy 4.0.4 by David Heinemeier Hansson (MIT).
 -- Maintained by Tamlinux; see LICENSE for historical attribution.
 

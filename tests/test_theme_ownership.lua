@@ -13,7 +13,7 @@ local ASSETS = ROOT .. "/src/desktop/assets"
 local function load_engine()
   local src = assert(H.read(ENGINE))
   src = src:gsub("^#![^\n]*\n", "\n")
-  local chunk, err = loadstring(src, "@" .. ENGINE)
+  local chunk, err = load(src, "@" .. ENGINE)
   assert(chunk, err)
   return chunk("__tam_theme_engine_module__")
 end
@@ -483,7 +483,7 @@ end)
 
 local function fake_dconf(fx)
   local path = fx.bin .. "/dconf"
-  H.write(path, "#!/usr/bin/env luajit\npackage.path = " .. string.format("%q", ROOT .. "/../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
+  H.write(path, "#!/usr/bin/env lua\npackage.path = " .. string.format("%q", ROOT .. "/../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
 local json = require("tam.json")
 local P = require("tam.posix")
 local path = os.getenv("TEST_DCONF")

@@ -72,9 +72,9 @@ fi
 if [[ ! -f $lua_root/tam/json.lua ]]; then
   lua_root=$(dirname "$(dirname "$(dirname "$(dirname "$(dirname "$self")")")")")/libtam/lua
 fi
-/usr/bin/luajit -E - "$lua_root" "$record" "$updates" <<'LUA'
+/usr/bin/lua -E - "$lua_root" "$record" "$updates" <<'LUA'
 package.path = arg[1] .. "/?.lua"
-package.cpath = ""
+local _h = os.getenv("HOME") or ""; package.cpath = (_h ~= "" and (_h .. "/.local/lib/lua/5.5/?.so;") or "") .. "/usr/lib/lua/5.5/?.so"
 local json = require("tam.json")
 local posix = require("tam.posix")
 local function die(msg) io.stderr:write(msg .. "\n"); os.exit(1) end

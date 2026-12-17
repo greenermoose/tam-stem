@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- One-shot, host-scoped registration, reconciliation and fleet deploy.
 
 local bit = require("bit")
@@ -666,9 +666,9 @@ function Fleet:reconcile(name, commit)
   local out_lines = {}
   for line in (front .. "\n"):gmatch("(.-)\n") do
     if not line:match("^last_reconciled%s*=") then
-      line = line:gsub('^(status%s*=%s*)"planned"', '%1"active"')
-      line = line:gsub('^(status%s*=%s*)"installing"', '%1"active"')
-      out_lines[#out_lines + 1] = line
+      local updated = line:gsub('^(status%s*=%s*)"planned"', '%1"active"')
+      updated = updated:gsub('^(status%s*=%s*)"installing"', '%1"active"')
+      out_lines[#out_lines + 1] = updated
     end
   end
   if #out_lines > 0 and out_lines[#out_lines] == "" then out_lines[#out_lines] = nil end

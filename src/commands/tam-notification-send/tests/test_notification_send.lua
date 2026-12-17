@@ -17,11 +17,11 @@ local function fixture(fn)
     end
     local here = C.checked({ "realpath", "../../../tests" }):gsub("\n+$", "")
     local modules = here .. "/lua/?.lua;" .. here .. "/vendor/?.lua;" .. here .. "/vendor/?/init.lua;"
-    local interpreter = assert(H.which(os.getenv("LUAJIT") or "luajit"))
+    local interpreter = assert(H.which(os.getenv("LUA") or "lua"))
     P.write(bin .. "/busctl", "#!" .. interpreter .. "\npackage.path = " .. ("%q"):format(modules)
       .. " .. package.path\n" .. [[
 local H = require("harness")
-H.write(assert(os.getenv("TEST_BUS_LOG")), H.json_encode({ unpack(arg) }))
+H.write(assert(os.getenv("TEST_BUS_LOG")), H.json_encode({ table.unpack(arg) }))
 print("u 42")
 os.exit(tonumber(os.getenv("TEST_BUS_STATUS")) or 0)
 ]])
@@ -31,9 +31,10 @@ os.exit(tonumber(os.getenv("TEST_BUS_STATUS")) or 0)
     end
     local f = { root = dir, log = log }
     function f.send(args, status)
-      return P.run({ command, unpack(args) }, { cwd = dir, clear_env = true, timeout = 10, env = {
+      return P.run({ command, table.unpack(args) }, { cwd = dir, clear_env = true, timeout = 10, env = {
         PATH = bin, HOME = dir .. "/home", XDG_RUNTIME_DIR = dir .. "/runtime",
         TEST_BUS_LOG = log, TEST_BUS_STATUS = status or "0",
+        LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5"),
       } })
     end
     function f.payload()
@@ -74,7 +75,7 @@ S.test("click argv stays literal and retains its argument boundaries", function(
     local argv = { "xdg-open", "file with spaces", "--", "line\nbreak",
       "$(touch NEVER)", "`touch NEVER`", "x; touch NEVER" }
     sent(f.send({ "-u", "critical", "-r", "7", "-t", "9000", "-g", "󰢌", "--image",
-      "/tmp/image with spaces.png", "Saved", "Body", "--exec", unpack(argv) }))
+      "/tmp/image with spaces.png", "Saved", "Body", "--exec", table.unpack(argv) }))
     local payload = f.payload()
     T.eq(payload.id, 7)
     T.eq(payload.expires, 9000)

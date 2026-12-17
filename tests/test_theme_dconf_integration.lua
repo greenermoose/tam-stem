@@ -37,7 +37,7 @@ T("actual gnome adapter and dconf restore", function()
   env.DBUS_STARTER_BUS_TYPE = nil
   env.GSETTINGS_SCHEMA_DIR = nil
   env.GIO_EXTRA_MODULES = nil
-  local r = H.run({ "dbus-run-session", "--", "luajit", "-E",
+  local r = H.run({ "dbus-run-session", "--", "lua", "-E",
     ROOT .. "/tests/lua/dconf_proof_worker.lua" }, { env = env, timeout = 45 })
   H.eq(r.code, 0, r.out .. r.err)
   H.contains(r.out, "isolated dconf and file recovery passed")

@@ -1,4 +1,4 @@
-LUAJIT ?= luajit
+LUA ?= lua
 
 PREFIX ?= /usr/local
 CC ?= cc
@@ -47,7 +47,7 @@ build/test_meter: tests/test_meter.c sensors.c stats.c report.c | build
 
 check: build/tam-meter build/test_meter
 	./build/test_meter
-	$(LUAJIT) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
+	$(LUA) ../../../tests/vendor/tam_test/run.lua tests/test_cli.lua
 
 install: build/tam-meter
 	install -Dm755 build/tam-meter $(DESTDIR)$(PREFIX)/bin/tam-meter

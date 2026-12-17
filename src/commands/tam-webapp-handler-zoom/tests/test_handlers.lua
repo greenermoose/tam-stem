@@ -10,18 +10,18 @@ local function staged(fn)
     local bin = prefix .. "/bin"
     local recorder = bin .. "/tam-launch-webapp"
     -- Resolve the current LuaJIT from the test interpreter, before narrowing PATH.
-    local luajit = H.which(os.getenv("LUAJIT") or "luajit")
-    T.ok(luajit, "LuaJIT path missing")
+    local lua = H.which(os.getenv("LUA") or "lua")
+    T.ok(lua, "LuaJIT path missing")
     local helper_dir = C.checked({ "realpath", "../../../tests/lua" }):gsub("\n+$", "")
     local vendor = C.checked({ "realpath", "../../../tests/vendor" }):gsub("\n+$", "")
     local source = ("%q"):format(helper_dir .. "/?.lua;" .. vendor .. "/?.lua;" .. vendor .. "/?/init.lua;")
-    P.write(recorder, "#!" .. luajit .. "\npackage.path = " .. source .. ' .. package.path\n'
-      .. 'print(require("harness").json_encode(arg and { unpack(arg) } or {}))\n')
+    P.write(recorder, "#!" .. lua .. "\npackage.path = " .. source .. ' .. package.path\n'
+      .. 'print(require("harness").json_encode(arg and { table.unpack(arg) } or {}))\n')
     C.checked({ "chmod", "755", recorder })
     C.checked({ "ln", "-s", assert(H.which("sed")), bin .. "/sed" })
     fn(function(...)
       return H.json_decode(C.checked({ bin .. "/tam-webapp-handler-zoom", ... },
-        { clear_env = true, env = { PATH = bin, LC_ALL = "C" }, timeout = 10 }))
+        { clear_env = true, env = { PATH = bin, LC_ALL = "C", LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5") }, timeout = 10 }))
     end, prefix)
   end)
 end
@@ -41,7 +41,7 @@ S.test("missing or unrecognized protocols use the home page", function()
   staged(function(launch)
     for _, args in ipairs({ {}, { "https://zoom.us/join?confno=123" }, { "zoommtg://zoom.us/join" },
       { "zoomus://zoom.us/join?confno=&pwd=secret" } }) do
-      T.eq(launch(unpack(args)), { base .. "home" })
+      T.eq(launch(table.unpack(args)), { base .. "home" })
     end
   end)
 end)

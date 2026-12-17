@@ -7,11 +7,11 @@ local CURRENT = "/usr/lib/tamlinux/current"
 local T = H.suite("test_product_install")
 
 local function install(prefix, stage, version, name)
-  local luajit = os.getenv("LUAJIT") or "luajit"
-  return H.run({ luajit, "-E", ROOT .. "/src/desktop/install-stem.lua",
+  local lua = os.getenv("LUA") or "lua"
+  return H.run({ lua, "-E", ROOT .. "/src/desktop/install-stem.lua",
     "--prefix", prefix, "--destdir", stage, "--cultivar-version", version,
     "--cultivar-name", name }, { cwd = "/", timeout = 120,
-    env = { LUAJIT = luajit } })
+    env = { LUA = lua } })
 end
 
 local function payload_install(tmp)

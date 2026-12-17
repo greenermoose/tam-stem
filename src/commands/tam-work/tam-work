@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Local advisory claims for existing checkouts and canonical repository scopes.
 
 local bit = require("bit")
@@ -129,7 +129,7 @@ function M.with_lock(registry, fn)
   posix.with_flock(posix.join(registry, ".lock"), function()
     results = { fn() }
   end)
-  return unpack(results)
+  return table.unpack(results)
 end
 
 function M.records(registry)

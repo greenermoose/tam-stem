@@ -46,7 +46,7 @@ end
 local function run(dir, with_stage)
   local env = { PATH = COLOR_DIR .. ":" .. (os.getenv("PATH") or "/usr/bin:/bin"),
     TAMLINUX_ASSETS_DIR = dir .. "/assets", XDG_CONFIG_HOME = dir .. "/config",
-    HOME = dir .. "/home" }
+    HOME = dir .. "/home", LUA_CPATH_5_5 = os.getenv("LUA_CPATH_5_5") }
   if with_stage ~= false then env.TAMLINUX_THEME_STAGE = dir .. "/stage" end
   return P.run({ SCRIPT }, { env = env, clear_env = true, timeout = 20 })
 end

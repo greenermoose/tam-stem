@@ -1,5 +1,14 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Register and verify the two delivered agent skills; preserve personal entries.
+
+do
+  local src = debug.getinfo(1, "S").source:match("^@(.*)$") or ""
+  local dir = src:match("^(.*)/[^/]+$") or "."
+  local home = os.getenv("HOME") or ""
+  package.cpath = (src:find("/src/desktop/", 1, true) and (dir .. "/../../../../tam-moon/build/lua55/?.so;") or "")
+    .. (home ~= "" and (home .. "/.local/lib/lua/5.5/?.so;") or "")
+    .. "/usr/lib/lua/5.5/?.so"
+end
 
 local ffi = require("ffi")
 

@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Resolve a browser desktop entry to JSON argv without executing it.
 
 local bit = require("bit")

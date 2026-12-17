@@ -31,7 +31,7 @@ local function setup()
 end
 
 local function run_apply(args, ok)
-  local argv = { "/usr/bin/luajit", "-E", APPLY }
+  local argv = { "/usr/bin/lua", "-E", APPLY }
   for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
   local r = H.run(argv, { env = { HOME = S.home, PATH = "/usr/bin" }, timeout = 60 })
   if ok == false then return r end
@@ -107,7 +107,7 @@ T("remove keeps later edits and refuses edited blocks", function()
   H.eq(run_apply({ "--remove" })["bashrc"], "nothing to remove")
 
   run_apply()
-  H.write(S.bashrc, H.read(S.bashrc):gsub("~/.config/bash/tamlinux/rc %]%]", "~/other %]%]", 1))
+  H.write(S.bashrc, H.read(S.bashrc):gsub("~/.config/bash/tamlinux/rc %]%]", "~/other ]]", 1))
   local before = H.read(S.bashrc)
   H.eq(run_apply({ "--remove" }, false).code, 2)
   H.eq(H.read(S.bashrc), before)

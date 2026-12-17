@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Finite user-settings checkpoints; preserve later writes before restoring.
 --
 -- Stop settings writers before preserve/restore. Links are saved without following

@@ -1,4 +1,4 @@
-#!/usr/bin/env luajit
+#!/usr/bin/env lua
 -- Owned theme, background, font and branding writers. No inherited fallback.
 --
 -- Generated themes are published only after validation. Private journals preserve

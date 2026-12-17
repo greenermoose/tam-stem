@@ -49,7 +49,7 @@ end
 
 function F:call(action, args, opts)
   opts = opts or {}
-  local argv = { "luajit", F.ENGINE, action }
+  local argv = { os.getenv("LUA") or (arg and arg[-1]) or "lua", F.ENGINE, action }
   for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
   local env = H.full_env(self.env)
   if opts.env then for k, v in pairs(opts.env) do env[k] = v end end

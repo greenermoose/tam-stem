@@ -132,7 +132,7 @@ function M.prepare_lua(repo, parent)
   end
 end
 
-local function discover(clone, luajit)
+local function discover(clone, lua_bin)
   local units = {}
   local function add(kind, name, path, argv)
     units[#units + 1] = { kind = kind, name = name, path = path, argv = argv }
@@ -144,14 +144,14 @@ local function discover(clone, luajit)
   end
   for _, path in ipairs(paths(clone .. "/tests", "-maxdepth", "1", "-name", "test_*.lua")) do
     local name = path:match("/([^/]+)%.lua$")
-    add("desktop", name, clone, { luajit, "tests/run.lua", "tests/" .. name .. ".lua" })
+    add("desktop", name, clone, { lua_bin, "tests/run.lua", "tests/" .. name .. ".lua" })
   end
   for _, name in ipairs({ "check-panels", "check-theme" }) do
     if H.isfile(clone .. "/tests/" .. name) then add("check", name, clone, { "tests/" .. name }) end
   end
   for _, path in ipairs(paths(clone .. "/src/commands", "-mindepth", "2", "-maxdepth", "2", "-name", "Makefile")) do
     local folder = path:match("^(.*)/Makefile$")
-    add("command", folder:match("/([^/]+)$"), folder, { "make", "check" })
+    add("command", folder:match("/([^/]+)$"), folder, { "make", "check", "LUA=" .. lua_bin })
   end
   return units
 end
@@ -310,7 +310,9 @@ function M.main(repo, args)
       env.LIBTAM_PREFIX = prefix
       env.PKG_CONFIG_PATH = prefix .. "/lib/pkgconfig" .. (env.PKG_CONFIG_PATH and ":" .. env.PKG_CONFIG_PATH or "")
     end
-    return { full, execute(discover(clone, env.LUAJIT or "luajit"), env, opts.jobs) }
+    local lua_bin = env.LUA or (arg and arg[-1]) or "lua"
+    env.LUA = lua_bin
+    return { full, execute(discover(clone, lua_bin), env, opts.jobs) }
   end)
   local revision, results = checkout[1], checkout[2]
   local ours, elsewhere = core_dumps(epoch)
