@@ -1,0 +1,30 @@
+W42 TAM-IDOL 1.8.1 STANDARD
+
+Date: 2026-12-18
+AI harness: Antigravity 1.6.0
+AI model: Gemini 4 Neon
+Continues: W41
+
+GUIDANCE
+
+  Bring tam-stem up to the tam-idol 1.8.1 standard on branch dev
+  without bumping program VERSION.
+
+DONE
+
+  - Copied tools/make-timer.lua from tam-idol (chmod +x) and wired
+    Makefile to the tam-idol 1.8.0 Make script standard (LUA ?= lua,
+    TIMING ?= 1, export TIMING, RUN_SESSION, RUN_STAGE with + on
+    session calls) covering all, test, install, install-product,
+    install-commands, install-data, uninstall, clean, check-install,
+    and check-tools.
+  - Updated README to cite tam-idol 1.8.1.
+  - Updated work/WHATNOW.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Continues on branch dev as noted in work/WHATNOW.

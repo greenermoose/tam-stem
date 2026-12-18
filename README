@@ -9,7 +9,7 @@ start script, menus, fred.* plugin helpers, the capture portal, the
 session's user units, and every command that needs a running tam-pane
 session. Both install into the same prefix.
 
-Follows the tam-idol 1.5.1 standard.
+Follows the tam-idol 1.8.1 standard.
 
 
 BUILDING AND INSTALLING

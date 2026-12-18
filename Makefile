@@ -2,48 +2,81 @@ LUA ?= lua
 PREFIX ?= $(HOME)/.local
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=
+TIMING ?= 1
+export TIMING
+
+MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
+RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
+RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
 
 INSTALL_COMMANDS := $(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile))
 
 NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-vt-screenshot
 
-.PHONY: all test clean install uninstall install-product install-commands install-data uninstall check-install check-tools $(NATIVE_COMMANDS)
+.PHONY: all _all test _test clean _clean install _install uninstall _uninstall \
+	install-product install-commands _install-commands install-data _install-data \
+	check-install _check-install check-tools _check-tools $(NATIVE_COMMANDS)
 
-all: $(NATIVE_COMMANDS)
+all:
+	+@$(RUN_SESSION) "tam-stem: all" $(MAKE) --no-print-directory _all
+
+_all:
+	@$(RUN_STAGE) "Build native commands" $(MAKE) --no-print-directory $(NATIVE_COMMANDS)
 
 $(NATIVE_COMMANDS):
 	$(MAKE) -C src/commands/$@ all PREFIX=$(PREFIX)
 
 clean:
-	@set -e; for cmd in $(NATIVE_COMMANDS); do \
-		$(MAKE) -C src/commands/$$cmd clean; \
-	done
+	+@$(RUN_SESSION) "tam-stem: clean" $(MAKE) --no-print-directory _clean
 
-install-commands: all
-	@set -e; for dir in $(INSTALL_COMMANDS); do \
-		$(MAKE) -C "$$dir" install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"; \
-	done
+_clean:
+	@$(RUN_STAGE) "Clean native commands" sh -c 'set -e; for cmd in "$$@"; do $(MAKE) -C "src/commands/$$cmd" clean; done' _ $(NATIVE_COMMANDS)
+
+install-commands:
+	+@$(RUN_SESSION) "tam-stem: install-commands" $(MAKE) --no-print-directory _install-commands
+
+_install-commands: _all
+	@$(RUN_STAGE) "Install commands" sh -c 'set -e; for dir in "$$@"; do $(MAKE) -C "$$dir" install PREFIX="$(PREFIX)" DESTDIR="$(DESTDIR)"; done' _ $(INSTALL_COMMANDS)
 
 install-data:
-	LUA="$(LUA)" $(LUA) -E src/desktop/install-stem.lua --prefix "$(PREFIX)" --destdir "$(DESTDIR)" \
+	+@$(RUN_SESSION) "tam-stem: install-data" $(MAKE) --no-print-directory _install-data
+
+_install-data:
+	@$(RUN_STAGE) "Install desktop data" env LUA="$(LUA)" $(LUA) -E src/desktop/install-stem.lua --prefix "$(PREFIX)" --destdir "$(DESTDIR)" \
 		$(if $(CULTIVAR_VERSION),--cultivar-version "$(CULTIVAR_VERSION)") \
 		$(if $(CULTIVAR_NAME),--cultivar-name "$(CULTIVAR_NAME)")
 
-install: install-commands install-data
+install:
+	+@$(RUN_SESSION) "tam-stem: install" $(MAKE) --no-print-directory _install
 
-install-product: install
+_install: _install-commands _install-data
+
+install-product:
+	+@$(RUN_SESSION) "tam-stem: install-product" $(MAKE) --no-print-directory _install
 
 uninstall:
-	@printf '%s\n' 'tam-stem has no standalone uninstall. Grow manages recorded scion removal.' >&2
-	@exit 1
+	+@$(RUN_SESSION) "tam-stem: uninstall" $(MAKE) --no-print-directory _uninstall
 
-check-tools: tam-file-select tam-journal
-	$(MAKE) -C src/commands/tam-journal check LUA="$(LUA)"
-	TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select $(LUA) tests/run.lua tests/tools/test_file_select.lua
-	TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUA) tests/run.lua tests/tools/test_man.lua
+_uninstall:
+	@$(RUN_STAGE) "Uninstall" sh -c 'printf "%s\n" "tam-stem has no standalone uninstall. Grow manages recorded scion removal." >&2; exit 1'
+
+check-tools:
+	+@$(RUN_SESSION) "tam-stem: check-tools" $(MAKE) --no-print-directory _check-tools
+
+_check-tools:
+	@$(RUN_STAGE) "Build tool binaries" $(MAKE) --no-print-directory tam-file-select tam-journal
+	@$(RUN_STAGE) "tam-journal checks" $(MAKE) -C src/commands/tam-journal check LUA="$(LUA)"
+	@$(RUN_STAGE) "tam-file-select tests" env TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select $(LUA) tests/run.lua tests/tools/test_file_select.lua
+	@$(RUN_STAGE) "Man page tests" env TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUA) tests/run.lua tests/tools/test_man.lua
 
 check-install:
-	LUA="$(LUA)" $(LUA) tests/run.lua tests/test_product_install.lua
+	+@$(RUN_SESSION) "tam-stem: check-install" $(MAKE) --no-print-directory _check-install
 
-test: check-tools check-install
-	LUA="$(LUA)" $(LUA) ./tests/check-all
+_check-install:
+	@$(RUN_STAGE) "Product install tests" env LUA="$(LUA)" $(LUA) tests/run.lua tests/test_product_install.lua
+
+test:
+	+@$(RUN_SESSION) "tam-stem: test" $(MAKE) --no-print-directory _test
+
+_test: _check-tools _check-install
+	@$(RUN_STAGE) "Full stem test suite (check-all)" env LUA="$(LUA)" $(LUA) ./tests/check-all
