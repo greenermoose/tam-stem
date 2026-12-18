@@ -1,5 +1,7 @@
 WHATNOW
 
+Updated: 2026-12-18, with W43
+
 STATE
 
   W42. Adopted the tam-idol 1.8.1 standard: copied tools/make-timer.lua
@@ -22,10 +24,9 @@ STATE
   Product and user defaults passed. Native defaults passed from Git with
   standard permissions. This checkout has group-writable defaults.
 
-  Bear Swamp (Tamlinux 0.8.0) preparation has started while Northern Torch
-  closes at 0.7.27. src/desktop/install-stem.lua and tests/test_product_install.lua
-  now carry the D294 cultivar table (0.8 Bear Swamp, 0.9 Newport Beauty,
-  1.2 Deborah Waxman, 1.3 Stubby).
+  Tamlinux 0.8.5 is in Run with tam-stem 0.3.6. Tamlinux 0.8.6 is
+  in Test with tam-stem 0.3.7 and libtam 0.30.3. All 199 checks passed
+  with the installed Lua 5.5 modules. Northern Torch 0.7.27 is released.
 
   The native Fontconfig test uses a private set of selected fonts.
   See W37.
@@ -141,11 +142,10 @@ STATE
   0.2.4 leaves recorded scion removal to Grow and gets the stock dock
   layout from tam-twig.
 
-  The tests use LuaJIT. W12 removes the retired Hyprland logging test
+  W12 removes the retired Hyprland logging test
   and fixes the browser-policy fixture used for the restore check.
 
 NEXT
 
-  1. Verify this revision with the locked libtam development files for
-     Tamlinux 0.7.15.
-  2. Keep wlroots active until the later compositor P6 milestones pass.
+  Check any issues reported during normal use of 0.8.6 against the
+  pinned components. The compositor no longer requires wlroots.
