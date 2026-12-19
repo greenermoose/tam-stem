@@ -29,7 +29,7 @@ T("selected identity and generic fallback", function()
   for i = 1, #r.out do
     H.ok(r.out:byte(i) < 128, "non-ascii output")
   end
-  H.contains(r.out, "After login, type hi then press Return (or Enter).")
+  H.contains(r.out, "Log in with your user name and password.")
   r = render({ "--cultivar", "Blue Sparkler" })
   H.ne(r.code, 0)
 end)

@@ -53,6 +53,6 @@ io.write([[
      Kernel:    \r
      Console:   \l
 
-     After login, type hi then press Return (or Enter).
+     Log in with your user name and password.
 
 ]])

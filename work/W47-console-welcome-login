@@ -1,0 +1,25 @@
+W47 ASK FOR A LOGIN IN THE CONSOLE WELCOME
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Think about how the before login and after login messages
+  should look for a first-time user and for the second login on a
+  Tamlinux system." Fred approved the proposed wording.
+
+DONE
+
+  - 0.3.12: the last line of the welcome before login asks for a user
+    name and password. The hint to type hi moved to the greeting after
+    login in tam-bud 0.91.8.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - None.
