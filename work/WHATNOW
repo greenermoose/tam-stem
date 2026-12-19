@@ -4,8 +4,9 @@ Updated: 2026-12-19, with W47
 
 STATE
 
-  0.3.12 in Develop (W47): the console welcome asks for a user name and
-  password. The hint to type hi now follows login, from tam-bud 0.91.8.
+  0.3.12 in Tamlinux 0.8.8 (Test; W47): the console welcome asks for a
+  user name and password. The hint to type hi now follows login, from
+  tam-bud 0.91.8. Tamlinux 0.8.7 (Run) carries 0.3.7.
 
   0.3.11 in Develop (W46): restart and shut down use elogind on OpenRC.
 
