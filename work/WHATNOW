@@ -1,8 +1,10 @@
 WHATNOW
 
-Updated: 2026-12-19, with W44
+Updated: 2026-12-19, with W45
 
 STATE
+
+  0.3.10 in Develop (W45): the browser launches without systemd.
 
   0.3.9 in Develop (W44): tam-desktop supports an OpenRC console with an
   elogind seat. It passed on a MacBookPro9,2 running Alpine.

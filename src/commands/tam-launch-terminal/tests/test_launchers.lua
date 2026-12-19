@@ -438,7 +438,7 @@ suite.test("shortcut keeps valid login shell when tam-clam not in etc shells", f
     H.write(f.shells, "/bin/sh\n/usr/bin/bash\n")
     for _, case in ipairs({
       { "/usr/bin/bash", "/usr/bin/bash" },
-      { "/home/fred/.local/bin/tam-clam", "/usr/bin/bash" },
+      { "/home/fred/.local/bin/tam-clam", "/bin/bash" },
     }) do
       H.unlink(f.log)
       local r = f.run("tam-launch-terminal", { "--tam-last" }, {

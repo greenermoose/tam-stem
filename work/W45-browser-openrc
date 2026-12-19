@@ -1,0 +1,30 @@
+W45 LAUNCH THE BROWSER WITHOUT SYSTEMD
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Can't launch chromium."
+
+DONE
+
+  - 0.3.10: tam-launch-browser starts the browser detached with setsid
+    in an OpenRC session. It called systemd-run, which Alpine lacks.
+    It opened a Chromium window on a MacBookPro9,2 running Alpine.
+  - The terminal launcher's test expects /bin/bash as the fallback
+    shell. W44 changed that fallback and left the test failing, so its
+    claim that make test passed did not hold for the final 0.3.9.
+  - make test passes on Arch.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Headless Chromium 159.0.8154.58-r0 aborts on Alpine 3.25.1: musl's
+    pwrite issues pwritev2, which the GPU sandbox kills. Windows on the
+    Intel GPU are not affected.
+  - Restart, shutdown, audio restart and share still call systemd tools.

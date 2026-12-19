@@ -291,6 +291,27 @@ suite.test("browser private preserves urls and literal arguments", function()
   end)
 end)
 
+suite.test("openrc session launches without systemd-run", function()
+  with_fixture(function(f)
+    local url = "https://example.org/?q=$(touch NEVER) a"
+    local r = f.run("tam-launch-browser", { url }, { TAM_SESSION_INIT = "openrc" })
+    T.eq(r.code, 0, r.stderr)
+    -- The browser is detached, so wait for its own record, within a bound.
+    local cs = f.calls("chromium")
+    for _ = 1, 250 do
+      if #cs == 2 then break end
+      P.run({ "sleep", "0.02" })
+      cs = f.calls("chromium")
+    end
+    T.eq(#cs, 2)
+    T.eq(cs[2].args, { "--profile-directory=Default Profile", url })
+    T.eq(f.calls("systemd-run"), {})
+    T.ok(not H.exists(f.home .. "/NEVER"))
+    H.write(f.data .. "/applications/chromium.desktop", "[Desktop Entry]\nType=Application\nName=Gone\nExec=absent-browser\n")
+    T.ok(f.run("tam-launch-browser", {}, { TAM_SESSION_INIT = "openrc" }).code ~= 0)
+  end)
+end)
+
 suite.test("firefox private and https handler fallback", function()
   with_fixture(function(f)
     f.desktop("firefox.desktop", "firefox %U")
