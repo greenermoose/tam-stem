@@ -1,8 +1,10 @@
 WHATNOW
 
-Updated: 2026-12-19, with W45
+Updated: 2026-12-19, with W46
 
 STATE
+
+  0.3.11 in Develop (W46): restart and shut down use elogind on OpenRC.
 
   0.3.10 in Develop (W45): the browser launches without systemd.
 

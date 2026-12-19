@@ -1,0 +1,29 @@
+W46 RESTART AND SHUT DOWN WITHOUT SYSTEMD
+
+Date: 2026-12-19
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Yes, fix Restart and Shut Down for Alpine"
+
+DONE
+
+  - 0.3.11: in an OpenRC session tam-system-reboot and
+    tam-system-shutdown detach, close the windows, then ask elogind
+    through loginctl. A refusal shows a message. The systemd path is
+    unchanged.
+  - A new test covers both commands and both paths with stand-ins for
+    every power command.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Not yet tried: a real restart or shutdown on Alpine.
+  - If another user is logged in on a console, elogind's policy asks for
+    an administrator password.
+  - Suspend, audio restart and share still call systemd tools.

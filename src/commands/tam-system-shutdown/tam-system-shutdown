@@ -27,6 +27,22 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
+if [[ ${TAM_SESSION_INIT:-} == openrc ]]; then
+  # OpenRC has no user manager. Detach, so that closing the terminal that
+  # ran this cannot end it, then ask elogind once the windows have closed.
+  if [[ ${1:-} != --detached ]]; then
+    trap '' HUP
+    setsid "$0" --detached </dev/null >/dev/null 2>&1 &
+    exit 0
+  fi
+  tam-osd -i shutdown -m "Shutting down" -d 5000
+  tam-window-close-all
+  sleep 1 # Allow apps like Chrome to shutdown correctly
+  loginctl poweroff --no-wall && exit 0
+  tam-osd -i shutdown -m "Could not shut down" -d 5000
+  exit 1
+fi
+
 # Schedule the shutdown in the user manager so closing the terminal's systemd
 # scope cannot terminate it before it runs.
 systemd-run --user --collect --quiet --on-active="2s" --timer-property=AccuracySec=100ms systemctl poweroff --no-wall || exit 1
