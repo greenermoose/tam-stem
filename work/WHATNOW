@@ -27,9 +27,9 @@ STATE
   Product and user defaults passed. Native defaults passed from Git with
   standard permissions. This checkout has group-writable defaults.
 
-  Tamlinux 0.8.5 is in Run with tam-stem 0.3.6. Tamlinux 0.8.6 is
-  in Test with tam-stem 0.3.7 and libtam 0.30.3. All 199 checks passed
-  with the installed Lua 5.5 modules. Northern Torch 0.7.27 is released.
+  Tamlinux 0.8.7 is in Run with tam-stem 0.3.7 and libtam 0.30.3. All
+  199 checks passed with the installed Lua 5.5 modules. Northern Torch
+  0.7.27 is released.
 
   The native Fontconfig test uses a private set of selected fonts.
   See W37.
@@ -150,5 +150,5 @@ STATE
 
 NEXT
 
-  Check any issues reported during normal use of 0.8.6 against the
+  Check any issues reported during normal use of 0.8.7 against the
   pinned components. The compositor no longer requires wlroots.
