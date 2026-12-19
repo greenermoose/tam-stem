@@ -54,7 +54,7 @@ resolve_env_shell() {
   elif shell_listed "${SHELL:-}"; then
     printf '%s\n' "$SHELL"
   else
-    printf '/usr/bin/bash\n'
+    printf '/bin/bash\n'
   fi
 }
 

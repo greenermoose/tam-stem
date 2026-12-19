@@ -87,16 +87,16 @@ local function install(options)
 
     local function tree(src, dst)
         local target = root .. "/" .. dst
-        run("/usr/bin/mkdir", "-p", "--", target)
-        local pack = command("/usr/bin/tar", "--hard-dereference",
+        run("/bin/mkdir", "-p", "--", target)
+        local pack = command("/bin/tar", "--hard-dereference",
             "-C", source .. "/" .. src, "-cf", "-", ".")
-        local unpack = command("/usr/bin/tar", "--no-same-owner", "--same-permissions", "-C", target, "-xf", "-")
-        run("/usr/bin/env", "-i", "/usr/bin/bash", "--noprofile", "--norc", "-o", "pipefail", "-c", pack .. " | " .. unpack)
+        local unpack = command("/bin/tar", "--no-same-owner", "--same-permissions", "-C", target, "-xf", "-")
+        run("/usr/bin/env", "-i", "/bin/bash", "--noprofile", "--norc", "-o", "pipefail", "-c", pack .. " | " .. unpack)
     end
 
     local function file(src, dst, mode)
         local target = root .. "/" .. dst
-        run("/usr/bin/mkdir", "-p", "--", assert(target:match("^(.*)/[^/]+$")))
+        run("/bin/mkdir", "-p", "--", assert(target:match("^(.*)/[^/]+$")))
         run("/usr/bin/install", "-m", mode or "0644", "--", source .. "/" .. src, target)
     end
 
@@ -145,9 +145,10 @@ local function install(options)
         local templates = source .. "/src/desktop/systemd/" .. scope
         if os.execute(command("/usr/bin/test", "-d", templates)) == true then
             local units = root .. "/share/systemd/" .. scope
-            run("/usr/bin/mkdir", "-p", "--", units)
-            local listing = capture("/usr/bin/find", "-L", templates, "-maxdepth", "1", "-type", "f", "-printf", "%f\\0")
-            for name in listing:gmatch("([^%z]+)%z") do
+            run("/bin/mkdir", "-p", "--", units)
+            local listing = capture("/usr/bin/find", "-L", templates, "-maxdepth", "1", "-type", "f", "-print0")
+            for path in listing:gmatch("([^%z]+)%z") do
+                local name = path:match("[^/]+$")
                 local unit = read(templates .. "/" .. name):gsub("@PREFIX@", function() return prefix end)
                 write(units .. "/" .. name, unit)
             end

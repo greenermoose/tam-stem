@@ -17,6 +17,10 @@ DONE
   - native-preview.c calls close_range through syscall, which musl
     does not wrap.
   - make test passes on Arch. tam-stem builds on Alpine 3.25.1.
+  - 0.3.9: the installer uses /bin/mkdir, /bin/tar and /bin/bash, and
+    find -print0 in place of the GNU-only -printf. Alpine keeps /bin
+    separate from /usr/bin. make test passes on Arch and tam grow build
+    stages tam-stem on Alpine.
 
 FAILED
 
