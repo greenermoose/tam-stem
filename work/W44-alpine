@@ -1,0 +1,28 @@
+W44 START THE DESKTOP FROM AN OPENRC CONSOLE
+
+Date: 2026-12-19
+AI harness: Codex 0.179.0, then Claude Code 2.1.353
+AI model: gpt-6.3-astra, then claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Approved. Proceed."
+  Fred: "codex ran out of tokens. Review its latest session, take over
+  its work claim, and continue working on Tamlinux 0.8.8."
+
+DONE
+
+  - 0.3.8: console.lua detects OpenRC, skips systemd user units and
+    still requires an active local seat from loginctl.
+  - native-preview.c calls close_range through syscall, which musl
+    does not wrap.
+  - make test passes on Arch. tam-stem builds on Alpine 3.25.1.
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Prove a local text login on Alpine. It needs a PAM login program
+    that opens an elogind session; BusyBox login does not.

@@ -20,6 +20,7 @@
 #include <sys/signalfd.h>
 #include <sys/socket.h>
 #include <sys/stat.h>
+#include <sys/syscall.h>
 #include <sys/timerfd.h>
 #include <sys/un.h>
 #include <sys/wait.h>
@@ -52,9 +53,9 @@ static void close_inherited(int a, int b)
 {
     unsigned first = a < b ? (unsigned)a : (unsigned)b;
     unsigned last = a < b ? (unsigned)b : (unsigned)a;
-    if (first > 3) close_range(3, first - 1, 0);
-    if (last > first + 1) close_range(first + 1, last - 1, 0);
-    close_range(last + 1, UINT_MAX, 0);
+    if (first > 3) syscall(SYS_close_range, 3, first - 1, 0);
+    if (last > first + 1) syscall(SYS_close_range, first + 1, last - 1, 0);
+    syscall(SYS_close_range, last + 1, UINT_MAX, 0);
 }
 
 struct access {

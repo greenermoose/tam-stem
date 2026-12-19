@@ -236,6 +236,11 @@ function M.resolve_endpoint(base, args, search_path)
   return found or (base .. "/" .. name)
 end
 
+-- elogind supplies loginctl and the seat. OpenRC has no systemd user manager.
+function M.openrc()
+  return posix.is_file("/sbin/openrc") and not posix.is_dir("/run/systemd/system")
+end
+
 local function units_active(units)
   if not json.is_array(units) then
     error("invalid graphical session status", 0)
@@ -275,11 +280,14 @@ function M.session_environment(tty, uid, foreground, command, compositor_probe)
       or not session.Id or session.Id == "" then
     error("a local, active text login on this console is required", 0)
   end
-  local raw_units = command(
-    "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
-    "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*")
-  local units = json.decode(raw_units)
-  if units_active(units) or compositor_probe(uid) then
+  local busy = false
+  if not M.openrc() then
+    local raw_units = command(
+      "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
+      "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*")
+    busy = units_active(json.decode(raw_units))
+  end
+  if busy or compositor_probe(uid) then
     error("a graphical session is active or still stopping; use its console or wait for it to exit", 0)
   end
   return {
@@ -291,6 +299,7 @@ function M.session_environment(tty, uid, foreground, command, compositor_probe)
 end
 
 function M.desktop_busy()
+  if M.openrc() then return M.compositor_running() end
   local raw = M.query(
     "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
     "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*")
@@ -351,11 +360,13 @@ function M.guarded_session(endpoint, env, probe)
 
     if interrupted then
       pcall(function() child:terminate() end)
-      local stop_ok, stop_res = pcall(M.hooks.run,
-        { "/usr/bin/systemctl", "--user", "stop", "tam-pane-session.target", "tam-pane-session.scope" },
-        { timeout = 10 })
-      if not stop_ok or (type(stop_res) == "table" and stop_res.code ~= 0) then
-        io.stderr:write("tam-desktop: shutdown request failed\n")
+      if not M.openrc() then
+        local stop_ok, stop_res = pcall(M.hooks.run,
+          { "/usr/bin/systemctl", "--user", "stop", "tam-pane-session.target", "tam-pane-session.scope" },
+          { timeout = 10 })
+        if not stop_ok or (type(stop_res) == "table" and stop_res.code ~= 0) then
+          io.stderr:write("tam-desktop: shutdown request failed\n")
+        end
       end
       child:wait()
     end

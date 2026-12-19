@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-18, with W43
+Updated: 2026-12-19, with W44
 
 STATE
+
+  0.3.8 in Develop (W44): tam-desktop supports an OpenRC console with an
+  elogind seat. A physical Alpine login remains to be tested.
 
   W42. Adopted the tam-idol 1.8.1 standard: copied tools/make-timer.lua
   from tam-idol and wired Makefile to the 1.8.0 Make script standard

@@ -61,6 +61,18 @@ local function check(args)
   return { ok = false, message = tostring(res) }
 end
 
+T("OpenRC checks the active elogind seat and existing compositors", function()
+  local previous = console.openrc
+  console.openrc = function() return true end
+  local active = check({ units = "unexpected systemctl" })
+  local remote = check({ session = session({ Remote = "yes" }) })
+  local busy = check({ compositor_running = true })
+  console.openrc = previous
+  H.eq(active.ok, true)
+  H.eq(remote.ok, false)
+  H.eq(busy.ok, false)
+end)
+
 T("foreground text login supplies actual identity", function()
   local r = check()
   H.eq(r.ok, true, r.message)
