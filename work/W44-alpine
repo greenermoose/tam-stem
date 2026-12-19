@@ -28,5 +28,5 @@ FAILED
 
 HANDOFF
 
-  - Prove a local text login on Alpine. It needs a PAM login program
-    that opens an elogind session; BusyBox login does not.
+  - tam-desktop started from a real Alpine console login. That needs
+    util-linux-login, because BusyBox login opens no elogind session.
