@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-19, with W47
+Updated: 2026-12-19, with W48
 
 STATE
+
+  W48 on dev. Describe command and configuration ownership for keyboard
+  input. See arch/keyboard-input.md.
 
   0.3.12 in Tamlinux 0.8.8 (Test; W47): the console welcome asks for a
   user name and password. The hint to type hi now follows login, from

@@ -1,0 +1,24 @@
+W48 DESCRIBE COMMAND AND CONFIGURATION OWNERSHIP FOR KEYBOARD INPUT
+
+Date: 2026-12-19
+AI harness: codex 0.179.0
+AI model: gpt-6.3-astra
+
+GUIDANCE
+
+  Fred: "Write up your thoughts and save them in an appropriate place in
+  each affected repo."
+  Fred: "Where would the best place be to centralize the rules?"
+
+DONE
+
+  Documented where input preferences belong and how commands consume text.
+  Recorded keyboard ownership in arch/keyboard-input.md.
+
+FAILED
+
+  No runtime changes. Shared matcher migration remains a proposal.
+
+HANDOFF
+
+  Keep interactive composition in the engine or local editor.
