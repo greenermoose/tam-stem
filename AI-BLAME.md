@@ -17,3 +17,6 @@ Codex 0.173.0 with gpt-6.2-sol assisted with the
 [LuaJIT test migration](work/W15-luajit-tests).
 
 Codex 0.177.3 with gpt-6.2-sol assisted with the [test fixture fix](work/W37-isolate-font-test).
+
+Claude Code 2.1.353 with claude-opus-5-5 routed commands in a
+[runit session](work/W49-runit-session) (0.3.13).

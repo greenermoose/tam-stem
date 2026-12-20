@@ -178,11 +178,26 @@ local function with_fixture(fn)
 
     desktop("chromium.desktop", 'chromium --profile-directory="Default Profile" %U')
 
-    local function run_cmd(name, args, extra_env)
+    -- records: a detached launch must be recorded before this returns, because
+    -- the runner then ends the process group. Wait, within a bound, for that
+    -- many chromium calls.
+    local WAIT = [=[
+want=$1; shift
+"$@"; code=$?
+for ((i = 0; i < 250; i++)); do
+  (($(grep -c '"name": *"chromium"' "$TEST_LOG") >= want)) && exit "$code"
+  /bin/sleep 0.02
+done
+exit 99
+]=]
+    local function run_cmd(name, args, extra_env, records)
       local env = {}
       for k, v in pairs(base_env) do env[k] = v end
       for k, v in pairs(extra_env or {}) do env[k] = v end
       local argv = { prefix .. "/bin/" .. name }
+      if records then
+        argv = { "/bin/bash", "-c", WAIT, "wait", tostring(records), argv[1] }
+      end
       for _, a in ipairs(args or {}) do argv[#argv + 1] = a end
       return P.run(argv, { cwd = home, env = env, clear_env = true, timeout = 10 })
     end
@@ -291,26 +306,22 @@ suite.test("browser private preserves urls and literal arguments", function()
   end)
 end)
 
-suite.test("openrc session launches without systemd-run", function()
+for _, init in ipairs({ "openrc", "runit" }) do
+suite.test(init .. " session launches without systemd-run", function()
   with_fixture(function(f)
     local url = "https://example.org/?q=$(touch NEVER) a"
-    local r = f.run("tam-launch-browser", { url }, { TAM_SESSION_INIT = "openrc" })
+    local r = f.run("tam-launch-browser", { url }, { TAM_SESSION_INIT = init }, 2)
     T.eq(r.code, 0, r.stderr)
-    -- The browser is detached, so wait for its own record, within a bound.
     local cs = f.calls("chromium")
-    for _ = 1, 250 do
-      if #cs == 2 then break end
-      P.run({ "sleep", "0.02" })
-      cs = f.calls("chromium")
-    end
     T.eq(#cs, 2)
     T.eq(cs[2].args, { "--profile-directory=Default Profile", url })
     T.eq(f.calls("systemd-run"), {})
     T.ok(not H.exists(f.home .. "/NEVER"))
     H.write(f.data .. "/applications/chromium.desktop", "[Desktop Entry]\nType=Application\nName=Gone\nExec=absent-browser\n")
-    T.ok(f.run("tam-launch-browser", {}, { TAM_SESSION_INIT = "openrc" }).code ~= 0)
+    T.ok(f.run("tam-launch-browser", {}, { TAM_SESSION_INIT = init }).code ~= 0)
   end)
 end)
+end
 
 suite.test("firefox private and https handler fallback", function()
   with_fixture(function(f)

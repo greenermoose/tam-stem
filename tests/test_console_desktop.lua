@@ -61,17 +61,19 @@ local function check(args)
   return { ok = false, message = tostring(res) }
 end
 
-T("OpenRC checks the active elogind seat and existing compositors", function()
-  local previous = console.openrc
-  console.openrc = function() return true end
+for _, init in ipairs({ "openrc", "runit" }) do
+T(init .. " checks the active elogind seat and existing compositors", function()
+  local previous = console.direct_init
+  console.direct_init = function() return init end
   local active = check({ units = "unexpected systemctl" })
   local remote = check({ session = session({ Remote = "yes" }) })
   local busy = check({ compositor_running = true })
-  console.openrc = previous
+  console.direct_init = previous
   H.eq(active.ok, true)
   H.eq(remote.ok, false)
   H.eq(busy.ok, false)
 end)
+end
 
 T("foreground text login supplies actual identity", function()
   local r = check()

@@ -236,9 +236,15 @@ function M.resolve_endpoint(base, args, search_path)
   return found or (base .. "/" .. name)
 end
 
--- elogind supplies loginctl and the seat. OpenRC has no systemd user manager.
-function M.openrc()
-  return posix.is_file("/sbin/openrc") and not posix.is_dir("/run/systemd/system")
+-- The init system when there is no systemd user manager: "openrc", "runit" or
+-- nil. elogind supplies loginctl and the seat on both. This is the same test
+-- as tam-pane-session in tam-twig. root is a prefix for tests.
+function M.direct_init(root)
+  root = root or ""
+  if posix.is_dir(root .. "/run/systemd/system") then return nil end
+  if posix.is_file(root .. "/sbin/openrc") then return "openrc" end
+  if posix.is_file(root .. "/usr/bin/runit") or posix.is_dir(root .. "/etc/runit") then return "runit" end
+  return nil
 end
 
 local function units_active(units)
@@ -281,7 +287,7 @@ function M.session_environment(tty, uid, foreground, command, compositor_probe)
     error("a local, active text login on this console is required", 0)
   end
   local busy = false
-  if not M.openrc() then
+  if not M.direct_init() then
     local raw_units = command(
       "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
       "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*")
@@ -299,7 +305,7 @@ function M.session_environment(tty, uid, foreground, command, compositor_probe)
 end
 
 function M.desktop_busy()
-  if M.openrc() then return M.compositor_running() end
+  if M.direct_init() then return M.compositor_running() end
   local raw = M.query(
     "/usr/bin/systemctl", "--user", "list-units", "--all", "--no-pager", "--output=json",
     "graphical-session*.target", "wayland-session*.target", "wayland-wm@*.service", "tam-pane-session.*")
@@ -360,7 +366,7 @@ function M.guarded_session(endpoint, env, probe)
 
     if interrupted then
       pcall(function() child:terminate() end)
-      if not M.openrc() then
+      if not M.direct_init() then
         local stop_ok, stop_res = pcall(M.hooks.run,
           { "/usr/bin/systemctl", "--user", "stop", "tam-pane-session.target", "tam-pane-session.scope" },
           { timeout = 10 })

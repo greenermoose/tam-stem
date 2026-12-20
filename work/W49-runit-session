@@ -1,0 +1,34 @@
+W49 ROUTE COMMANDS IN A RUNIT SESSION
+
+Date: 2026-12-20
+AI harness: Claude Code 2.1.353
+AI model: claude-opus-5-5
+
+GUIDANCE
+
+  Fred: "Do Slice 6 of Tamlinux 0.8.9 [...] Implement and test runit
+  session ownership and routing in tam-stem and tam-twig."
+  Fred: "Start the plan"
+
+DONE
+
+  - 0.3.13: tam-desktop, browser launch, restart and shut down accept
+    runit as they do OpenRC. console.lua uses the same detection as
+    tam-pane-session in tam-twig.
+  - tam-restart-audio asks the session owner on OpenRC and runit. This
+    needs tam-twig 0.4.30. tam-menu-share starts LocalSend detached
+    there, and says so when LocalSend is missing.
+  - New tests cover audio restart and sharing.
+
+FAILED
+
+  - The OpenRC browser test failed before this change too. The runner
+    ended the process group before the detached launch was recorded. The
+    test now waits for the record.
+
+HANDOFF
+
+  - Not yet tried: a real restart or shutdown on Void.
+  - These still need systemd: tam-dns, the sshd setup and removal, time
+    sync, passwordless sudo, hybrid GPU, audio tuning, the input method
+    restart, crash capture and tam-update's sleep inhibitor.

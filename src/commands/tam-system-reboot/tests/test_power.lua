@@ -27,7 +27,7 @@ local function run(name, env, last)
     end
     local e = { PATH = bin, TEST_LOG = log, LANG = "C" }
     for k, v in pairs(env) do e[k] = v end
-    -- The OpenRC path is detached: wait, within a bound, for its last record
+    -- The path without systemd is detached: wait, within a bound, for its last record
     -- before returning, because the runner then ends the process group.
     local r = P.run({ "/bin/bash", "-c", [=[
 "$1"; code=$?
@@ -49,18 +49,20 @@ for _, c in ipairs({
   { "tam-system-shutdown", "poweroff", "-i shutdown -m Shutting down", "-i shutdown -m Could not shut down" },
 }) do
   local name, verb, busy, failed = c[1], c[2], c[3], c[4]
-  suite.test(name .. " asks elogind after closing windows", function()
-    T.eq(run(name, { TAM_SESSION_INIT = "openrc" }, "ended"), {
+  for _, init in ipairs({ "openrc", "runit" }) do
+  suite.test(name .. " asks elogind after closing windows on " .. init, function()
+    T.eq(run(name, { TAM_SESSION_INIT = init }, "ended"), {
       "setsid", "tam-osd " .. busy .. " -d 5000", "tam-window-close-all", "sleep 1",
       "loginctl " .. verb .. " --no-wall", "ended 0", code = 0,
     })
   end)
-  suite.test(name .. " reports a refusal", function()
-    T.eq(run(name, { TAM_SESSION_INIT = "openrc", TEST_FAIL = "loginctl" }, "ended"), {
+  suite.test(name .. " reports a refusal on " .. init, function()
+    T.eq(run(name, { TAM_SESSION_INIT = init, TEST_FAIL = "loginctl" }, "ended"), {
       "setsid", "tam-osd " .. busy .. " -d 5000", "tam-window-close-all", "sleep 1",
       "loginctl " .. verb .. " --no-wall", "tam-osd " .. failed .. " -d 5000", "ended 1", code = 0,
     })
   end)
+  end
   suite.test(name .. " keeps the systemd timer", function()
     T.eq(run(name, {}, "sleep 1"), {
       "systemd-run --user --collect --quiet --on-active=2s --timer-property=AccuracySec=100ms systemctl " .. verb .. " --no-wall",

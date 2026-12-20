@@ -63,8 +63,17 @@ else
   readarray -t FILE_ARRAY <<<"$picked"
 fi
 
-# Run LocalSend in its own systemd service (detached from terminal)
-systemd-run --user --quiet --collect localsend --headless send "${FILE_ARRAY[@]}"
+# Run LocalSend detached from the terminal: in its own systemd service, or in
+# its own session where there is no systemd user manager.
+if [[ ${TAM_SESSION_INIT:-} == @(openrc|runit) ]]; then
+  if ! command -v localsend >/dev/null; then
+    tam-notification-send -g "" -u critical "Could not share" "LocalSend is not installed"
+    exit 1
+  fi
+  setsid localsend --headless send "${FILE_ARRAY[@]}" </dev/null >/dev/null 2>&1 &
+else
+  systemd-run --user --quiet --collect localsend --headless send "${FILE_ARRAY[@]}"
+fi
 
 # Note: Temporary file will remain until system cleanup for clipboard mode
 # This ensures the file content is available for the LocalSend GUI

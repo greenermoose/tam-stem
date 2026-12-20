@@ -27,8 +27,8 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-if [[ ${TAM_SESSION_INIT:-} == openrc ]]; then
-  # OpenRC has no user manager. Detach, so that closing the terminal that
+if [[ ${TAM_SESSION_INIT:-} == @(openrc|runit) ]]; then
+  # OpenRC and runit have no user manager. Detach, so that closing the terminal that
   # ran this cannot end it, then ask elogind once the windows have closed.
   if [[ ${1:-} != --detached ]]; then
     trap '' HUP

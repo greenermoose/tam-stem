@@ -27,8 +27,33 @@
 
 services=(wireplumber.service pipewire.service pipewire-pulse.service)
 
+# Without a systemd user manager, the session owner runs the audio services.
+# It removes the request once it has restarted them.
+restart_owned_audio() {
+  local runtime=${XDG_RUNTIME_DIR:-/run/user/$UID}
+  local request=$runtime/tam-pane-session.restart-audio i
+
+  if [[ ! -e $runtime/tam-pane-session.ready ]]; then
+    echo "No Tamlinux desktop session is running." >&2
+    return 1
+  fi
+  : >"$request" || return 1
+  for ((i = 0; i < 250; i++)); do
+    [[ -e $request ]] || return 0
+    sleep 0.1
+  done
+  rm -f -- "$request"
+  echo "The desktop session did not restart the audio services." >&2
+  return 1
+}
+
 restart_audio_services() {
   echo -e "Restarting audio services...\n"
+
+  if [[ ${TAM_SESSION_INIT:-} == @(openrc|runit) ]]; then
+    restart_owned_audio
+    return
+  fi
 
   if timeout 25s systemctl --user restart "${services[@]}"; then
     return 0
