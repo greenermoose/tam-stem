@@ -4,14 +4,14 @@ Updated: 2026-12-20, with W49
 
 STATE
 
-  0.3.13 on dev (W49): console start, browser, restart and shut down
+  0.3.13 in Tamlinux 0.8.9 (Test; W49): console start, browser, restart and shut down
   accept runit. Audio restart and sharing work without systemd. Audio
-  restart needs tam-twig 0.4.30. Next: a booted Void system.
+  restart needs tam-twig 0.4.30. Verified on Void.
 
   W48 on dev. Describe command and configuration ownership for keyboard
   input. See arch/keyboard-input.md.
 
-  0.3.12 in Tamlinux 0.8.8 (Test; W47): the console welcome asks for a
+  0.3.12 was in Tamlinux 0.8.8 (Test; W47): the console welcome asks for a
   user name and password. The hint to type hi now follows login, from
   tam-bud 0.91.8. Tamlinux 0.8.7 (Run) carries 0.3.7.
 
