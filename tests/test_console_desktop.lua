@@ -75,6 +75,25 @@ T(init .. " checks the active elogind seat and existing compositors", function()
 end)
 end
 
+T("direct_init detects OpenRC at /sbin/openrc and merged-usr /usr/bin/openrc", function()
+  local function fixture(dirs, files)
+    local root = H.tmpdir("direct-init ")
+    for _, dir in ipairs(dirs or {}) do H.mkdirp(root .. dir) end
+    for _, file in ipairs(files or {}) do
+      H.mkdirp(root .. file:match("^(.*)/"))
+      H.write(root .. file, "")
+      H.chmod("755", root .. file)
+    end
+    return root
+  end
+  H.eq(console.direct_init(fixture({}, { "/sbin/openrc" })), "openrc")
+  H.eq(console.direct_init(fixture({}, { "/usr/bin/openrc" })), "openrc")
+  H.eq(console.direct_init(fixture({ "/etc/runit" }, { "/usr/bin/openrc", "/usr/bin/runit" })), "openrc")
+  H.eq(console.direct_init(fixture({ "/run/systemd/system" }, { "/usr/bin/openrc" })), nil)
+  H.eq(console.direct_init(fixture({ "/etc/runit" }, {})), "runit")
+  H.eq(console.direct_init(fixture({}, {})), nil)
+end)
+
 T("foreground text login supplies actual identity", function()
   local r = check()
   H.eq(r.ok, true, r.message)

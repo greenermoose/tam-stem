@@ -1,0 +1,30 @@
+W50 DETECT MERGED-USR /USR/BIN/OPENRC FOR GENTOO
+
+Date: 2026-12-21
+AI harness: Antigravity (agy) 1.6.1
+AI model: Gemini Helium (High)
+
+GUIDANCE
+
+  Developer: "/plan Do the next work slice for Tamlinux 0.8.10"
+  Developer: "1 A, 2 B, 3 A" / approved implementation plan for Plan 78 slice 10 (K90, P34 M11 item 5).
+
+DONE
+
+  - 0.3.15: console.lua direct_init() checks /usr/bin/openrc alongside
+    /sbin/openrc so merged-usr Gentoo (where /sbin symlinks to usr/bin)
+    is detected as OpenRC even without the /sbin symlink.
+  - Added direct_init fixture test in tests/test_console_desktop.lua
+    covering /sbin/openrc, /usr/bin/openrc, OpenRC-over-runit, and
+    systemd-over-OpenRC.
+  - Updated VERSION, ROADMAP.md, and AI-BLAME.md.
+
+FAILED
+
+  - None.
+
+HANDOFF
+
+  - Pair with tam-twig 0.4.32 and tam-bud 0.95.1.
+  - Live VT pam_elogind seat, audio, portals, and hardware power actions
+    remain for the booted Gentoo VM and MacBook5,1 trials.

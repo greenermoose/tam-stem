@@ -20,3 +20,7 @@ Codex 0.177.3 with gpt-6.2-sol assisted with the [test fixture fix](work/W37-iso
 
 Claude Code 2.1.353 with claude-opus-5-5 routed commands in a
 [runit session](work/W49-runit-session) (0.3.13).
+
+Antigravity (agy) 1.6.1 with Gemini Helium (High) added merged-usr
+`/usr/bin/openrc` detection for Gentoo in
+[W50](work/W50-gentoo-openrc-detect) (0.3.15).

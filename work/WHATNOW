@@ -1,8 +1,15 @@
 WHATNOW
 
-Updated: 2026-12-20, with W49
+Updated: 2026-12-21, with W50
 
 STATE
+
+  0.3.15 on dev (W50): console.lua direct_init() detects merged-usr
+  /usr/bin/openrc alongside /sbin/openrc for Gentoo. Pair with
+  tam-twig 0.4.32 and tam-bud 0.95.1.
+
+  0.3.14 on dev: tam-monitor falls back to libelogind pkg-config when
+  libsystemd is absent (Gentoo).
 
   0.3.13 in Tamlinux 0.8.9 (Test; W49): console start, browser, restart and shut down
   accept runit. Audio restart and sharing work without systemd. Audio

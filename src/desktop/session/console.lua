@@ -237,12 +237,13 @@ function M.resolve_endpoint(base, args, search_path)
 end
 
 -- The init system when there is no systemd user manager: "openrc", "runit" or
--- nil. elogind supplies loginctl and the seat on both. This is the same test
--- as tam-pane-session in tam-twig. root is a prefix for tests.
+-- nil. elogind supplies loginctl and the seat on both. Merged-usr Gentoo keeps
+-- OpenRC at /usr/bin/openrc (with /sbin -> usr/bin). This is the same test as
+-- tam-pane-session in tam-twig. root is a prefix for tests.
 function M.direct_init(root)
   root = root or ""
   if posix.is_dir(root .. "/run/systemd/system") then return nil end
-  if posix.is_file(root .. "/sbin/openrc") then return "openrc" end
+  if posix.is_file(root .. "/sbin/openrc") or posix.is_file(root .. "/usr/bin/openrc") then return "openrc" end
   if posix.is_file(root .. "/usr/bin/runit") or posix.is_dir(root .. "/etc/runit") then return "runit" end
   return nil
 end
