@@ -1,6 +1,6 @@
 -- tam-theme-set-templates: token filling, user-template precedence, shipped
 -- files and shell.<section>.toml overrides. Expected text was produced by the
--- Bash version this LuaJIT port replaced.
+-- Bash version this Lua port replaced.
 package.path = "../../../tests/vendor/?/init.lua;../../../tests/vendor/?.lua;" .. package.path
 local T = require("tam_test")
 local P = require("tam_test.process")

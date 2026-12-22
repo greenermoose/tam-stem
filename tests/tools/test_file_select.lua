@@ -1,4 +1,4 @@
---- tam-file-select link and CLI contract checks (runs under LuaJIT).
+--- tam-file-select link and CLI contract checks (runs under tam-moon).
 local H = require("harness")
 
 local ROOT = H.ROOT
