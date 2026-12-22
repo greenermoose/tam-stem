@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-21, with W50
+Updated: 2026-12-21, with W51
 
 STATE
+
+  W51 (documents only). Keyboard slices are in
+  plans/P02-keyboard-helpers.md.
+  KB27 waits for tam-twig KB20.
 
   0.3.15 on dev (W50): console.lua direct_init() detects merged-usr
   /usr/bin/openrc alongside /sbin/openrc for Gentoo. Pair with

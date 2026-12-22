@@ -19,6 +19,14 @@
 | M2 | Absorb `tam-file-select` and `tam-journal` from retired `tamlinux-tools` | Done |
 | M3 | Decouple cultivar version/name injection so `tam-bud` stamps cultivar identity from `tamlinux` | Done |
 
+## Keyboard slice · [P02](plans/P02-keyboard-helpers.md)
+
+Say "Do the next work slice for tam-stem" to continue.
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.16** | Retire or keep the XCompose helper (KB27) | Planned |
+
 ## How a milestone is done
 
 A milestone is done when its code and tests are committed on `dev`, `make test`
