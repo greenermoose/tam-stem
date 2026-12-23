@@ -1,6 +1,7 @@
 # P05 — Ask for the password on a text console
 
-**Status** — Planned, next free version. Nothing is done in this repository.
+**Status** — Done in source, 0.3.16 ([W53](../work/W53-console-password)).
+Open: Fred's desktop check. The text below is the plan as written.
 
 ## Goal
 

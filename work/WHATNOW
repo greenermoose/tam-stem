@@ -1,12 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-23, with W52
+Updated: 2026-12-23, with W53
 
 STATE
 
-  W52 (documents only). On a text console on Arch, tam-pkg-add refuses the
-  right password. The fix is planned in plans/P05-console-password.md and
-  is ready for an agent to do.
+  0.3.16 on dev (W53): tam-pkexec asks for the password on a text console,
+  and six commands use it (bugs/B1). Checked in an Arch virtual machine,
+  not yet in a candidate. Open: Fred confirms the desktop password window.
 
   W51 (documents only). Keyboard slices are in
   plans/P02-keyboard-helpers.md.
