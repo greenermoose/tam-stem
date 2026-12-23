@@ -194,6 +194,17 @@ stuck_usb_audio_devices() {
   printf '%s\n' "${devices[@]}"
 }
 
+# On the desktop the time limit covers the password window too. On a console it
+# covers only usbreset: a limit outside tam-pkexec would stop the text prompt
+# from reading the terminal, or would not stop pkexec.
+pkexec_usbreset() {
+  if [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} ]]; then
+    timeout 25s tam-pkexec /usr/bin/usbreset "$1"
+  else
+    tam-pkexec /usr/bin/timeout 25s /usr/bin/usbreset "$1"
+  fi
+}
+
 reset_usb_audio_device() {
   local device="$1"
   local sysfs="/sys/bus/usb/devices/$device"
@@ -216,7 +227,7 @@ reset_usb_audio_device() {
 
   echo -e "\nResetting stuck USB audio device: $product ($bus_device)..."
 
-  if timeout 25s /usr/bin/pkexec /usr/bin/usbreset "$bus_device"; then
+  if pkexec_usbreset "$bus_device"; then
     return 0
   fi
 

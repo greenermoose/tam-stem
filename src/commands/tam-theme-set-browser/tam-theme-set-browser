@@ -23,7 +23,7 @@ if ! "$adapter" --check; then
   echo "Browser policy preflight failed; inspect conflicts or update the native provider." >&2
   exit 1
 fi
-pkexec "$adapter" "${color#\#}" || exit $?
+tam-pkexec "$adapter" "${color#\#}" || exit $?
 # A policy refresh with --no-startup-window still starts a background browser
 # when its default profile is closed. Refresh only an existing local singleton,
 # and bound the invocation if that browser exits during the check.

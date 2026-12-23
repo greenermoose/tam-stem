@@ -16,6 +16,6 @@ fi
 if (( EUID == 0 )); then
   /usr/bin/pacman -S --needed --noconfirm -- "$@"
 else
-  pkexec /usr/bin/pacman -S --needed --noconfirm -- "$@"
+  tam-pkexec /usr/bin/pacman -S --needed --noconfirm -- "$@"
 fi
 pacman -Q -- "$@" >/dev/null

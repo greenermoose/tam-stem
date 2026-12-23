@@ -98,7 +98,7 @@ store_copy() {
 }
 
 require_root() {
-  local self
+  local self helper status=0
 
   (( EUID == 0 )) && return
 
@@ -108,7 +108,12 @@ require_root() {
   fi
 
   [[ -x /usr/bin/pkexec ]] || { echo "Native Polkit authorization is unavailable." >&2; exit 1; }
-  exec /usr/bin/pkexec "$self" "$@"
+  # The helper installed beside this copy, never one found on PATH.
+  helper="${self%/*}/tam-pkexec"
+  [[ -x $helper ]] || { echo "tam-dns: $helper is missing." >&2; exit 1; }
+  # Root does the rest: stop here with its status, on success too.
+  "$helper" "$self" "$@" || status=$?
+  exit "$status"
 }
 
 # The privileged half uses native tools, fixed destinations and root-private

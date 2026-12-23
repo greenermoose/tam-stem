@@ -1,0 +1,20 @@
+#!/bin/sh
+# Run a command with pkexec, asking for the password on this terminal when
+# there is no desktop to ask. GPL-3.0-or-later.
+#
+# pkexec has a text prompt of its own, but it runs as root. Where systemd
+# starts polkit's password helper, polkit then refuses the right password
+# ("No session for cookie", polkit 128). pkttyagent asks as the user instead.
+# Polkit looks for it under the parent of pkexec, so pkexec must stay a child
+# of this script. The $( ) is the wait: pkttyagent closes descriptor 3 once
+# polkit has registered it.
+agent=
+trap '[ -z "$agent" ] || kill "$agent" 2>/dev/null' EXIT
+trap 'exit 130' INT
+trap 'exit 143' HUP TERM
+if [ -z "${WAYLAND_DISPLAY:-}${DISPLAY:-}" ] &&
+    [ -x /usr/bin/pkttyagent ] && (: </dev/tty) 2>/dev/null; then
+    agent=$(/usr/bin/pkttyagent --fallback --process $$ \
+        --notify-fd 3 3>&1 >/dev/tty 2>&1 & echo $!)
+fi
+/usr/bin/pkexec "$@"

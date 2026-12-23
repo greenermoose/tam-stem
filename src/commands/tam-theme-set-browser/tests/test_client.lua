@@ -36,7 +36,7 @@ local function with_fx(fn)
 
   for _, pair in ipairs({
     { "chromium", "exit 0" },
-    { "pkexec", 'printf "%s\\n" "$*" >> "$PRIVILEGE_LOG"' },
+    { "tam-pkexec", 'printf "%s\\n" "$*" >> "$PRIVILEGE_LOG"' },
   }) do
     local p = bin_dir .. "/" .. pair[1]
     assert(P.write_file(p, "#!/bin/sh\n" .. pair[2] .. "\n"))

@@ -860,7 +860,7 @@ T("font package install refuses inherited or failed resolution", function()
   local command = ROOT .. "/src/commands/tam-pkg-add/tam-pkg-add"
   for _, output in ipairs({ "omarchy some-font", "extra omarchy-settings", "extra linux-omarchy" }) do
     fx:stub("pacman", "if [[ $1 == -Q ]]; then exit 1; fi; printf '%s\\n' '" .. output .. "'")
-    fx:stub("pkexec", 'touch "' .. fx.base .. '/privileged"; exit 99')
+    fx:stub("tam-pkexec", 'touch "' .. fx.base .. '/privileged"; exit 99')
     local r = H.run({ command, "ttf-example" }, { env = fx.env, timeout = 5 })
     H.ne(r.code, 0)
     H.ok(not H.exists(fx.base .. "/privileged"))
