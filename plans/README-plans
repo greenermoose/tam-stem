@@ -44,3 +44,4 @@ IN THIS REPOSITORY
   PH04 / P04-phase-identifiers.md        Separate phase and plan IDs
 
   P02-keyboard-helpers.md   Keyboard helper commands (KB27)
+  P05-console-password.md   Ask for the password on a text console

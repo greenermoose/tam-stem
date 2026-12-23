@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-21, with W51
+Updated: 2026-12-23, with W52
 
 STATE
+
+  W52 (documents only). On a text console on Arch, tam-pkg-add refuses the
+  right password. The fix is planned in plans/P05-console-password.md and
+  is ready for an agent to do.
 
   W51 (documents only). Keyboard slices are in
   plans/P02-keyboard-helpers.md.

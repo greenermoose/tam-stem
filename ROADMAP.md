@@ -27,6 +27,12 @@ Say "Do the next work slice for tam-stem" to continue.
 | --- | --- | --- |
 | **0.3.16** | Retire or keep the XCompose helper (KB27) | Planned |
 
+## Console password · [P05](plans/P05-console-password.md)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| Next free | Commands that need administrator rights accept the password on a text console on Arch | Planned |
+
 ## How a milestone is done
 
 A milestone is done when its code and tests are committed on `dev`, `make test`
