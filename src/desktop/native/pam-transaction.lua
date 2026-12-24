@@ -52,7 +52,7 @@ local O_RDONLY = 0
 local O_WRONLY = 1
 local O_CREAT = 0x40
 local O_EXCL = 0x80
-local O_DIRECTORY = 0x10000
+local O_DIRECTORY = P.O_DIRECTORY
 
 local BASELINE_ORDER = { "etc/pam.d/sddm", "etc/pam.d/sddm-autologin" }
 local BASELINE = {

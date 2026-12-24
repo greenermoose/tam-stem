@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.16`
+- **Current version:** `0.3.17`
 
 ## Phase summary
 
@@ -25,13 +25,14 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.17** | Retire or keep the XCompose helper (KB27) | Planned |
+| **0.3.18** | Retire or keep the XCompose helper (KB27) | Planned |
 
 ## Console password · [P05](plans/P05-console-password.md)
 
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.16** | Commands that need administrator rights accept the password on a text console on Arch ([B1](bugs/B1-console-password-refused.md)) | Done in source; desktop check by Fred open |
+| **0.3.17** | Correct `struct stat` and open flags on ARM64 in `tam-browser-command` and the native defaults/browser-policy Lua (tam-zest BD03) | Done in source (2026-12-24) |
 
 ## How a milestone is done
 

@@ -1,0 +1,48 @@
+W54 ARM64 LUA FIXES FOR THE BROWSER DEMO (tam-zest BD03, 0.3.17)
+
+Date: 2026-12-24
+AI harness: Muse Code
+AI model: muse-ember-1.1
+
+GUIDANCE
+
+  Fred: "Do the next work slice of tam-zest" (with plan approval to go).
+  Slice BD03 in tam-zest plans/P05-browser-demo.md, detailed in
+  tam-zest plans/P06-bd03-arm64-lua.md. This repo is the second half;
+  the main fix is libtam 0.35.1 (W70 there) in lua/tam/posix.lua.
+
+DONE
+
+  - src/commands/tam-browser-command/tam-browser-command: its own
+    struct tbc_stat now chooses by ffi.arch (x64 declarations unchanged;
+    ARM64 gets the 128-byte layout with 4-byte nlink/blksize). It still
+    loads no libtam module. Other architectures stop with a plain error.
+  - src/desktop/native/browser_policy.lua and
+    src/desktop/native/defaults/native_recovery.lua: O_DIRECTORY and
+    O_NOFOLLOW now come from tam.posix (P.O_DIRECTORY / P.O_NOFOLLOW).
+  - src/desktop/native/pam-transaction.lua: O_DIRECTORY from tam.posix.
+  - src/desktop/native/defaults/convert.lua (line 429, not in the
+    original P05 list): the bare 0x20000 in the lock open is now
+    P.O_NOFOLLOW, so a symlinked lock is refused on ARM64 too.
+  - Re-scanned every ffi.cdef file in src/ and tests/: only
+    tam-browser-command declares struct stat itself. The C commands use
+    the libc header. tam-dns already reads both flags from tam.posix,
+    so it gets the ARM64 values from libtam 0.35.1 with no change here.
+  - Version 0.3.17 was promised to KB27 (plans/P02, ROADMAP) but KB27
+    waits for tam-twig KB20 and this slice shipped first, so KB27 moved
+    to 0.3.18 in P02, ROADMAP.md and tamlinux plans/P40.
+
+CHECKS
+
+  make test passed before the change and after it on x86-64 (201 units,
+  0 failed, 23 skipped, as before). No x86-64 flag value is left in
+  tam-stem's Lua files. In tam-zest's ARM64 guest, with libtam 0.35.1:
+  tam-browser-command x.desktop printed ["/bin/true"] for a test entry
+  (before the fix it said "desktop entry is unavailable");
+  native_recovery.read read root's file and refused a link to it;
+  convert.lua plan said "cannot open lock" with a symlinked lock;
+  browser_policy.lua --check and pam-transaction.lua started and gave
+  their own messages, no Lua traceback.
+
+  Not in this slice: about ten Lua scripts in tam-twig declare
+  struct stat themselves. None is in the browser demo.

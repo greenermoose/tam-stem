@@ -426,7 +426,7 @@ local function main(argv)
     io.stderr:write("Native defaults refused: A bounded checkpoint label is required\n")
     return 2
   end
-  local lock = ffi.C.open("/run/lock/tamlinux-native-defaults.lock", bit.bor(P.O_CREAT, P.O_RDWR, 0x20000), ffi.cast("unsigned int", tonumber("600", 8)))
+  local lock = ffi.C.open("/run/lock/tamlinux-native-defaults.lock", bit.bor(P.O_CREAT, P.O_RDWR, P.O_NOFOLLOW), ffi.cast("unsigned int", tonumber("600", 8)))
   if lock < 0 then
     io.stderr:write("Native defaults refused: cannot open lock\n")
     return 1

@@ -50,8 +50,8 @@ ffi.cdef[[
 ]]
 
 local O_RDONLY = 0
-local O_DIRECTORY = 0x10000
-local O_NOFOLLOW = 0x20000
+local O_DIRECTORY = P.O_DIRECTORY
+local O_NOFOLLOW = P.O_NOFOLLOW
 local S_ISVTX = tonumber("1000", 8)
 
 local DIRECTORIES = {

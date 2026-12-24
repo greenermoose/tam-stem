@@ -1,8 +1,15 @@
 WHATNOW
 
-Updated: 2026-12-23, with W53
+Updated: 2026-12-24, with W54
 
 STATE
+
+  0.3.17 on dev (W54, tam-zest BD03): tam-browser-command declares its
+  own struct stat by ffi.arch, and browser_policy, pam-transaction,
+  native_recovery and convert take O_DIRECTORY/O_NOFOLLOW from
+  tam.posix (libtam 0.35.1), so they are correct on ARM64. Checked in
+  tam-zest's ARM64 guest. KB27 moved to 0.3.18 (P02, ROADMAP, P40),
+  since 0.3.17 shipped here first.
 
   0.3.16 on dev (W53): tam-pkexec asks for the password on a text console,
   and six commands use it (bugs/B1). Checked in an Arch virtual machine,

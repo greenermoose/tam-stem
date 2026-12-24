@@ -4,7 +4,10 @@
 local bit = require("bit")
 local ffi = require("ffi")
 
-ffi.cdef[[
+-- struct stat layout differs by architecture; this file loads no
+-- libtam module, so it chooses its own declaration by ffi.arch.
+if ffi.arch == "x64" then
+  ffi.cdef[[
 struct tbc_stat {
     unsigned long st_dev, st_ino, st_nlink;
     unsigned int st_mode, st_uid, st_gid;
@@ -16,6 +19,26 @@ struct tbc_stat {
 };
 int stat(const char *path, struct tbc_stat *buf);
 ]]
+elseif ffi.arch == "arm64" then
+  ffi.cdef[[
+struct tbc_stat {
+    unsigned long st_dev, st_ino;
+    unsigned int st_mode, st_nlink, st_uid, st_gid;
+    unsigned long st_rdev;
+    unsigned long long __pad;
+    long st_size;
+    int st_blksize;
+    int __pad2;
+    long st_blocks;
+    long st_atim_s, st_atim_ns, st_mtim_s, st_mtim_ns, st_ctim_s, st_ctim_ns;
+    unsigned int __reserved[2];
+};
+int stat(const char *path, struct tbc_stat *buf);
+]]
+else
+  error("tam-browser-command: unsupported architecture '" ..
+    tostring(ffi.arch) .. "': need x64 or arm64")
+end
 
 local function is_file(path)
   local st = ffi.new("struct tbc_stat")
