@@ -1,6 +1,7 @@
 # P02 — Keyboard helpers
 
-**Status** — Planned, 0.3.18. Next: KB27, after tam-twig KB20.
+**Status** — Planned, 0.3.18. Next: KB27, which can start: tam-twig KB20
+is done.
 
 ## Goal
 
