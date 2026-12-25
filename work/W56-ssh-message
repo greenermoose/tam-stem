@@ -1,0 +1,38 @@
+W56 SAY TRUTHFULLY WHETHER SSH IS OFF (0.3.19)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, fix the SSH message on dev".
+
+DONE
+
+  - tam-remove-security-sshd asks systemd whether the server is off before
+    it says so. See bugs/B3-ssh-off-not-checked.md.
+  - The firewall line says what was done, not always "closed".
+  - It mentions that open SSH connections stay open. The openssh service
+    does not end them.
+  - KB27 moved to 0.3.21 (P02, ROADMAP, tamlinux P40), and the work that
+    tam-balm's plan calls tam-stem 0.3.19 is now 0.3.20.
+
+CHECKS
+
+  tests/test_remove_sshd.lua runs the command with stand-ins. The old
+  command fails it. make test passes.
+
+  In the saved Arch image, booted with systemd and a real SSH server: with
+  the password refused, port 22 stayed open and the command said the server
+  still runs. The normal run closed the port and turned the service off at
+  boot. In the Alpine image it changed nothing and said why.
+
+NOT CHECKED
+
+  The menu on a screen. A real UFW or nftables firewall.
+
+NOTED
+
+  The menu's window ends every command with "Done!", also after a failure
+  (tam-show-done). Not changed. The command still needs systemd.

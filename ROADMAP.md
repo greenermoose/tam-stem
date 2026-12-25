@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.18`
+- **Current version:** `0.3.19`
 
 ## Phase summary
 
@@ -25,7 +25,7 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.20** | Retire or keep the XCompose helper (KB27) | Planned |
+| **0.3.21** | Retire or keep the XCompose helper (KB27) | Planned |
 
 ## Console password · [P05](plans/P05-console-password.md)
 
@@ -39,15 +39,17 @@ Say "Do the next work slice for tam-stem" to continue.
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.18** | `tam-dns` changes DNS again, on every supported system ([B2](bugs/B2-dns-helper-missing.md)) | Done in source (2026-12-25) |
+| **0.3.19** | `tam-remove-security-sshd` says SSH is off only when it is ([B3](bugs/B3-ssh-off-not-checked.md)) | Done in source (2026-12-25) |
 
 ## Desktop from tam-balm · [tam-balm P02](https://github.com/greenermoose/tam-balm/blob/dev/plans/P02-handoff.md)
 
 Needs `tam-balm` 0.2.2. The plan's section "tam-stem 0.3.19" has the files,
-the tests and when it is done.
+the tests and when it is done. That number shipped first with the SSH fix
+above, so this work is 0.3.20 here.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.19** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Planned |
+| **0.3.20** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Planned |
 
 ## How a milestone is done
 

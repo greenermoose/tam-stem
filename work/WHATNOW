@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with W55
+Updated: 2026-12-25, with W56
 
 STATE
+
+  0.3.19 on dev (W56): tam-remove-security-sshd says SSH is off only after
+  systemd confirms it, and says truthfully what happened to the firewall
+  (bugs/B3). KB27 moved to 0.3.21 and tam-balm's tam-desktop work to 0.3.20.
 
   0.3.18 on dev (W55): tam-dns changes DNS again. Its helper was deleted
   by Grow, it needed systemctl, and one connection with IPv6 off stopped
@@ -192,7 +196,7 @@ STATE
 
 NEXT
 
-  0.3.19, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
+  0.3.20, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
   displays (ROADMAP.md; the plan is tam-balm's plans/P02-handoff.md).
 
   Check any issues reported during normal use of 0.8.7 against the
