@@ -1,6 +1,6 @@
 # P02 — Keyboard helpers
 
-**Status** — Planned, 0.3.21. Next: KB27, which can start: tam-twig KB20
+**Status** — Planned, 0.3.22. Next: KB27, which can start: tam-twig KB20
 is done.
 
 ## Goal
@@ -15,7 +15,7 @@ order](https://github.com/greenermoose/tamlinux/blob/dev/plans/P40-keyboard-acti
 covers the other repositories. If other work has taken a version, use the
 next free one and keep the KB number.
 
-### KB27 — Retire or keep the XCompose helper (0.3.21)
+### KB27 — Retire or keep the XCompose helper (0.3.22)
 
 - **Status:** todo
 - **Who:** agent

@@ -1,0 +1,183 @@
+#!/bin/bash
+
+# tam-service — turn a system service on or off, whatever starts services here:
+# systemd, OpenRC or runit.
+#
+#   tam-service status NAME    print running=yes|no|unknown boot=yes|no
+#   tam-service enabled NAME   succeed when NAME starts with the computer
+#   tam-service on NAME        start it now and with the computer
+#   tam-service off NAME       stop it now and for good
+#   tam-service restart NAME
+#   tam-service reload NAME    read its settings again; it must be running
+#
+# Every change is checked afterwards, and only a change that worked succeeds.
+# The status is 3 when NAME is not installed. Without systemd, only root can
+# always see whether a service runs. Root comes from pkexec, as in tam-dns: only the
+# installed copy may run as root.
+#
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+set -uo pipefail
+
+if (( EUID == 0 )); then
+  export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+fi
+
+fail() {
+  echo "tam-service: $*" >&2
+  exit 1
+}
+
+(( $# == 2 )) && [[ $1 =~ ^(status|enabled|on|off|restart|reload)$ && $2 =~ ^[A-Za-z0-9][A-Za-z0-9_-]*$ ]] || {
+  echo "usage: tam-service status|enabled|on|off|restart|reload NAME" >&2
+  exit 2
+}
+action=$1
+name=$2
+
+if [[ -d /run/systemd/system ]]; then
+  manager=systemd
+elif [[ -d /run/openrc ]]; then
+  manager=openrc
+elif [[ -d /run/runit ]]; then
+  manager=runit
+else
+  fail "cannot tell what starts services on this computer"
+fi
+
+require_root() {
+  local self helper
+  (( EUID == 0 )) && return
+  self=$(readlink -f -- "${BASH_SOURCE[0]}")
+  [[ ($self == /usr/lib/tamlinux/versions/*/bin/tam-service || $self == /usr/bin/tam-service) &&
+    $(stat -c %u -- "$self") == 0 && ! -w $self ]] ||
+    fail "refusing to run $self as root; only the installed read-only copy may."
+  # The helper installed beside this copy, never one found on PATH.
+  helper="${self%/*}/tam-pkexec"
+  [[ -x $helper ]] || fail "$helper is missing"
+  exec "$helper" "$self" "$action" "$name"
+}
+
+# Each manager sets installed, running and boot, and does the four changes.
+
+# A socket can start a stopped service, so it counts as part of it.
+systemd_state() {
+  local unit state
+  units=()
+  running=no boot=no
+  for unit in "$name.service" "$name.socket"; do
+    state=$(systemctl show --property=LoadState,ActiveState,UnitFileState "$unit" 2>/dev/null) &&
+      [[ $state == *ActiveState=* ]] || fail "systemd does not answer"
+    [[ $state != *LoadState=not-found* ]] && units+=("$unit")
+    grep -qE '^ActiveState=(inactive|failed)$' <<<"$state" || running=yes
+    grep -qE '^UnitFileState=enabled' <<<"$state" && boot=yes
+  done
+  (( ${#units[@]} )) && installed=yes || installed=no
+}
+systemd_on() { systemctl enable --now "$name.service"; }
+systemd_off() { systemctl disable --now "${units[@]}"; }
+systemd_restart() { systemctl restart "$name.service"; }
+systemd_reload() { systemctl reload "$name.service"; }
+
+openrc_state() {
+  installed=no running=no boot=no
+  [[ -e /etc/init.d/$name ]] || return 0
+  installed=yes
+  rc-service "$name" status >/dev/null 2>&1
+  case $? in
+  0) running=yes ;;
+  3) ;;
+  *) running=unknown ;;
+  esac
+  compgen -G "/etc/runlevels/*/$name" >/dev/null && boot=yes
+  return 0
+}
+openrc_on() {
+  [[ $boot == yes ]] || rc-update add "$name" default || return 1
+  [[ $running == yes ]] || rc-service "$name" start
+}
+openrc_off() {
+  local link
+  [[ $running == no ]] || rc-service "$name" stop
+  for link in /etc/runlevels/*/"$name"; do
+    [[ ! -L $link ]] || rc-update del "$name" "$(basename "$(dirname "$link")")"
+  done
+}
+openrc_restart() { rc-service "$name" restart; }
+openrc_reload() { rc-service "$name" reload; }
+
+runit_state() {
+  local state
+  installed=no running=no boot=no
+  [[ -d /etc/sv/$name ]] || return 0
+  installed=yes
+  state=$(LC_ALL=C sv status "/etc/sv/$name" 2>&1)
+  case $state in
+  run:*) running=yes ;;
+  down:*) ;;
+  *"supervise/ok: file does not exist"* | *"runsv not running"*) ;;
+  *) running=unknown ;;
+  esac
+  [[ -e /var/service/$name && ! -e /etc/sv/$name/down ]] && boot=yes
+  return 0
+}
+# runsvdir notices a new link by itself. Its runsv then opens this pipe, and
+# opening the other end waits for exactly that. The limit is for a computer
+# where runsvdir does not run.
+runit_on() {
+  local supervise
+  rm -f "/etc/sv/$name/down"
+  [[ -e /var/service/$name ]] || ln -s "/etc/sv/$name" /var/service/ || return 1
+  supervise=$(readlink -m "/etc/sv/$name/supervise")
+  mkdir -p -m 700 "$supervise"
+  [[ -p $supervise/ok ]] || mkfifo -m 600 "$supervise/ok" || return 1
+  timeout 30 bash -c ': >"$1"' _ "$supervise/ok" || return 1
+  sv start "/etc/sv/$name"
+}
+runit_off() {
+  # stop waits until it has stopped; down does not.
+  [[ $running == no ]] || sv stop "/etc/sv/$name"
+  rm -f "/var/service/$name"
+}
+runit_restart() { sv restart "/etc/sv/$name"; }
+runit_reload() { sv hup "/etc/sv/$name"; }
+
+"${manager}_state"
+case $action in
+enabled)
+  [[ $boot == yes ]]
+  exit
+  ;;
+status)
+  [[ $installed == yes ]] || exit 3
+  echo "running=$running boot=$boot"
+  exit
+  ;;
+off) [[ $installed == yes ]] || exit 0 ;;
+*)
+  [[ $installed == yes ]] || {
+    echo "tam-service: $name is not installed" >&2
+    exit 3
+  }
+  ;;
+esac
+
+require_root
+result=0
+"${manager}_$action" || result=$?
+# Ask again: only this decides what is said.
+"${manager}_state"
+case $action in
+off)
+  [[ $running == no ]] || fail "$name is still running"
+  [[ $boot == no ]] || fail "$name is stopped, but will start again with the computer"
+  ;;
+on)
+  [[ $running == yes ]] || fail "$name did not start"
+  [[ $boot == yes ]] || fail "$name runs, but will not start with the computer"
+  ;;
+*)
+  (( result == 0 )) || fail "could not $action $name"
+  [[ $running == yes ]] || fail "$name is not running"
+  ;;
+esac

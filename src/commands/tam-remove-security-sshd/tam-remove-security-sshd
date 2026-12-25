@@ -4,8 +4,8 @@
 # and optionally remove the authorized keys.
 #
 # Ported from Omarchy 4.0.4 (omarchy-remove-security-sshd) for plan 18
-# R4.15g. Changed: presence checks go through tam-cmd-present, and it says
-# only what it has checked: systemd must report the server off.
+# R4.15g. Changed: tam-service turns the server off on every supported
+# system and checks that it is off; root comes from pkexec, once.
 #
 # Copyright (c) David Heinemeier Hansson
 #
@@ -30,64 +30,58 @@
 
 set -e
 
-AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
-UNITS=(sshd.service sshd.socket)
-
 fail() {
   echo -e "\e[31m$*\e[0m" >&2
   exit 1
 }
 
-# One line for each unit: whether it is known, runs now, and starts at boot.
-# No answer from systemd is a failure, never "off".
-unit_states() {
-  local unit state
-  for unit in "${UNITS[@]}"; do
-    state=$(systemctl show --property=LoadState,ActiveState,UnitFileState "$unit" 2>/dev/null) || return 1
-    [[ $state == *ActiveState=* ]] || return 1
-    echo "$unit" $state
-  done
+# Root runs only the installed copy of this command, as in tam-dns.
+run_as_root() {
+  local self helper
+  self=$(readlink -f -- "${BASH_SOURCE[0]}")
+  if (( EUID == 0 )); then
+    "$self" --as-root
+    return
+  fi
+  [[ ($self == /usr/lib/tamlinux/versions/*/bin/tam-remove-security-sshd || $self == /usr/bin/tam-remove-security-sshd) &&
+    $(stat -c %u -- "$self") == 0 && ! -w $self ]] ||
+    fail "Refusing to run $self as root; only the installed read-only copy may."
+  # The helper installed beside this copy, never one found on PATH.
+  helper="${self%/*}/tam-pkexec"
+  [[ -x $helper ]] || fail "$helper is missing."
+  "$helper" "$self" --as-root
 }
 
-echo -e "\e[32mRemoving SSH server access.\n\e[0m"
+# The status is 4 when the server is off but its firewall rule remains.
+root_half() {
+  export PATH=/usr/bin:/usr/sbin:/bin:/sbin
+  "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")/tam-service" off sshd || exit 1
 
-states=$(unit_states) ||
-  fail "Could not ask systemd about the SSH server, so nothing was changed." \
-    "If an SSH server runs here, it is still on."
-
-known=()
-while read -r unit state; do
-  [[ $state == *LoadState=not-found* ]] || known+=("$unit")
-done <<<"$states"
-
-if (( ${#known[@]} )); then
-  echo "Stopping and disabling the OpenSSH server..."
-  sudo systemctl disable --now "${known[@]}" || true
-fi
-
-# Ask again: this is what the last message rests on.
-states=$(unit_states) || fail "Could not check the SSH server. It may still be on."
-if grep -qvE 'ActiveState=(inactive|failed)( |$)' <<<"$states"; then
-  fail "The SSH server is still running. The firewall and your keys were not changed."
-fi
-if grep -qE 'UnitFileState=enabled' <<<"$states"; then
-  fail "The SSH server is stopped, but it will start again with the computer." \
-    "The firewall and your keys were not changed."
-fi
-
-firewall="No firewall settings were changed."
-status=0
-if tam-cmd-present nft && systemctl is-active --quiet nftables.service 2>/dev/null \
-  && sudo nft list table inet tamlinux-filter >/dev/null 2>&1; then
-  firewall="The firewall was not changed. If /etc/nftables.conf lets SSH in, that rule is still there."
-elif tam-cmd-present ufw; then
-  echo "Closing the SSH port in UFW (transitional frontend)..."
-  if sudo ufw --force delete limit 22/tcp && sudo ufw reload; then
-    firewall="Its UFW firewall rule is removed."
+  if command -v nft >/dev/null && nft list table inet tamlinux-filter >/dev/null 2>&1; then
+    echo "The firewall was not changed. If /etc/nftables.conf lets SSH in, that rule is still there."
+  elif command -v ufw >/dev/null; then
+    echo "Closing the SSH port in UFW (transitional frontend)..."
+    ufw --force delete limit 22/tcp && ufw reload || exit 4
   else
-    firewall="\e[31mIts UFW firewall rule could not be removed.\e[0m"
-    status=1
+    echo "No firewall settings were changed."
   fi
+}
+
+if [[ ${1:-} == --as-root ]]; then
+  (( EUID == 0 )) || fail "--as-root is for this command's own use."
+  root_half
+  exit
+fi
+
+AUTHORIZED_KEYS="$HOME/.ssh/authorized_keys"
+
+echo -e "\e[32mRemoving SSH server access.\n\e[0m"
+echo "Stopping and disabling the OpenSSH server..."
+
+status=0
+run_as_root || status=$?
+if (( status != 0 && status != 4 )); then
+  fail "The SSH server was not turned off. The firewall and your keys were not changed."
 fi
 
 if [[ -s $AUTHORIZED_KEYS ]]; then
@@ -101,7 +95,6 @@ if [[ -s $AUTHORIZED_KEYS ]]; then
 fi
 
 echo -e "\e[32m\nThe SSH server is off and will not start with the computer.\e[0m"
-echo -e "$firewall"
 echo "SSH connections that are already open stay open until they end."
-echo "The openssh package remains installed since it also provides the ssh client."
-exit "$status"
+echo "OpenSSH stays installed, since the ssh command is part of it."
+(( status == 0 )) || fail "Its UFW firewall rule could not be removed."

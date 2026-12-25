@@ -1,0 +1,40 @@
+W57 SSHD AND UPDATE > TIME WITHOUT SYSTEMD (0.3.20)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, make Update > Time and SSHD work on dev".
+
+DONE
+
+  - New command tam-service; see bugs/B4-ssh-and-time-need-systemd.md.
+  - tam-update-time, tam-setup-security-sshd and tam-remove-security-sshd
+    use it. Each asks for the password once, through tam-pkexec, on every
+    system, Arch included. Before, Arch used sudo.
+  - Setup turns password logins off before it starts the server. Before, a
+    new server accepted passwords until a key had been added.
+  - KB27 moved to 0.3.22 (P02, ROADMAP, tamlinux P40), and the tam-desktop
+    work of tam-balm's plan to 0.3.21.
+
+CHECKS
+
+  In the saved Arch, Alpine, Void and Gentoo images, each with its own
+  service manager and the real polkit, as an ordinary user: SSH turned off
+  (port 22 closed), set up (port open, login with the key works, login
+  without it is refused), and set up again while running. With the
+  authorization refused, nothing changed and the command said so.
+
+  Update > Time restarted ntpd on Alpine and chronyd on Void and Gentoo.
+  chronyd ran with -x, so it could not set a clock.
+
+  The first run on Void found that "sv down" does not wait for the service
+  to stop. The command uses "sv stop".
+
+NOT CHECKED
+
+  The menu and the password window on a screen. A real UFW or nftables
+  firewall. The time restart on Arch: systemd-timesyncd refuses to run in a
+  container. A clock being set. Keys fetched from GitHub.

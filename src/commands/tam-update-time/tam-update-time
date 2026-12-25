@@ -5,7 +5,7 @@
 #   tam-update-time
 #
 # Ported from Omarchy 4.0.4 (omarchy-update-time) for plan 18 R4.15i.
-# Unchanged.
+# Changed: restarts the time service this computer uses, not only systemd's.
 
 # Copyright (c) David Heinemeier Hansson
 #
@@ -28,5 +28,16 @@
 # OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 # WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 
-echo "Updating time..."
-sudo systemctl restart systemd-timesyncd
+services=(systemd-timesyncd chronyd ntpd openntpd isc-ntpd ntp-client busybox-ntpd)
+
+for service in "${services[@]}"; do
+  if tam-service enabled "$service"; then
+    echo "Restarting $service, which sets the clock from the network..."
+    tam-service restart "$service" || exit
+    echo "The clock is set as soon as a time server answers."
+    exit
+  fi
+done
+
+echo "No time service starts with this computer, so nothing sets its clock from the network." >&2
+exit 1
