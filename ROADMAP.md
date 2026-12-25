@@ -34,6 +34,15 @@ Say "Do the next work slice for tam-stem" to continue.
 | **0.3.16** | Commands that need administrator rights accept the password on a text console on Arch ([B1](bugs/B1-console-password-refused.md)) | Done in source; desktop check by Fred open |
 | **0.3.17** | Correct `struct stat` and open flags on ARM64 in `tam-browser-command` and the native defaults/browser-policy Lua (tam-zest BD03) | Done in source (2026-12-24) |
 
+## Desktop from tam-balm · [tam-balm P02](https://github.com/greenermoose/tam-balm/blob/dev/plans/P02-handoff.md)
+
+Needs `tam-balm` 0.2.2. The plan's section "tam-stem 0.3.19" has the files,
+the tests and when it is done.
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.19** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Planned |
+
 ## How a milestone is done
 
 A milestone is done when its code and tests are committed on `dev`, `make test`

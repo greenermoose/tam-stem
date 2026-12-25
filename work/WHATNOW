@@ -187,5 +187,8 @@ STATE
 
 NEXT
 
+  0.3.19, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
+  displays (ROADMAP.md; the plan is tam-balm's plans/P02-handoff.md).
+
   Check any issues reported during normal use of 0.8.7 against the
   pinned components. The compositor no longer requires wlroots.
