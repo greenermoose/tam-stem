@@ -47,7 +47,7 @@ RESOLVED_CONF=/etc/systemd/resolved.conf
 dns_recovery() {
   local prefix
   prefix=$(dirname "$(dirname "$(readlink -f -- "${BASH_SOURCE[0]}")")")
-  /usr/bin/lua -E "$prefix/share/tamlinux/native/dns_recovery.lua" "$@"
+  /usr/bin/lua -E "$prefix/share/tamlinux/dns/dns_recovery.lua" "$@"
 }
 
 lock_dns() {
@@ -224,8 +224,17 @@ networkmanager_dns_connection() {
   esac
 }
 
+# NetworkManager refuses DNS servers for a protocol the connection turns off.
+connection_dns() {
+  local uuid="$1" family="$2" servers="$3"
+  case "$(nmcli -g "$family.method" connection show uuid "$uuid")" in
+    disabled|ignore) ;;
+    *) printf '%s\n' "$servers" ;;
+  esac
+}
+
 set_connection_dns() {
-  local uuid type
+  local uuid type dns4 dns6
   local ipv4_dns="${1:-}"
   local ipv6_dns="${2:-}"
 
@@ -233,11 +242,13 @@ set_connection_dns() {
     [[ -n $uuid ]] || continue
     networkmanager_dns_connection "$type" || continue
 
+    dns4=$(connection_dns "$uuid" ipv4 "$ipv4_dns")
+    dns6=$(connection_dns "$uuid" ipv6 "$ipv6_dns")
     nmcli connection modify "$uuid" \
       ipv4.ignore-auto-dns yes \
-      ipv4.dns "$ipv4_dns" \
+      ipv4.dns "$dns4" \
       ipv6.ignore-auto-dns yes \
-      ipv6.dns "$ipv6_dns" \
+      ipv6.dns "$dns6" \
       >/dev/null
   done <"$snapshot/connections.tsv"
 }
@@ -271,8 +282,30 @@ reapply_active_dns_connections() {
   done < <(LC_ALL=C nmcli -t -f DEVICE,TYPE,STATE device status)
 }
 
+# OpenRC and runit have neither systemctl nor systemd-resolved. There
+# NetworkManager writes /etc/resolv.conf itself.
+systemd_booted() {
+  [[ -d /run/systemd/system ]]
+}
+
+networkmanager_active() {
+  if systemd_booted; then
+    systemctl is-active --quiet NetworkManager.service 2>/dev/null
+  else
+    [[ $(LC_ALL=C nmcli -t -f RUNNING general 2>/dev/null) == running ]]
+  fi
+}
+
+write_resolved_conf() {
+  if systemd_booted; then
+    tee "$RESOLVED_CONF" >/dev/null
+  else
+    cat >/dev/null
+  fi
+}
+
 reload_dns_stack() {
-  if systemctl is-active --quiet NetworkManager.service 2>/dev/null; then
+  if networkmanager_active; then
     # Load the updated NetworkManager config first, then reapply the active
     # profiles. A single conf,dns-full reload here pushes the old active DNS
     # settings, making a menu toggle appear one selection behind.
@@ -280,9 +313,10 @@ reload_dns_stack() {
     reapply_active_dns_connections
   fi
 
+  systemd_booted || return 0
   systemctl reload systemd-resolved.service 2>/dev/null || systemctl restart systemd-resolved.service
 
-  if systemctl is-active --quiet NetworkManager.service 2>/dev/null; then
+  if networkmanager_active; then
     # A resolved reload/restart can leave per-link DNS stale or empty; ask
     # NetworkManager to publish DNS after resolved has reread its config.
     nmcli general reload dns-full >/dev/null 2>&1 || true
@@ -331,7 +365,7 @@ case "$provider" in
 Cloudflare)
   write_networkmanager_dns "1.1.1.1,1.0.0.1,2606:4700:4700::1111,2606:4700:4700::1001"
   set_connection_dns "1.1.1.1 1.0.0.1" "2606:4700:4700::1111 2606:4700:4700::1001"
-  tee "$RESOLVED_CONF" >/dev/null <<'EOF'
+  write_resolved_conf <<'EOF'
 [Resolve]
 DNS=1.1.1.1#cloudflare-dns.com 1.0.0.1#cloudflare-dns.com 2606:4700:4700::1111#cloudflare-dns.com 2606:4700:4700::1001#cloudflare-dns.com
 FallbackDNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net
@@ -342,7 +376,7 @@ EOF
 Google)
   write_networkmanager_dns "8.8.8.8,8.8.4.4,2001:4860:4860::8888,2001:4860:4860::8844"
   set_connection_dns "8.8.8.8 8.8.4.4" "2001:4860:4860::8888 2001:4860:4860::8844"
-  tee "$RESOLVED_CONF" >/dev/null <<'EOF'
+  write_resolved_conf <<'EOF'
 [Resolve]
 DNS=8.8.8.8#dns.google 8.8.4.4#dns.google 2001:4860:4860::8888#dns.google 2001:4860:4860::8844#dns.google
 FallbackDNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net
@@ -353,7 +387,7 @@ EOF
 DHCP)
   clear_networkmanager_dns
   clear_connection_dns
-  tee "$RESOLVED_CONF" >/dev/null <<'EOF'
+  write_resolved_conf <<'EOF'
 [Resolve]
 DNSOverTLS=no
 EOF
@@ -376,7 +410,7 @@ Custom)
   set_connection_dns "$ipv4_dns" "$ipv6_dns"
   # $dns_servers is a normalized, single-line DNS server list; the //,/ turns
   # its comma separators into the spaces resolved.conf wants.
-  tee "$RESOLVED_CONF" >/dev/null <<EOF
+  write_resolved_conf <<EOF
 [Resolve]
 DNS=${dns_servers//,/ }
 FallbackDNS=9.9.9.9#dns.quad9.net 149.112.112.112#dns.quad9.net 2620:fe::fe#dns.quad9.net 2620:fe::9#dns.quad9.net

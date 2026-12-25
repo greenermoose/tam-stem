@@ -89,3 +89,4 @@ IN THIS REPOSITORY
 
     B1-console-password-refused.md   The right password is refused on a
                                      text console
+    B2-dns-helper-missing.md         Changing DNS does nothing

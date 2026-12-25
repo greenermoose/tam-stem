@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-24, with W54
+Updated: 2026-12-25, with W55
 
 STATE
+
+  0.3.18 on dev (W55): tam-dns changes DNS again. Its helper was deleted
+  by Grow, it needed systemctl, and one connection with IPv6 off stopped
+  it (bugs/B2). Open: Fred changes DNS once in a build he runs. KB27 moved
+  to 0.3.20.
 
   0.3.17 on dev (W54, tam-zest BD03): tam-browser-command declares its
   own struct stat by ffi.arch, and browser_policy, pam-transaction,

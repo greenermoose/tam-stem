@@ -52,6 +52,23 @@ T("native payload", function()
   H.eq((H.read(root .. "/share/tamlinux/cultivar"):gsub("%s+$", "")), "Northern Torch")
 end)
 
+-- Grow deletes share/tamlinux/native once it has staged the system files.
+T("tam-dns finds its helper after Grow stages the product", function()
+  local tmp = H.tmpdir("stem-dns")
+  local r = H.run({ "make", "-C", ROOT .. "/src/commands/tam-dns", "install",
+    "PREFIX=" .. CURRENT, "DESTDIR=" .. tmp }, { timeout = 60 })
+  H.eq(r.code, 0, r.err)
+  local root = tmp .. CURRENT
+  local helper = H.read(root .. "/bin/tam-dns"):match('"%$prefix/(share/[^"]+)"')
+  H.not_nil(helper)
+  H.ok(H.isfile(root .. "/" .. helper), helper)
+  for _, path in ipairs(H.find(ROOT .. "/src/commands", "tam-*")) do
+    if H.isfile(path) and H.read(path):sub(1, 2) == "#!" then
+      H.not_contains(H.read(path), "share/tamlinux/native", path)
+    end
+  end
+end)
+
 T("reproducible data", function()
   local tmp = H.tmpdir("stem-repro")
   local function contents(sub)

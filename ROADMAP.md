@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.17`
+- **Current version:** `0.3.18`
 
 ## Phase summary
 
@@ -25,7 +25,7 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.18** | Retire or keep the XCompose helper (KB27) | Planned |
+| **0.3.20** | Retire or keep the XCompose helper (KB27) | Planned |
 
 ## Console password · [P05](plans/P05-console-password.md)
 
@@ -33,6 +33,12 @@ Say "Do the next work slice for tam-stem" to continue.
 | --- | --- | --- |
 | **0.3.16** | Commands that need administrator rights accept the password on a text console on Arch ([B1](bugs/B1-console-password-refused.md)) | Done in source; desktop check by Fred open |
 | **0.3.17** | Correct `struct stat` and open flags on ARM64 in `tam-browser-command` and the native defaults/browser-policy Lua (tam-zest BD03) | Done in source (2026-12-24) |
+
+## Fixes
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.18** | `tam-dns` changes DNS again, on every supported system ([B2](bugs/B2-dns-helper-missing.md)) | Done in source (2026-12-25) |
 
 ## Desktop from tam-balm · [tam-balm P02](https://github.com/greenermoose/tam-balm/blob/dev/plans/P02-handoff.md)
 

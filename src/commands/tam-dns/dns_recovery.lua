@@ -288,6 +288,10 @@ function M.snapshot(path, uid)
   }
 end
 
+function M.systemd_booted()
+  return posix.is_dir("/run/systemd/system")
+end
+
 local Provider = {}
 Provider.__index = Provider
 
@@ -342,6 +346,13 @@ end
 
 function Provider:units()
   local result = {}
+  if not M.systemd_booted() then
+    -- OpenRC and runit: NetworkManager answers for itself, and there is no resolved.
+    local out = self:run("nmcli", { "-t", "-f", "RUNNING", "general" }, false).stdout
+    result["NetworkManager.service"] = out:match("^%s*running%s*$") and "active" or "inactive"
+    result["systemd-resolved.service"] = "inactive"
+    return result
+  end
   for _, unit in ipairs(M.UNITS) do
     local val = (self:run("systemctl", { "is-active", unit }, false).stdout:gsub("^%s+", ""):gsub("%s+$", ""))
     if val ~= "active" and val ~= "inactive" then

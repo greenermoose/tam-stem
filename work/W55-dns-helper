@@ -1,0 +1,30 @@
+W55 TAM-DNS CHANGES DNS AGAIN (0.3.18)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, start with the DNS fix on dev".
+
+DONE
+
+  - Three faults fixed; see bugs/B2-dns-helper-missing.md.
+  - Grow needed no change: it deletes share/tamlinux/native on purpose. A
+    test now refuses any command that reads that folder.
+  - KB27 moved to 0.3.20 (P02, ROADMAP, tamlinux P40), since this shipped
+    first and 0.3.19 is promised to tam-balm's plan.
+
+CHECKS
+
+  The files were staged with Grow's own code and run in offline containers
+  made from the saved Arch (systemd booted), Alpine, Void and Gentoo images,
+  each with one connected network link. Cloudflare, Google, Custom, DHCP and
+  a restore from a checkpoint each succeeded, and the system's DNS servers
+  changed each time. Saved connections with IPv6 disabled, IPv6 ignored and
+  IPv4 disabled were included.
+
+NOT CHECKED
+
+  A real network, the password window, and the menu on a screen.

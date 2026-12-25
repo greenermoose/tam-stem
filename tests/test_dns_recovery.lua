@@ -217,6 +217,26 @@ T("concurrent writer after archival is preserved on retry", function()
   H.eq(H.read(S.files[1]), "original DNS config\n")
 end)
 
+T("without systemd NetworkManager answers and systemctl is never called", function()
+  local real = R.systemd_booted
+  R.systemd_booted = function() return false end
+  local running, tools = "running\n", {}
+  local p = R.new_provider()
+  function p:run(tool)
+    tools[#tools + 1] = tool
+    return { code = 0, stdout = running, stderr = "" }
+  end
+  local ok, err = pcall(function()
+    H.eq(p:units(), { [UNITS[1]] = "active", [UNITS[2]] = "inactive" })
+    running = "not running\n"
+    H.eq(p:units(), { [UNITS[1]] = "inactive", [UNITS[2]] = "inactive" })
+    p:reload({ [UNITS[1]] = "inactive", [UNITS[2]] = "inactive" })
+  end)
+  R.systemd_booted = real
+  H.ok(ok, tostring(err))
+  for _, tool in ipairs(tools) do H.eq(tool, "nmcli") end
+end)
+
 T("non root cli cannot enable fixture overrides or mutate native state", function()
   if uid() == 0 then H.skip("Requires an unprivileged caller") end
   setup()
