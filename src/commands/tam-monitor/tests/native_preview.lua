@@ -429,7 +429,10 @@ end)
 suite.test("supervisor toggle uses current detached state", function()
   with_fixture(function(f)
     local shell = f.tmp .. "/shell.sh"
-    H.write(shell, "#!/bin/sh\nsleep 2\n")
+    -- The session lasts until the test has sent its four messages.
+    local done = f.tmp .. "/done"
+    H.write(shell, ('#!/bin/sh\nread -r _ <"%s"\n'):format(done))
+    T.eq(P.run({ "mkfifo", done }).code, 0)
     H.chmod("755", shell)
     local p = f.spawn({ BIN, "keep", "DP-1", "--shell", "--json" }, { VERBOSE = "1", TAM_MONITOR_SHELL = shell })
     f.await_action("keep:DP-1")
@@ -449,6 +452,7 @@ suite.test("supervisor toggle uses current detached state", function()
       ffi.C.close(fd)
       if not ok then error(err, 0) end
     end
+    H.write(done, "\n")
     f.finish(p)
     local ops = {}
     for _, a in ipairs(f.action_names()) do
@@ -461,7 +465,7 @@ end)
 suite.test("uncertain interactive error ends session and restores", function()
   with_fixture(function(f)
     local shell = f.tmp .. "/shell.sh"
-    H.write(shell, ('#!/bin/sh\n"%s" blank --monitor HDMI-A-1 --json >/dev/null\nsleep 2\n'):format(BIN))
+    H.write(shell, ('#!/bin/sh\n"%s" blank --monitor HDMI-A-1 --json >/dev/null\nexec sleep 20\n'):format(BIN))
     H.chmod("755", shell)
     local p = f.spawn({ BIN, "keep", "DP-1", "--shell", "--json" },
       { VERBOSE = "1", INTERACTIVE_UNCERTAIN = "1", TAM_MONITOR_SHELL = shell })

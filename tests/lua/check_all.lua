@@ -217,8 +217,21 @@ local function execute(units, env, jobs)
   return results
 end
 
+-- systemd writes the journal entry of a crash from its own unit. The kernel
+-- hands the crash over before the parent sees the exit, so once no such unit
+-- is left, every crash of this run has its entry.
+local function await_core_dumps()
+  local deadline = P.now() + 30
+  while P.now() < deadline do
+    local r = P.run({ "systemctl", "list-units", "--no-legend", "--plain", "--state=active,activating,deactivating",
+      "systemd-coredump@*.service" }, { timeout = 10 })
+    if r.code ~= 0 or not r.stdout:find("%S") then return end
+    P.sleep(0.05)
+  end
+end
+
 local function core_dumps(epoch)
-  P.sleep(2)
+  await_core_dumps()
   local message = "MESSAGE_ID=fc2e22bc6ee647b6b90729ab34a250b1"
   local result = P.run({ "journalctl", "--no-pager", "-o", "json", "--since=@" .. epoch, message }, { timeout = 30 })
   if result.code ~= 0 then return H.NULL, H.NULL end

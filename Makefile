@@ -8,6 +8,10 @@ export TIMING
 MAKE_TIMER  := $(if $(wildcard $(CURDIR)/tools/make-timer.lua),$(LUA) $(CURDIR)/tools/make-timer.lua,)
 RUN_SESSION  = $(if $(MAKE_TIMER),$(MAKE_TIMER) session,)
 RUN_STAGE    = $(if $(MAKE_TIMER),$(MAKE_TIMER) run,sh -c 'shift; exec "$$@"' _)
+RUN_EACH     = $(if $(MAKE_TIMER),$(MAKE_TIMER) each,sh -c 'shift; for c; do sh -c "$$c" || exit 1; done' _)
+# Build stages use every CPU, or share the jobs of an outer "make -j".
+JOBS        ?= $(shell nproc)
+PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 INSTALL_COMMANDS := $(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile))
 
@@ -21,7 +25,7 @@ all:
 	+@$(RUN_SESSION) "tam-stem: all" $(MAKE) --no-print-directory _all
 
 _all:
-	@$(RUN_STAGE) "Build native commands" $(MAKE) --no-print-directory $(NATIVE_COMMANDS)
+	@$(RUN_STAGE) "Build native commands" $(MAKE) $(PAR) --no-print-directory $(NATIVE_COMMANDS)
 
 $(NATIVE_COMMANDS):
 	$(MAKE) -C src/commands/$@ all PREFIX=$(PREFIX)
@@ -64,7 +68,7 @@ check-tools:
 	+@$(RUN_SESSION) "tam-stem: check-tools" $(MAKE) --no-print-directory _check-tools
 
 _check-tools:
-	@$(RUN_STAGE) "Build tool binaries" $(MAKE) --no-print-directory tam-file-select tam-journal
+	@$(RUN_STAGE) "Build tool binaries" $(MAKE) $(PAR) --no-print-directory tam-file-select tam-journal
 	@$(RUN_STAGE) "tam-journal checks" $(MAKE) -C src/commands/tam-journal check LUA="$(LUA)"
 	@$(RUN_STAGE) "tam-file-select tests" env TAM_FILE_SELECT_BIN=src/commands/tam-file-select/build/tam-file-select $(LUA) tests/run.lua tests/tools/test_file_select.lua
 	@$(RUN_STAGE) "Man page tests" env TAM_MAN_PAGE=src/commands/tam-journal/tam-journal.1 $(LUA) tests/run.lua tests/tools/test_man.lua

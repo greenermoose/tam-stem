@@ -9,9 +9,23 @@
 #include <stdlib.h>
 #include <string.h>
 #include <sys/eventfd.h>
+#include <sys/timerfd.h>
 #include <unistd.h>
 
 /* Link-time fixture only; product has no environment substitution hooks. */
+
+/* The fixture's clock runs fast: a --seconds second takes 200 ms, and the
+ * wait for a silent guard takes a twentieth of its time. */
+int __real_poll(struct pollfd *fds, nfds_t count, int timeout);
+int __wrap_poll(struct pollfd *fds, nfds_t count, int timeout)
+{ return __real_poll(fds, count, timeout > 5000 ? timeout / 20 : timeout); }
+int __real_timerfd_settime(int fd, int flags, const struct itimerspec *value, struct itimerspec *old);
+int __wrap_timerfd_settime(int fd, int flags, const struct itimerspec *value, struct itimerspec *old)
+{
+    long long ms = value->it_value.tv_sec * 200LL;
+    struct itimerspec fast = { .it_value = { .tv_sec = ms / 1000, .tv_nsec = ms % 1000 * 1000000L } };
+    return __real_timerfd_settime(fd, flags, &fast, old);
+}
 static int event = -1, applied, hotplug, recovery_required;
 static char detached_name[64];
 int __wrap_tam_monitor_hotplug_open(void) { hotplug = eventfd(0, EFD_CLOEXEC | EFD_NONBLOCK); return hotplug; }
@@ -97,7 +111,7 @@ enum tam_display_result __wrap_tam_display_capture_fd(int fd, struct tam_display
 {
     (void)fd; record("capture");
     if (flag("TAM_MONITOR_FIXTURE_CAPTURE_FAIL")) { *out = NULL; return fail(e, TAM_DISPLAY_UNSUPPORTED); }
-    if (flag("TAM_MONITOR_FIXTURE_SLOW_CAPTURE")) usleep(1500000);
+    if (flag("TAM_MONITOR_FIXTURE_SLOW_CAPTURE")) usleep(300000);
     *out = malloc(1); return TAM_DISPLAY_OK;
 }
 enum tam_display_result __wrap_tam_display_state_verify_console_fb(
@@ -114,7 +128,7 @@ void __wrap_tam_display_state_set_access_check(struct tam_display_state *s, tam_
 enum tam_display_result __wrap_tam_display_state_keep(struct tam_display_state *s, const char *name, struct tam_display_error *e)
 {
     (void)s;
-    if (flag("TAM_MONITOR_FIXTURE_SLOW_TEST")) usleep(1500000);
+    if (flag("TAM_MONITOR_FIXTURE_SLOW_TEST")) usleep(300000);
     if (access_check(access_context, false, e)) return e->code;
     record("apply");
     if (flag("TAM_MONITOR_FIXTURE_VERBOSE") && name) {
