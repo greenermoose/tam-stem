@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-25, with W57
+Updated: 2026-12-25, with W58
 
 STATE
+
+  0.3.21 on dev (W58): Passwordless Sudo and Fido2 say what is missing and
+  stop where they cannot work, and tam-sudo-passwordless claims only what it
+  has done (bugs/B5). KB27 moved to 0.3.23 and tam-balm's tam-desktop work
+  to 0.3.22.
 
   0.3.20 on dev (W57): Update > Time and SSHD work with OpenRC and runit.
   tam-service is new: it turns a service on or off under systemd, OpenRC or
@@ -202,7 +207,7 @@ STATE
 
 NEXT
 
-  0.3.21, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
+  0.3.22, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
   displays (ROADMAP.md; the plan is tam-balm's plans/P02-handoff.md).
 
   Check any issues reported during normal use of 0.8.7 against the

@@ -1,0 +1,29 @@
+W58 PASSWORDLESS SUDO AND FIDO2 WITHOUT SUDO (0.3.21)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred chose to hide both items rather than add sudo to Alpine, Void and
+  Gentoo: "yes, hide Passwordless Sudo and Fido2 without sudo on dev".
+
+DONE
+
+  - See bugs/B5-sudo-items-without-sudo.md. The menu conditions are in
+    tam-twig 0.4.56 (W105).
+  - Each condition also asks for systemd-run or pacman, so that installing
+    sudo alone does not bring back an item that fails.
+  - KB27 moved to 0.3.23 (P02, ROADMAP, tamlinux P40), and the tam-desktop
+    work of tam-balm's plan to 0.3.22.
+
+CHECKS
+
+  In the saved images, the menu's own conditions show both items on Arch and
+  hide them on Alpine, Void and Gentoo. There, both commands say that sudo
+  is missing. The rest is tested with a stand-in for sudo.
+
+NOT CHECKED
+
+  The menu on a screen. Passwordless sudo with the real sudo.

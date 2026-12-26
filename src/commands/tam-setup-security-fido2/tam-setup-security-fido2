@@ -3,7 +3,8 @@
 # tam-setup-security-fido2 — register a FIDO2 key and use it for sudo and polkit.
 #
 # Ported from Omarchy 4.0.4 (omarchy-setup-security-fido2) for plan 18
-# R4.15g. Changed: packages install through tam-pkg-add.
+# R4.15g. Changed: packages install through tam-pkg-add, and it stops at once
+# where sudo or pacman is missing.
 #
 # Copyright (c) David Heinemeier Hansson
 #
@@ -29,6 +30,12 @@
 set -e
 set -o pipefail
 
+for need in sudo pacman; do
+  if ! tam-cmd-present "$need"; then
+    echo "FIDO2 setup needs $need, which this system does not have. Nothing was changed." >&2
+    exit 1
+  fi
+done
 
 check_fido2_hardware() {
   tokens=$(fido2-token -L 2>/dev/null)

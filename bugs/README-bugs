@@ -92,3 +92,5 @@ IN THIS REPOSITORY
     B2-dns-helper-missing.md         Changing DNS does nothing
     B3-ssh-off-not-checked.md        SSH is reported off while it still runs
     B4-ssh-and-time-need-systemd.md  SSHD and Update > Time fail without systemd
+    B5-sudo-items-without-sudo.md    Passwordless Sudo and Fido2 are offered
+                                     where they cannot work
