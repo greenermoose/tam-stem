@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with W58
+Updated: 2026-12-25, with W59
 
 STATE
+
+  0.3.22 on dev (W59): Sudoless Docker works on every supported system and
+  needs Docker, not sudo (bugs/B6). tam-balm's tam-desktop work moved to
+  0.3.24, after KB27, which stays 0.3.23.
 
   0.3.21 on dev (W58): Passwordless Sudo and Fido2 say what is missing and
   stop where they cannot work, and tam-sudo-passwordless claims only what it
@@ -207,7 +211,7 @@ STATE
 
 NEXT
 
-  0.3.22, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
+  0.3.24, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
   displays (ROADMAP.md; the plan is tam-balm's plans/P02-handoff.md).
 
   Check any issues reported during normal use of 0.8.7 against the

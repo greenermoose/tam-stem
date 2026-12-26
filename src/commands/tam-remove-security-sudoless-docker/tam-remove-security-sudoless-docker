@@ -6,6 +6,7 @@
 # plan 18 R4.15g. Changed: it checks through tam-sudo-docker and reboots
 # through tam-system-reboot. It sets no reboot-required flag, because nothing
 # reads one any more, and the update migration's deferred-reboot switch is gone.
+# Root comes from pkexec, and the account's groups are read again afterwards.
 #
 # Copyright (c) David Heinemeier Hansson
 #
@@ -30,6 +31,25 @@
 
 set -e
 
+USER=$(/usr/bin/id -un)
+
+fail() {
+  echo -e "\e[31m$*\e[0m" >&2
+  exit 1
+}
+
+# Root runs the system's own program, never one found on PATH.
+as_root() {
+  local folder
+  for folder in /usr/sbin /usr/bin; do
+    if [[ -x $folder/$1 ]]; then
+      tam-pkexec "$folder/$1" "${@:2}"
+      return
+    fi
+  done
+  fail "$1 is not installed. Nothing was changed."
+}
+
 # Ask about the configured groups, not this session's: right after enabling,
 # sudoless Docker is on for the account even though the running session still
 # needs a prompt, and this command is what turns it back off.
@@ -39,15 +59,18 @@ if tam-sudo-docker --configured; then
 fi
 
 echo "Removing $USER from the docker group..."
-sudo gpasswd -d "$USER" docker >/dev/null
+as_root gpasswd -d "$USER" docker >/dev/null || true
+if ! tam-sudo-docker --configured; then
+  fail "Sudoless Docker is still enabled: $USER is still in the docker group."
+fi
 
 # Group membership is only re-read by a fresh session, and in practice logging
 # out or newgrp isn't enough — only a reboot reliably applies it, so offer to
 # do it now.
 echo ""
-echo "Sudoless Docker DISABLED. Docker access goes through a polkit/sudo prompt"
-echo "again: the Docker TUI (Meta + Shift + D) asks when it needs it, and the"
-echo "plain 'docker' CLI runs under sudo. It takes effect after a reboot."
+echo "Sudoless Docker DISABLED. Docker access needs a password again:"
+echo "the Docker TUI (Meta + Shift + D) asks for it, and the plain 'docker'"
+echo "command must run as root. It takes effect after a reboot."
 echo ""
 if tam-prompt confirm "Reboot now to apply?"; then
   tam-system-reboot

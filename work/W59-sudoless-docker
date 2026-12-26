@@ -1,0 +1,30 @@
+W59 SUDOLESS DOCKER ON EVERY SYSTEM (0.3.22)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "yes, fix Sudoless Docker that way on dev": show it only where Docker
+  is installed, and ask for the password as the SSH commands do.
+
+DONE
+
+  - See bugs/B6-sudoless-docker.md. The menu condition is in tam-twig 0.4.57
+    (W106).
+  - Setup says so when Docker is missing. Removal still works without Docker,
+    so that the group can always be left.
+  - The tam-desktop work of tam-balm's plan moved to 0.3.24, after KB27.
+
+CHECKS
+
+  In the saved Arch, Alpine, Void and Gentoo images, as an ordinary user with
+  the real polkit and a stand-in docker program: the menu's conditions, the
+  message without Docker, a refused authorization, turning it on and turning
+  it off. The account's groups changed as they should each time.
+
+NOT CHECKED
+
+  The menu and the password window on a screen. The real Docker, and using it
+  after a reboot.

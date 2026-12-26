@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.21`
+- **Current version:** `0.3.22`
 
 ## Phase summary
 
@@ -42,16 +42,17 @@ Say "Do the next work slice for tam-stem" to continue.
 | **0.3.19** | `tam-remove-security-sshd` says SSH is off only when it is ([B3](bugs/B3-ssh-off-not-checked.md)) | Done in source (2026-12-25) |
 | **0.3.20** | Update > Time and SSHD work with OpenRC and runit too (`tam-service`, [B4](bugs/B4-ssh-and-time-need-systemd.md)) | Done in source (2026-12-25) |
 | **0.3.21** | Passwordless Sudo and Fido2 stop with a reason where they cannot work ([B5](bugs/B5-sudo-items-without-sudo.md)) | Done in source (2026-12-25) |
+| **0.3.22** | Sudoless Docker works on every supported system, where Docker is installed ([B6](bugs/B6-sudoless-docker.md)) | Done in source (2026-12-25) |
 
 ## Desktop from tam-balm · [tam-balm P02](https://github.com/greenermoose/tam-balm/blob/dev/plans/P02-handoff.md)
 
 Needs `tam-balm` 0.2.2. The plan's section "tam-stem 0.3.19" has the files,
-the tests and when it is done. The fixes above took that number and the next
-two, so this work is 0.3.22 here.
+the tests and when it is done. The fixes above took that number, so this work
+is 0.3.24 here, after KB27.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.22** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Planned |
+| **0.3.24** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Planned |
 
 ## How a milestone is done
 

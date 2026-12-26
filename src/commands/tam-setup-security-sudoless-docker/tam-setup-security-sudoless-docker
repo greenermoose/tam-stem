@@ -7,6 +7,7 @@
 # plan 18 R4.15g. Changed: it checks through tam-sudo-docker and reboots
 # through tam-system-reboot. It sets no reboot-required flag, because nothing
 # reads one any more, and the update migration's deferred-reboot switch is gone.
+# Root comes from pkexec, and the account's groups are read again afterwards.
 #
 # Copyright (c) David Heinemeier Hansson
 #
@@ -31,6 +32,29 @@
 
 set -e
 
+USER=$(/usr/bin/id -un)
+
+fail() {
+  echo -e "\e[31m$*\e[0m" >&2
+  exit 1
+}
+
+# Root runs the system's own program, never one found on PATH.
+as_root() {
+  local folder
+  for folder in /usr/sbin /usr/bin; do
+    if [[ -x $folder/$1 ]]; then
+      tam-pkexec "$folder/$1" "${@:2}"
+      return
+    fi
+  done
+  fail "$1 is not installed. Nothing was changed."
+}
+
+if ! tam-cmd-present docker; then
+  fail "Docker is not installed. Nothing was changed."
+fi
+
 # Ask about the configured groups, not this session's: once enabled it stays
 # enabled for the account even before the reboot that lets this session use it.
 if ! tam-sudo-docker --configured; then
@@ -51,11 +75,15 @@ echo ""
 echo "and take over the machine with no password prompt. A single rogue script,"
 echo "dependency, or plugin running as you is enough. It is convenient for"
 echo "development, but it removes the protection Tamlinux keeps by default, where"
-echo "Docker access goes through a polkit/sudo prompt."
+echo "Docker access asks for a password."
 echo ""
 
 if tam-prompt confirm "Enable sudoless Docker? This gives anything running as you passwordless root."; then
-  sudo usermod -aG docker "$USER"
+  as_root usermod -aG docker "$USER" || true
+  if tam-sudo-docker --configured; then
+    fail "Sudoless Docker was not enabled: $USER is not in the docker group."
+  fi
+
   # A new docker group membership is only picked up by a fresh session, and in
   # practice logging out or newgrp isn't enough — only a reboot reliably
   # applies it, so offer to do it now.
@@ -67,5 +95,5 @@ if tam-prompt confirm "Enable sudoless Docker? This gives anything running as yo
     tam-system-reboot
   fi
 else
-  echo "Aborted. No changes made. Docker access still goes through a prompt."
+  echo "Aborted. No changes made. Docker access still asks for a password."
 fi
