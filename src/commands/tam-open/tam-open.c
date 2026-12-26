@@ -205,6 +205,38 @@ static int detach_spawn(char *const argv[])
 	return 0;
 }
 
+/* Run a terminal viewer or editor where it can be seen. On the desktop
+ * with no terminal of our own (opened by another program), it gets a new
+ * terminal window through tam-launch-tui. */
+static int run_terminal(char *const argv[])
+{
+	char *window[12];
+	int i;
+
+	if (!is_graphical() || isatty(STDIN_FILENO) || isatty(STDOUT_FILENO))
+		return run_foreground(argv);
+	if (!tool_exists("tam-launch-tui")) {
+		failf("no terminal to show %s in: tam-launch-tui is missing",
+		      argv[0]);
+		return 127;
+	}
+	window[0] = "tam-launch-tui";
+	for (i = 0; argv[i] && i < 10; i++)
+		window[i + 1] = argv[i];
+	window[i + 1] = NULL;
+	return detach_spawn(window);
+}
+
+static int run_tool(const char *tool, const char *target)
+{
+	char *argv[3];
+
+	argv[0] = (char *)tool;
+	argv[1] = (char *)target;
+	argv[2] = NULL;
+	return run_terminal(argv);
+}
+
 static int run_editor(const char *target)
 {
 	const char *editor_env = getenv("EDITOR");
@@ -221,7 +253,7 @@ static int run_editor(const char *target)
 			argv[i] = (char *)target;
 			argv[i + 1] = NULL;
 			if (i > 0 && tool_exists(argv[0])) {
-				int rc = run_foreground(argv);
+				int rc = run_terminal(argv);
 				free(copy);
 				return rc;
 			}
@@ -235,7 +267,7 @@ static int run_editor(const char *target)
 		failf("no text editor found: install tam-edit/micro or set EDITOR");
 		return 127;
 	}
-	return run_foreground(argv);
+	return run_terminal(argv);
 }
 
 /* Text: no NUL, no control bytes other than tab, newline, CR and form
@@ -408,6 +440,8 @@ static int run_terminal_browser(const char *url)
 
 static int open_directory(const char *target, int graphical)
 {
+	if (tool_exists("tam-file"))
+		return run_tool("tam-file", target);
 	if (graphical) {
 		char *argv[4];
 		if (tool_exists("tam-launch-nautilus")) {
@@ -444,7 +478,9 @@ static int open_pdf(const char *target, int graphical)
 {
 	if (graphical) {
 		char *argv[4];
-		static const char *candidates[] = { "zathura", "evince", NULL };
+		static const char *candidates[] = {
+			"tam-taos", "zathura", "evince", NULL
+		};
 		int c;
 		for (c = 0; candidates[c]; c++) {
 			if (tool_exists(candidates[c])) {
@@ -460,7 +496,7 @@ static int open_pdf(const char *target, int graphical)
 			argv[2] = NULL;
 			return detach_spawn(argv);
 		}
-		failf("no PDF viewer found in PATH (tried zathura, evince, chromium)");
+		failf("no PDF viewer found in PATH (tried tam-taos, zathura, evince, chromium)");
 		return 127;
 	}
 	if (tool_exists("pdftotext")) {
@@ -584,11 +620,13 @@ static int open_binary(const char *target)
 			argv[0] = "hexedit";
 			argv[1] = (char *)target;
 			argv[2] = NULL;
-			return run_foreground(argv);
+			return run_terminal(argv);
 		}
 		failf("hexedit is not installed");
 		return 127;
 	}
+	if (tool_exists("tam-dump"))
+		return run_tool("tam-dump", target);
 	if (tool_exists("hexyl")) {
 		char *first[3];
 		char *second[3];
@@ -631,8 +669,42 @@ static int open_binary(const char *target)
 		}
 		return run_foreground(argv);
 	}
-	failf("no hex viewer found in PATH (tried hexyl, xxd, od)");
+	failf("no hex viewer found in PATH (tried tam-dump, hexyl, xxd, od)");
 	return 127;
+}
+
+/* A program or raw data, as opposed to a file some desktop application
+ * opens (an office document, say). */
+static int is_binary_mime(const char *mime)
+{
+	static const char *const types[] = {
+		"application/octet-stream", "application/x-executable",
+		"application/x-pie-executable", "application/x-sharedlib",
+		"application/x-object", "application/x-coredump",
+		"application/x-mach-binary", "application/x-dosexec",
+		"application/vnd.microsoft.portable-executable", NULL
+	};
+	int i;
+
+	if (!mime)
+		return 0;
+	for (i = 0; types[i]; i++)
+		if (!strcmp(mime, types[i]))
+			return 1;
+	return 0;
+}
+
+static const char *special_kind(mode_t mode)
+{
+	if (S_ISFIFO(mode))
+		return "a named pipe";
+	if (S_ISSOCK(mode))
+		return "a socket";
+	if (S_ISCHR(mode))
+		return "a character device";
+	if (S_ISBLK(mode))
+		return "a block device";
+	return "not a file or folder";
 }
 
 static int handle_target(const char *target, int graphical)
@@ -643,15 +715,19 @@ static int handle_target(const char *target, int graphical)
 	int rc = 0;
 
 	if (stat(target, &st) != 0) {
-		failf("cannot stat %s: %s", target, strerror(errno));
+		failf("cannot open %s: %s", target, strerror(errno));
+		return 1;
+	}
+	if (!S_ISDIR(st.st_mode) && !S_ISREG(st.st_mode)) {
+		failf("cannot open %s: it is %s", target, special_kind(st.st_mode));
+		return 1;
+	}
+	if (access(target, S_ISDIR(st.st_mode) ? R_OK | X_OK : R_OK) != 0) {
+		failf("cannot open %s: %s", target, strerror(errno));
 		return 1;
 	}
 	if (S_ISDIR(st.st_mode))
 		return open_directory(target, graphical);
-	if (!S_ISREG(st.st_mode)) {
-		failf("not a regular file or directory: %s", target);
-		return 1;
-	}
 
 	mime = file_mime(target);
 	ext = lower_ext(target);
@@ -673,10 +749,14 @@ static int handle_target(const char *target, int graphical)
 	} else if (is_archive_mime(mime) || is_archive_ext(ext)) {
 		rc = open_archive(target);
 	} else if (file_is_text(target, mime)) {
-		rc = run_editor(target);
+		if (!want_edit && tool_exists("tam-view"))
+			rc = run_tool("tam-view", target);
+		else
+			rc = run_editor(target);
 	} else {
-		/* Unknown binary. */
-		if (tool_exists("xdg-open") && graphical) {
+		/* Binary. Documents go to their desktop application. */
+		if (graphical && !want_edit && tool_exists("xdg-open") &&
+		    !(is_binary_mime(mime) && tool_exists("tam-dump"))) {
 			char *argv[4];
 			argv[0] = "xdg-open";
 			argv[1] = (char *)target;
@@ -695,11 +775,26 @@ static int handle_target(const char *target, int graphical)
 	return rc;
 }
 
+/* The programs we start may get another working directory, and a name
+ * may look like an option: hand them an absolute path. */
+static int open_local(const char *target, int graphical)
+{
+	char cwd[PATH_MAX];
+	char path[PATH_MAX * 2];
+
+	if (target[0] == '/' || !*target || !getcwd(cwd, sizeof(cwd)))
+		return handle_target(target, graphical);
+	snprintf(path, sizeof(path), "%s/%s", cwd, target);
+	return handle_target(path, graphical);
+}
+
 static void usage(FILE *out)
 {
 	fputs("Usage: tam-open [--edit] [--version|-v] [--help] [--] <path-or-url>\n"
 	      "Open a file, directory, or URL for inspection.\n"
-	      "Graphical viewers detach; terminal tools run in the foreground.\n",
+	      "  --edit  edit a text file or binary instead of viewing it\n"
+	      "Graphical viewers detach; terminal tools run in the foreground,\n"
+	      "or in a new terminal window when the desktop gave us none.\n",
 	      out);
 }
 
@@ -757,7 +852,7 @@ int main(int argc, char **argv)
 			failf("not a local file URL: %s", target);
 			return 1;
 		}
-		int rc = handle_target(path, graphical);
+		int rc = open_local(path, graphical);
 		free(path);
 		return rc;
 	}
@@ -768,5 +863,5 @@ int main(int argc, char **argv)
 		return run_terminal_browser(target);
 	}
 
-	return handle_target(target, graphical);
+	return open_local(target, graphical);
 }

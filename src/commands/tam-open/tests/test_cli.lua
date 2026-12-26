@@ -36,7 +36,15 @@ local function with_fixture(fn)
     H.mkdirp(bindir)
     local marker = tmp .. "/marker"
     local base_env = H.ambient_env()
-    base_env.PATH = bindir .. ":" .. (base_env.PATH or "")
+    -- Keep installed Tamlinux programs out: each test offers its own, and
+    -- without them tam-open must fall back to other tools.
+    local path = { bindir }
+    for dir in (base_env.PATH or ""):gmatch("[^:]+") do
+      local ours = io.open(dir .. "/tam-view") or io.open(dir .. "/tam-taos")
+        or io.open(dir .. "/tam-dump") or io.open(dir .. "/tam-file")
+      if ours then ours:close() else path[#path + 1] = dir end
+    end
+    base_env.PATH = table.concat(path, ":")
     base_env.WAYLAND_DISPLAY = nil
     base_env.DISPLAY = nil
     base_env.EDITOR = nil
@@ -69,7 +77,7 @@ suite.test("version", function()
   with_fixture(function(f)
     local p = f.run({ "--version" })
     T.eq(p.code, 0)
-    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.2.1")
+    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.0")
   end)
 end)
 
@@ -314,6 +322,130 @@ suite.test("character cut by the sample is still text", function()
     local p = f.run({ txt }, f.copy_env({ MAGIC = f.tmp .. "/no-such-magic" }))
     T.eq(p.code, 0, p.stderr)
     T.contains(H.read(f.marker), txt)
+  end)
+end)
+
+-- Stand-ins for the Tamlinux viewers, each recording what it was given.
+local function viewers(f, names)
+  for _, name in ipairs(names) do
+    make_tool(f.bindir, name, 'printf "%s\\n" "' .. name .. '" "$@" > "' .. f.marker .. '"')
+  end
+end
+
+local function samples(f)
+  local dir = f.tmp .. "/folder"
+  H.mkdirp(dir)
+  local files = {
+    text = { "notes.txt", "hello\n" },
+    markdown = { "notes.md", "# Title\n" },
+    empty = { "empty", "" },
+    binary = { "program", "\127ELF\2\1\1" .. string.rep("\0", 57) },
+    pdf = { "doc.pdf", "%PDF-1.4\n" },
+  }
+  local paths = { folder = dir }
+  for kind, file in pairs(files) do
+    paths[kind] = f.tmp .. "/" .. file[1]
+    H.write(paths[kind], file[2])
+  end
+  return paths
+end
+
+local WANT = {
+  text = "tam-view", markdown = "tam-view", empty = "tam-view",
+  binary = "tam-dump", folder = "tam-file",
+}
+
+-- With no terminal on our side (the test runner's pipes), the desktop case
+-- goes through tam-launch-tui.
+for _, desktop in ipairs({ false, true }) do
+  suite.test(desktop and "our programs on the desktop" or "our programs on a console", function()
+    with_fixture(function(f)
+      viewers(f, { "tam-view", "tam-dump", "tam-file", "tam-taos" })
+      make_tool(f.bindir, "tam-launch-tui",
+        'printf "%s\\n" tam-launch-tui "$@" > "' .. f.marker .. '"')
+      local env = f.copy_env(desktop and { WAYLAND_DISPLAY = "wayland-1" } or {})
+      for kind, path in pairs(samples(f)) do
+        local want = WANT[kind]
+        if kind == "pdf" then want = desktop and "tam-taos" or nil end
+        if want then
+          os.remove(f.marker)
+          local p = f.run({ path }, env)
+          T.eq(p.code, 0, kind .. ": " .. p.stderr)
+          T.ok(wait_for_file(f.marker), kind)
+          P.sleep(0.05)
+          local expect = want .. "\n" .. path .. "\n"
+          if desktop and want ~= "tam-taos" then expect = "tam-launch-tui\n" .. expect end
+          T.eq(H.read(f.marker), expect, kind)
+        end
+      end
+    end)
+  end)
+end
+
+suite.test("--edit edits text instead of viewing it", function()
+  with_fixture(function(f)
+    viewers(f, { "tam-view", "tam-edit" })
+    local path = samples(f).text
+    local p = f.run({ "--edit", path })
+    T.eq(p.code, 0, p.stderr)
+    T.eq(H.read(f.marker), "tam-edit\n" .. path .. "\n")
+  end)
+end)
+
+suite.test("relative names are handed on in full", function()
+  with_fixture(function(f)
+    viewers(f, { "tam-view" })
+    local p = f.run({ "--", "Makefile" })
+    T.eq(p.code, 0, p.stderr)
+    T.contains(H.read(f.marker), "/tam-open/Makefile\n")
+  end)
+end)
+
+suite.test("documents keep their desktop application", function()
+  with_fixture(function(f)
+    viewers(f, { "tam-dump", "xdg-open" })
+    local doc = f.tmp .. "/letter.doc"
+    H.write(doc, "\208\207\17\224\161\177\26\225" .. string.rep("\0", 504))
+    local p = f.run({ doc }, f.copy_env({ WAYLAND_DISPLAY = "wayland-1" }))
+    T.eq(p.code, 0, p.stderr)
+    T.ok(wait_for_file(f.marker))
+    P.sleep(0.05)
+    T.eq(H.read(f.marker), "xdg-open\n" .. doc .. "\n")
+  end)
+end)
+
+suite.test("no terminal on the desktop is reported", function()
+  with_fixture(function(f)
+    viewers(f, { "tam-view" })
+    local path = samples(f).text
+    local p = f.run({ path }, f.copy_env({ WAYLAND_DISPLAY = "wayland-1", PATH = f.bindir }))
+    T.eq(p.code, 127)
+    T.contains(p.stderr, "tam-launch-tui is missing")
+  end)
+end)
+
+suite.test("refusals say why", function()
+  with_fixture(function(f)
+    local p = f.run({ f.tmp .. "/absent" })
+    T.eq(p.code, 1)
+    T.contains(p.stderr, "No such file")
+
+    local locked = f.tmp .. "/locked"
+    H.write(locked, "x")
+    H.chmod("000", locked)
+    p = f.run({ locked })
+    T.eq(p.code, 1)
+    T.contains(p.stderr, "Permission denied")
+
+    local pipe = f.tmp .. "/pipe"
+    T.eq(P.run({ "mkfifo", pipe }, { timeout = 5 }).code, 0)
+    p = f.run({ pipe })
+    T.eq(p.code, 1)
+    T.contains(p.stderr, "named pipe")
+
+    p = f.run({ "/dev/null" })
+    T.eq(p.code, 1)
+    T.contains(p.stderr, "character device")
   end)
 end)
 

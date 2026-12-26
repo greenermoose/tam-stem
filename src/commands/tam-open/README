@@ -2,8 +2,19 @@ TAM-OPEN
 
 Inspect and open a file, directory, or URL.
 
-tam-open detects the target type and launches an appropriate viewer. GUI tools
-detach; terminal tools run in the foreground. It does not require XDG for its
+tam-open detects the target type and launches an appropriate viewer:
+
+  text and Markdown  tam-view (--edit: your editor)
+  programs and data  tam-dump (--edit: hexedit)
+  folders            tam-file
+  PDF                tam-taos on the desktop, pdftotext on a console
+
+When one of these is missing, other installed tools are used. On the desktop,
+other documents go to their application. Web addresses, HTML, images, sound,
+video and archives go to the browser, viewers and listers.
+
+GUI tools detach; terminal tools run in the foreground. When the desktop starts
+tam-open without a terminal, they get a new terminal window. It does not require XDG for its
 built-in handlers.
 
 A file:// URL is percent-decoded and must name this machine (no host, or

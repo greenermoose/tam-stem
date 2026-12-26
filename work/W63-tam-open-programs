@@ -1,0 +1,21 @@
+W63 - tam-open knows our programs (2026-12-26)
+
+ASKED
+  "Do the next open work slice of tamlinux 0.9." NB17, since NB06 waits for
+  Fred and another session had NB10. Fred approved the plan.
+
+DONE
+  tam-open 0.3.0, tam-stem 0.3.25. Text to tam-view (--edit for the editor),
+  program and data files to tam-dump, folders to tam-file, desktop PDF to
+  tam-taos. Office documents still go to their desktop application. A missing
+  program falls back to what was used before. Terminal programs get a new
+  window (tam-launch-tui) when the desktop gave no terminal. Refusals name
+  the reason: missing, no permission, pipe, socket or device.
+
+FAILED ON THE WAY
+  The older tests found the installed tam-view and tam-taos on PATH. The
+  fixtures now drop folders holding Tamlinux programs.
+
+NOT CHECKED
+  No window was opened on a real desktop; tam-launch-tui is a stand-in in the
+  tests.

@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-26, with W62
+Updated: 2026-12-26, with W63
 
 STATE
+
+  0.3.25 on dev (W63): tam-open 0.3.0 opens our own programs (Tamlinux 0.9
+  NB17). Text no longer opens in the editor without --edit. Not installed or
+  tried on a desktop by hand. tam-file opening files through it is NB18.
+  KB27 moved to 0.3.26.
 
   W62 (tests only, still 0.3.24): make test puts tam-twig's commands beside
   the clean clone, so the 18 browser checks run instead of being skipped.
@@ -224,7 +229,7 @@ STATE
 
 NEXT
 
-  0.3.25: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
+  0.3.26: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
 
   Check any issues reported during normal use of 0.8.7 against the
   pinned components. The compositor no longer requires wlroots.

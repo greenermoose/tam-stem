@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.24`
+- **Current version:** `0.3.25`
 
 ## Phase summary
 
@@ -25,7 +25,7 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.25** | Retire or keep the XCompose helper (KB27) | Planned |
+| **0.3.26** | Retire or keep the XCompose helper (KB27) | Planned |
 
 ## Console password · [P05](plans/P05-console-password.md)
 
@@ -55,6 +55,12 @@ is 0.3.24 here.
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.24** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Done in source (2026-12-25) |
+
+## Opening files · Tamlinux 0.9 (NB17)
+
+| Version | Milestone | Status |
+| --- | --- | --- |
+| **0.3.25** | `tam-open` 0.3.0 opens text in `tam-view`, programs and data in `tam-dump`, folders in `tam-file` and PDFs in `tam-taos`, and says why when it cannot | Done in source (2026-12-26) |
 
 ## How a milestone is done
 
