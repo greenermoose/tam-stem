@@ -11,6 +11,9 @@ local LUA = os.getenv("LUA") or "lua"
 ffi.cdef[[
 int tcd_openpty(int *m, int *s, char *name, const void *t, const void *w) __asm__("openpty");
 int tcd_ioctl(int fd, unsigned long req, ...) __asm__("ioctl");
+int tcd_bind(int sockfd, const void *addr, unsigned int addrlen) __asm__("bind");
+int tcd_listen(int sockfd, int backlog) __asm__("listen");
+int tcd_accept(int sockfd, void *addr, unsigned int *addrlen) __asm__("accept");
 ]]
 
 local TIOCSCTTY = 0x540e
@@ -204,6 +207,8 @@ T("dispatch clears stale graphics and selects target session", function()
         PATH = empty_path,
         WAYLAND_DISPLAY = "stale",
         TAM_PANE_SOCKET = "/tmp/stale.sock",
+        TAM_BALM_SOCKET = "/tmp/stale-balm.sock",
+        TAM_BALM_REPORT_FD = "99",
         TAM_PANE_BIN = "/home/user/.local/bin/tam-pane",
         XDG_SESSION_ID = "stale",
       }
@@ -219,6 +224,8 @@ T("dispatch clears stale graphics and selects target session", function()
       H.eq(captured.env.XDG_SESSION_ID, "7")
       H.eq(captured.env.WAYLAND_DISPLAY, nil)
       H.eq(captured.env.TAM_PANE_SOCKET, nil)
+      H.eq(captured.env.TAM_BALM_SOCKET, nil)
+      H.eq(captured.env.TAM_BALM_REPORT_FD, nil)
     end
     for _, extra in ipairs({ { "hyprland" }, { "sway" }, { "pane", "extra" } }) do
       local argv = { tmp }
@@ -256,6 +263,7 @@ T("help does not require a tty or start anything", function()
     { timeout = 10 })
   H.eq(r.code, 0)
   H.contains(r.out, "Usage: tam-desktop [tam-pane]")
+  H.contains(r.out, "tam-balm")
   H.contains(r.out, "Start the default desktop (tam-pane)")
   H.contains(r.out, "tam-desktop tam-pane")
   H.not_contains(r.out, "tam-desktop hyprland")
@@ -472,7 +480,142 @@ T("public help needs no native providers or installed session tree", function()
     { env = { PATH = "/nonexistent" }, timeout = 10 })
   H.eq(r.code, 0, r.err)
   H.contains(r.out, "Usage: tam-desktop [tam-pane]")
+  H.contains(r.out, "tam-balm")
   H.contains(r.out, "Start the default desktop (tam-pane)")
   H.contains(r.out, "tam-desktop tam-pane")
   H.not_contains(r.out, "tam-desktop hyprland")
+end)
+
+local function with_balm_server(mode, reply, fn)
+  local dir = H.tmpdir("balm-sock-")
+  local sock_path = dir .. "/balm.sock"
+  local req_path = dir .. "/request"
+  local lfd = ffi.C.socket(1, 1, 0) -- AF_UNIX, SOCK_STREAM
+  assert(lfd >= 0, "socket failed")
+  local addr = ffi.new("struct console_sockaddr_un")
+  addr.sun_family = 1
+  ffi.copy(addr.sun_path, sock_path, #sock_path)
+  assert(ffi.C.tcd_bind(lfd, addr, ffi.sizeof(addr)) == 0, "bind failed")
+  assert(ffi.C.tcd_listen(lfd, 4) == 0, "listen failed")
+
+  local pid = ffi.C.fork()
+  if pid == 0 then
+    local cfd = ffi.C.tcd_accept(lfd, nil, nil)
+    if cfd >= 0 then
+      if mode ~= "early_close" then
+        local buf = ffi.new("char[256]")
+        local n = tonumber(ffi.C.read(cfd, buf, 256))
+        if n and n > 0 then
+          local f = io.open(req_path, "wb")
+          if f then f:write(ffi.string(buf, n)); f:close() end
+        end
+        if reply and #reply > 0 then
+          ffi.C.write(cfd, reply, #reply)
+        end
+      end
+      ffi.C.close(cfd)
+    end
+    ffi.C.close(lfd)
+    ffi.C._exit(0)
+  end
+  assert(pid > 0, "fork failed")
+  ffi.C.close(lfd)
+
+  local ok, res = pcall(fn, sock_path, req_path)
+  local st = ffi.new("int[1]")
+  ffi.C.waitpid(pid, st, 0)
+  if not ok then error(res, 0) end
+  return res
+end
+
+T("tam-desktop asks tam-balm over TAM_BALM_SOCKET when not on a VT", function()
+  local tmp = H.tmpdir("balm-dispatch-")
+  with_balm_server("reply", "ok\n", function(sock_path, req_path)
+    local code = with_hooks({
+      isatty = function() return true end,
+      ttyname = function() return "/dev/pts/3" end,
+      environ = function() return { PATH = tmp, TAM_BALM_SOCKET = sock_path } end,
+    }, function()
+      return console.main({ tmp })
+    end)
+    H.eq(code, 0)
+    H.eq(H.read(req_path), "desktop\n")
+  end)
+
+  with_balm_server("reply", "error desktop is already running\n", function(sock_path, req_path)
+    H.raises_like(function()
+      with_hooks({
+        isatty = function() return true end,
+        ttyname = function() return "/dev/pts/3" end,
+        environ = function() return { PATH = tmp, TAM_BALM_SOCKET = sock_path } end,
+      }, function()
+        console.main({ tmp })
+      end)
+    end, "desktop is already running")
+    H.eq(H.read(req_path), "desktop\n")
+  end)
+end)
+
+T("ask_balm handles nothing, empty line, early close, and missing socket", function()
+  with_balm_server("reply", "", function(sock_path)
+    H.raises_like(function() console.ask_balm(sock_path) end, "closed the connection without answering")
+  end)
+
+  with_balm_server("reply", "\n", function(sock_path)
+    H.raises_like(function() console.ask_balm(sock_path) end, "empty reply")
+  end)
+
+  with_balm_server("early_close", nil, function(sock_path)
+    H.raises_like(function() console.ask_balm(sock_path) end, "closed the connection without answering")
+  end)
+
+  local gone = H.tmpdir("balm-gone-") .. "/missing.sock"
+  H.raises_like(function() console.ask_balm(gone) end, "cannot connect to tam%-balm")
+end)
+
+T("errors are written to TAM_BALM_REPORT_FD as well as stderr", function()
+  local p = ffi.new("int[2]")
+  assert(ffi.C.pipe(p) == 0, "pipe failed")
+  local rfd, wfd = p[0], p[1]
+  local dir = H.tmpdir("balm-report-")
+  local err_path = dir .. "/stderr"
+
+  local pid = ffi.C.fork()
+  if pid == 0 then
+    ffi.C.close(rfd)
+    local dn = ffi.C.open("/dev/null", 0)
+    if dn >= 0 then ffi.C.dup2(dn, 0); if dn > 0 then ffi.C.close(dn) end end
+    local ef = ffi.C.open(err_path, 577, ffi.cast("int", tonumber("644", 8))) -- O_WRONLY|O_CREAT|O_TRUNC
+    if ef >= 0 then ffi.C.dup2(ef, 2); if ef > 2 then ffi.C.close(ef) end end
+    ffi.C.setenv("TAM_BALM_REPORT_FD", tostring(wfd), 1)
+    ffi.C.unsetenv("TAM_BALM_SOCKET")
+    local argv = ffi.new("char *[6]")
+    argv[0] = ffi.cast("char *", LUA)
+    argv[1] = ffi.cast("char *", "-E")
+    argv[2] = ffi.cast("char *", SOURCE .. "/console.lua")
+    argv[3] = ffi.cast("char *", "/missing")
+    argv[4] = ffi.cast("char *", "bogus-session")
+    argv[5] = nil
+    ffi.C.execvp(LUA, argv)
+    ffi.C._exit(127)
+  end
+  assert(pid > 0, "fork failed")
+  ffi.C.close(wfd)
+
+  local chunks = {}
+  local buf = ffi.new("char[512]")
+  while true do
+    local n = tonumber(ffi.C.read(rfd, buf, 512))
+    if n and n > 0 then chunks[#chunks + 1] = ffi.string(buf, n)
+    else break end
+  end
+  ffi.C.close(rfd)
+  local st = ffi.new("int[1]")
+  ffi.C.waitpid(pid, st, 0)
+  local code = bit.band(st[0], 127) == 0 and bit.rshift(st[0], 8) or -1
+  H.eq(code, 1)
+  local report = table.concat(chunks)
+  local stderr = H.read(err_path)
+  H.contains(report, "expected no arguments or 'tam-pane'")
+  H.contains(stderr, "tam-desktop: expected no arguments or 'tam-pane'")
 end)

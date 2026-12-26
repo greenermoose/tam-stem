@@ -4,7 +4,7 @@ set -eu
 if [ "$#" -eq 1 ] && { [ "$1" = "--help" ] || [ "$1" = "-h" ]; }; then
   printf '%s\n' \
     'Usage: tam-desktop [tam-pane]' \
-    'Start the installed Tamlinux desktop from your local text login.' \
+    'Start the installed Tamlinux desktop from a local text login or tam-balm.' \
     '  tam-desktop           Start the default desktop (tam-pane)' \
     '  tam-desktop tam-pane  Start the tam-pane session (alias: pane)'
   exit 0

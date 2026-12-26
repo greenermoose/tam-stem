@@ -1,0 +1,40 @@
+W61 TAM-DESKTOP ASKS TAM-BALM OVER TAM_BALM_SOCKET (0.3.24)
+
+Date: 2026-12-25
+AI harness: Antigravity CLI
+AI model: Gemini
+
+GUIDANCE
+
+  Fred approved the plan for the tam-balm P02 handoff slice (originally
+  numbered 0.3.19 in tam-balm/plans/P02-handoff.md, renumbered to 0.3.24
+  after fixes B3-B7).
+
+DONE
+
+  - src/desktop/session/console.lua: when TAM_BALM_SOCKET is set and stdin is
+    not a VT, connect over the Unix stream socket, send "desktop\n", wait for
+    one reply line, exit 0 on "ok", or print the reason and exit 1 on error,
+    empty reply, early close, or missing socket.
+  - On errors, also write the message to TAM_BALM_REPORT_FD when set (marking
+    it FD_CLOEXEC so child processes do not inherit the pipe).
+  - Strip TAM_BALM_SOCKET and TAM_BALM_REPORT_FD from the spawned desktop
+    environment.
+  - Updated help text in src/desktop/session/console.lua and
+    src/desktop/session/desktop to mention tam-balm.
+  - Added unit tests in tests/test_console_desktop.lua covering ok, error,
+    nothing, empty line, early close, missing socket, VT/PTY routing, env
+    scrubbing, and TAM_BALM_REPORT_FD.
+
+CHECKS
+
+  - lua tests/run.lua tests/test_console_desktop.lua: 20/20 passed.
+  - make test: 207 units, 0 failed.
+  - tam-idol/tools/idol-check: follows tam-idol 1.11.1 standard.
+  - tam-balm tests/vm.lua (one and three displays): passed with the real
+    tam-desktop and a stand-in tam-pane-session, including TAM_BALM_REPORT_FD
+    refusal relay and non-zero exit status reporting.
+
+NOT CHECKED
+
+  Live hardware trial (tracked in tam-balm 0.3.0).

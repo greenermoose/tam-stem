@@ -1,8 +1,14 @@
 WHATNOW
 
-Updated: 2026-12-25, with W60
+Updated: 2026-12-25, with W61
 
 STATE
+
+  0.3.24 on dev (W61): tam-desktop asks tam-balm over TAM_BALM_SOCKET when
+  run from a non-VT terminal, writes errors to TAM_BALM_REPORT_FD when set,
+  and strips both variables from the desktop environment. Verified with unit
+  tests and tam-balm's VM check using the real tam-desktop and a stand-in
+  tam-pane-session.
 
   0.3.23 on dev (W60): Crash Capture says that it needs systemd, and says on
   or off only when that is so (bugs/B7). Crash notices without systemd are in
@@ -215,8 +221,7 @@ STATE
 
 NEXT
 
-  0.3.24, once tam-balm 0.2.2 is on dev: tam-desktop asks tam-balm for the
-  displays (ROADMAP.md; the plan is tam-balm's plans/P02-handoff.md).
+  0.3.25: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
 
   Check any issues reported during normal use of 0.8.7 against the
   pinned components. The compositor no longer requires wlroots.

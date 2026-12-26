@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.23`
+- **Current version:** `0.3.24`
 
 ## Phase summary
 
@@ -54,7 +54,7 @@ is 0.3.24 here.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.24** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Planned |
+| **0.3.24** | `tam-desktop`, typed inside `tam-balm`, asks it for the displays and prints any reason it could not start | Done in source (2026-12-25) |
 
 ## How a milestone is done
 

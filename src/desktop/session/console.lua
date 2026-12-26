@@ -52,6 +52,10 @@ struct console_sfd_info {
     uint32_t ssi_arch;
     uint8_t __pad[28];
 };
+struct console_sockaddr_un {
+    unsigned short sun_family;
+    char sun_path[108];
+};
 typedef void (*console_sighandler_t)(int);
 int tcgetattr(int fd, struct console_termios *termios_p);
 int tcsetattr(int fd, int optional_actions, const struct console_termios *termios_p);
@@ -63,6 +67,7 @@ int sigemptyset(struct console_sigset *set);
 int sigaddset(struct console_sigset *set, int signum);
 int sigprocmask(int how, const struct console_sigset *set, struct console_sigset *oldset);
 int signalfd(int fd, const struct console_sigset *mask, int flags);
+ssize_t send(int sockfd, const void *buf, size_t len, int flags);
 ]]
 
 local C = ffi.C
@@ -76,11 +81,18 @@ M.SESSION_ENDPOINTS = {
 }
 M.USAGE = table.concat({
   "Usage: tam-desktop [tam-pane]",
-  "Start the installed Tamlinux desktop from your local text login.",
+  "Start the installed Tamlinux desktop from a local text login or tam-balm.",
   "  tam-desktop           Start the default desktop (tam-pane)",
   "  tam-desktop tam-pane  Start the tam-pane session (alias: pane)",
 }, "\n")
 
+local AF_UNIX = 1
+local SOCK_STREAM = 1
+local SOCK_CLOEXEC = 524288
+local MSG_NOSIGNAL = 0x4000
+local EPIPE, ECONNRESET = 32, 104
+local SIGPIPE = 13
+local F_GETFD, F_SETFD, FD_CLOEXEC = 1, 2, 1
 local IXON = 0x0400
 local ISIG = 0x0001
 local ECHO = 0x0008
@@ -403,6 +415,129 @@ function M.guarded_session(endpoint, env, probe)
   return result
 end
 
+local function parse_report_fd(env)
+  local raw = env and env.TAM_BALM_REPORT_FD
+  if type(raw) ~= "string" or not raw:match("^%d+$") then return nil end
+  local fd = tonumber(raw)
+  if not fd or fd < 3 then return nil end
+  return fd
+end
+
+local function set_report_cloexec(env)
+  local fd = parse_report_fd(env)
+  if not fd then return end
+  local flags = tonumber(C.fcntl(fd, F_GETFD))
+  if flags >= 0 then
+    C.fcntl(fd, F_SETFD, ffi.cast("int", bit.bor(flags, FD_CLOEXEC)))
+  end
+end
+
+function M.report_error(msg, env)
+  local fd = parse_report_fd(env or M.hooks.environ())
+  if not fd then return false end
+  local line = tostring(msg):gsub("[\r\n]+", " ") .. "\n"
+  local ptr = ffi.cast("const char *", line)
+  local off, len = 0, #line
+  local prev = C.signal(SIGPIPE, SIG_IGN)
+  local ok = true
+  while off < len do
+    local n = tonumber(C.write(fd, ptr + off, len - off))
+    if n > 0 then
+      off = off + n
+    elseif n < 0 and ffi.errno() == posix.EINTR then
+      -- retry
+    else
+      ok = false
+      break
+    end
+  end
+  C.signal(SIGPIPE, prev)
+  return ok
+end
+
+function M.ask_balm(sock_path)
+  if type(sock_path) ~= "string" or sock_path == "" then
+    error("tam-balm socket path is empty", 0)
+  end
+  if #sock_path >= 108 then
+    error("tam-balm socket path is too long: " .. sock_path, 0)
+  end
+  local fd = C.socket(AF_UNIX, bit.bor(SOCK_STREAM, SOCK_CLOEXEC), 0)
+  if fd < 0 then
+    error("cannot open tam-balm socket: " .. posix.strerror(), 0)
+  end
+  local addr = ffi.new("struct console_sockaddr_un")
+  addr.sun_family = AF_UNIX
+  ffi.copy(addr.sun_path, sock_path, #sock_path)
+  if C.connect(fd, addr, ffi.sizeof(addr)) ~= 0 then
+    local err = ffi.errno()
+    C.close(fd)
+    error("cannot connect to tam-balm (" .. sock_path .. "): " .. posix.strerror(err), 0)
+  end
+
+  local req = "desktop\n"
+  local rptr = ffi.cast("const char *", req)
+  local off = 0
+  while off < #req do
+    local n = tonumber(C.send(fd, rptr + off, #req - off, MSG_NOSIGNAL))
+    if n > 0 then
+      off = off + n
+    elseif n < 0 and ffi.errno() == posix.EINTR then
+      -- retry
+    else
+      local err = ffi.errno()
+      C.close(fd)
+      if err == EPIPE or err == ECONNRESET then
+        error("tam-balm closed the connection without answering", 0)
+      end
+      error("cannot send request to tam-balm: " .. posix.strerror(err), 0)
+    end
+  end
+
+  local buf = ffi.new("char[4096]")
+  local chunks = {}
+  local total = 0
+  while total < 4096 do
+    local n = tonumber(C.read(fd, buf, 4096 - total))
+    if n > 0 then
+      local s = ffi.string(buf, n)
+      chunks[#chunks + 1] = s
+      total = total + n
+      if s:find("\n", 1, true) then break end
+    elseif n == 0 then
+      break
+    elseif ffi.errno() == posix.EINTR then
+      -- retry
+    else
+      local err = ffi.errno()
+      C.close(fd)
+      if err == ECONNRESET then
+        error("tam-balm closed the connection without answering", 0)
+      end
+      error("cannot read reply from tam-balm: " .. posix.strerror(err), 0)
+    end
+  end
+  C.close(fd)
+
+  if total == 0 then
+    error("tam-balm closed the connection without answering", 0)
+  end
+  local raw = table.concat(chunks)
+  local line = (raw:match("^(.-)\r?\n") or raw):gsub("\r$", "")
+  if line == "ok" then return 0 end
+  local reason = line:match("^error%s+(.+)$")
+  if reason then error(reason, 0) end
+  if line == "error" then error("tam-balm refused to start the desktop", 0) end
+  if line == "" then error("tam-balm sent an empty reply", 0) end
+  error("unexpected reply from tam-balm: " .. line, 0)
+end
+
+local function stdin_is_vt()
+  if not M.hooks.isatty(0) then return false end
+  local ok, tty = pcall(M.hooks.ttyname, 0)
+  return ok and type(tty) == "string" and tty:match("^/dev/tty[1-9]%d*$") ~= nil
+end
+
 function M.main(argv)
   if #argv < 1 then error("installed desktop endpoint is missing", 0) end
   local rest = {}
@@ -412,6 +547,12 @@ function M.main(argv)
     return 0
   end
   local endpoint = M.resolve_endpoint(argv[1], rest)
+  local cur_env = M.hooks.environ()
+  set_report_cloexec(cur_env)
+  local balm_sock = cur_env.TAM_BALM_SOCKET
+  if balm_sock and balm_sock ~= "" and not stdin_is_vt() then
+    return M.ask_balm(balm_sock)
+  end
   local tty = M.hooks.ttyname(0)
   if not (M.hooks.isatty(1) and M.hooks.ttyname(1) == tty and M.hooks.isatty(2) and M.hooks.ttyname(2) == tty) then
     error("run tam-desktop directly in the text console, without redirection", 0)
@@ -421,8 +562,11 @@ function M.main(argv)
     error("install the Tamlinux desktop generation before starting graphics", 0)
   end
   local env = {}
-  for k, v in pairs(M.hooks.environ()) do env[k] = v end
-  for _, key in ipairs({ "DISPLAY", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK", "TAM_PANE_SOCKET" }) do
+  for k, v in pairs(cur_env) do env[k] = v end
+  for _, key in ipairs({
+    "DISPLAY", "WAYLAND_DISPLAY", "HYPRLAND_INSTANCE_SIGNATURE", "SWAYSOCK",
+    "TAM_PANE_SOCKET", "TAM_BALM_SOCKET", "TAM_BALM_REPORT_FD",
+  }) do
     env[key] = nil
   end
   for k, v in pairs(ident) do env[k] = v end
@@ -433,6 +577,7 @@ if not pcall(debug.getlocal, 4, 1) then
   local ok, code = pcall(M.main, arg)
   if not ok then
     local msg = type(code) == "table" and code.message or tostring(code)
+    M.report_error(msg)
     io.stderr:write("tam-desktop: " .. msg .. "\n")
     os.exit(1)
   end
