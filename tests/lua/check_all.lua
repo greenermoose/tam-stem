@@ -111,18 +111,30 @@ function M.prepare_libtam(repo, clone, parent, env)
   if usable(prefix, env) then return prefix end
 end
 
+-- Copy one committed folder of the checkout beside this one to the same place
+-- beside the clean clone. Says whether there was a checkout to copy from.
+local function copy_sibling(repo, parent, name, folder)
+  local sibling, beside = repo .. "/../" .. name, parent .. "/" .. name
+  if not H.exists(sibling .. "/.git") then return false end
+  H.mkdirp(beside)
+  local archive = parent .. "/" .. name .. "-beside.tar"
+  checked({ "git", "-C", sibling, "archive", "-o", archive, "HEAD", folder })
+  checked({ "tar", "-xf", archive, "-C", beside })
+  return true
+end
+
+-- The browser tests run commands that tam-twig owns. Without a tam-twig
+-- checkout they are skipped.
+function M.prepare_twig(repo, parent)
+  return copy_sibling(repo, parent, "tam-twig", "src/commands")
+end
+
 -- The tests and commands load the shared tam.* Lua modules from a libtam
 -- checkout beside this one, so put one beside the clean clone.
 function M.prepare_lua(repo, parent)
+  if copy_sibling(repo, parent, "libtam", "lua") then return end
   local beside = parent .. "/libtam"
   H.mkdirp(beside)
-  local sibling = repo .. "/../libtam"
-  if H.exists(sibling .. "/.git") then
-    local archive = parent .. "/libtam-lua.tar"
-    checked({ "git", "-C", sibling, "archive", "-o", archive, "HEAD", "lua" })
-    checked({ "tar", "-xf", archive, "-C", beside })
-    return
-  end
   local home = os.getenv("HOME") or ""
   for _, installed in ipairs({ home .. "/.local/share/tamlinux/lua", "/usr/share/tamlinux/lua" }) do
     if H.isfile(installed .. "/tam/json.lua") then
@@ -319,6 +331,7 @@ function M.main(repo, args)
     checked({ "mkdir", "-m", "700", env.XDG_RUNTIME_DIR })
     local prefix = M.prepare_libtam(repo, clone, parent, env)
     M.prepare_lua(repo, parent)
+    M.prepare_twig(repo, parent)
     if prefix then
       env.LIBTAM_PREFIX = prefix
       env.PKG_CONFIG_PATH = prefix .. "/lib/pkgconfig" .. (env.PKG_CONFIG_PATH and ":" .. env.PKG_CONFIG_PATH or "")

@@ -128,21 +128,47 @@ T("uncommitted edits are not tested", function()
   H.eq(done.code, 0, done.out)
 end)
 
-T("units load the shared lua modules beside the clean clone", function()
-  setup()
-  local tmp = S.base
-  H.mkdirp(tmp .. "/libtam/lua/tam")
-  H.write(tmp .. "/libtam/lua/tam/json.lua", "return {}\n")
+-- A committed checkout holding one file, as a repository beside tam-stem.
+local function sibling(root, folder, name, text)
+  H.mkdirp(root .. "/" .. folder)
+  H.write(root .. "/" .. folder .. "/" .. name, text)
   for _, args in ipairs({ { "init", "-q" }, { "add", "." },
-      { "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "lua" } }) do
-    local argv = { "git", "-C", tmp .. "/libtam" }
+      { "-c", "user.name=test", "-c", "user.email=test@example.invalid", "commit", "-q", "-m", "one" } }) do
+    local argv = { "git", "-C", root }
     for _, arg in ipairs(args) do argv[#argv + 1] = arg end
     H.eq(H.run(argv, { timeout = 30 }).code, 0)
   end
+end
+
+T("units load the shared lua modules beside the clean clone", function()
+  setup()
+  local tmp = S.base
+  sibling(tmp .. "/libtam", "lua/tam", "json.lua", "return {}\n")
   local parent = tmp .. "/parent"
   H.mkdirp(parent)
-  require("check_all").prepare_lua(tmp .. "/tam-stem", parent)
+  check_all.prepare_lua(tmp .. "/tam-stem", parent)
   H.ok(H.isfile(parent .. "/libtam/lua/tam/json.lua"))
+end)
+
+T("units find committed tam-twig commands beside the clean clone", function()
+  setup()
+  local twig = S.base .. "/tam-twig"
+  local at = "/src/commands/tam-sample/tam-sample"
+  sibling(twig, "src/commands/tam-sample", "tam-sample", "committed\n")
+  H.write(twig .. at, "edited\n")
+  -- Units see the committed command, not the edit.
+  local repo = repository(S.base .. "/tam-stem", { ["test_a.lua"] = ([==[
+local H = require("harness")
+local T = H.suite("twig")
+T("beside", function() H.eq(H.read(H.ROOT .. "/../tam-twig%s"), "committed\n") end)
+]==]):format(at) })
+  local done = run_repo(repo)
+  H.eq(done.code, 0, done.out .. done.err)
+end)
+
+T("no tam-twig checkout is no error", function()
+  setup()
+  H.eq(check_all.prepare_twig(S.base .. "/tam-stem", S.base), false)
 end)
 
 T("units do not see session variables", function()

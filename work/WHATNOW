@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-25, with W61
+Updated: 2026-12-26, with W62
 
 STATE
+
+  W62 (tests only, still 0.3.24): make test puts tam-twig's commands beside
+  the clean clone, so the 18 browser checks run instead of being skipped.
 
   0.3.24 on dev (W61): tam-desktop asks tam-balm over TAM_BALM_SOCKET when
   run from a non-VT terminal, writes errors to TAM_BALM_REPORT_FD when set,
