@@ -96,3 +96,6 @@ IN THIS REPOSITORY
                                      where they cannot work
     B6-sudoless-docker.md            Sudoless Docker is offered without Docker
                                      and fails without sudo
+    B7-crash-capture-needs-systemd.md
+                                     Crash Capture says enabled where no crash
+                                     is announced

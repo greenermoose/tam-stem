@@ -3,7 +3,8 @@
 # tam-toggle-crash-capture — turn the crash notifications on or off.
 #
 # Ported from Omarchy 4.0.4 (omarchy-toggle-crash-capture) for plan 18
-# R4.15d; it drives tam-crash-watch.service (home.nix).
+# R4.15d; it drives tam-crash-watch.service (home.nix). It stops where systemd
+# does not run, and says on or off only when that is so.
 #
 # Copyright (c) David Heinemeier Hansson
 #
@@ -29,14 +30,27 @@
 # nf-md-robot_dead, escaped so this file reads without a Nerd Font.
 readonly CRASH_GLYPH=$'\U000f16a1'
 
-tam-toggle crash-capture-off
+# The notices come from the crashes that systemd records.
+if [[ ! -d /run/systemd/system ]]; then
+  echo "Crash notices need systemd, which does not run on this system. Nothing was changed." >&2
+  exit 1
+fi
+
+tam-toggle crash-capture-off || exit 1
 
 # The unit checks the same flag with ConditionPathExists, so stopping and
 # starting only settles this session; the next login reads the flag itself.
 if tam-toggle-enabled crash-capture-off; then
   systemctl --user stop tam-crash-watch.service
+  if systemctl --user --quiet is-active tam-crash-watch.service; then
+    tam-notification-send -g "$CRASH_GLYPH" "Crash capture is still on" "It is off from the next login."
+    exit 1
+  fi
   tam-notification-send -g "$CRASH_GLYPH" "Crash capture disabled"
 else
-  systemctl --user start tam-crash-watch.service
+  if ! systemctl --user start tam-crash-watch.service; then
+    tam-notification-send -g "$CRASH_GLYPH" "Crash capture did not start" "See: systemctl --user status tam-crash-watch"
+    exit 1
+  fi
   tam-notification-send -g "$CRASH_GLYPH" "Crash capture enabled"
 fi

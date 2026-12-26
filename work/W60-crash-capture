@@ -1,0 +1,27 @@
+W60 CRASH CAPTURE WITHOUT SYSTEMD (0.3.23)
+
+Date: 2026-12-25
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+
+GUIDANCE
+
+  Fred chose to hide the item for now, and to keep crash notices on the other
+  systems as planned work: "yes, hide Crash Capture without systemd on dev".
+
+DONE
+
+  - See bugs/B7-crash-capture-needs-systemd.md. The menu condition is in
+    tam-twig 0.4.60 (W109).
+  - KB27 moved to 0.3.25 (P02, ROADMAP, tamlinux P40). The tam-desktop work
+    of tam-balm's plan stays 0.3.24.
+
+CHECKS
+
+  In the saved Alpine, Void and Gentoo images the menu's condition hides the
+  item, and the command says that it needs systemd. The condition shows it on
+  an Arch computer. The rest is tested with stand-ins.
+
+NOT CHECKED
+
+  The menu on a screen. The command with the real watcher.

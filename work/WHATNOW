@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-25, with W59
+Updated: 2026-12-25, with W60
 
 STATE
+
+  0.3.23 on dev (W60): Crash Capture says that it needs systemd, and says on
+  or off only when that is so (bugs/B7). Crash notices without systemd are in
+  ROADMAP under Later. KB27 moved to 0.3.25; tam-desktop stays 0.3.24.
 
   0.3.22 on dev (W59): Sudoless Docker works on every supported system and
   needs Docker, not sudo (bugs/B6). tam-balm's tam-desktop work moved to

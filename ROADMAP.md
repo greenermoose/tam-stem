@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.22`
+- **Current version:** `0.3.23`
 
 ## Phase summary
 
@@ -25,7 +25,7 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.23** | Retire or keep the XCompose helper (KB27) | Planned |
+| **0.3.25** | Retire or keep the XCompose helper (KB27) | Planned |
 
 ## Console password · [P05](plans/P05-console-password.md)
 
@@ -43,12 +43,14 @@ Say "Do the next work slice for tam-stem" to continue.
 | **0.3.20** | Update > Time and SSHD work with OpenRC and runit too (`tam-service`, [B4](bugs/B4-ssh-and-time-need-systemd.md)) | Done in source (2026-12-25) |
 | **0.3.21** | Passwordless Sudo and Fido2 stop with a reason where they cannot work ([B5](bugs/B5-sudo-items-without-sudo.md)) | Done in source (2026-12-25) |
 | **0.3.22** | Sudoless Docker works on every supported system, where Docker is installed ([B6](bugs/B6-sudoless-docker.md)) | Done in source (2026-12-25) |
+| **0.3.23** | Crash Capture says that it needs systemd, and says on or off only when that is so ([B7](bugs/B7-crash-capture-needs-systemd.md)) | Done in source (2026-12-25) |
+| Later, no version yet | Crash notices on Alpine, Void and Gentoo. Nothing records crashes there, so this needs a program that the kernel runs as root at each crash, and rules for the private data in crash files. A design comes first. Fred chose to hide the item until then (2026-12-25). | Planned |
 
 ## Desktop from tam-balm · [tam-balm P02](https://github.com/greenermoose/tam-balm/blob/dev/plans/P02-handoff.md)
 
 Needs `tam-balm` 0.2.2. The plan's section "tam-stem 0.3.19" has the files,
 the tests and when it is done. The fixes above took that number, so this work
-is 0.3.24 here, after KB27.
+is 0.3.24 here.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
