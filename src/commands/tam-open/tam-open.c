@@ -29,6 +29,8 @@
 #include <unistd.h>
 
 static int want_edit = 0;
+/* A tool ran that prints and ends, so its text is all there is to see. */
+static int printed = 0;
 
 static void failf(const char *fmt, ...)
 {
@@ -119,6 +121,28 @@ static int run_foreground(char *const argv[])
 	return code;
 }
 
+/* The same for a tool that prints and ends. */
+static int run_printer(char *const argv[])
+{
+	printed = 1;
+	return run_foreground(argv);
+}
+
+/* The caller (tam-file) draws over the terminal when we end. If it asked,
+ * keep a reason or a printed result on the screen until Enter. The terminal
+ * reads lines here; '\r' is for a tool that left it otherwise. */
+static void hold_text(int rc)
+{
+	char c;
+
+	if ((rc == 0 && !printed) || !isatty(STDIN_FILENO) ||
+	    !isatty(STDERR_FILENO))
+		return;
+	fputs("\nPress Enter to return. ", stderr);
+	while (read(STDIN_FILENO, &c, 1) == 1 && c != '\n' && c != '\r')
+		;
+}
+
 /* A pipeline child: default signals, then exec; 127 when that fails. */
 static void pipeline_child(char *const argv[], int from, int to)
 {
@@ -150,7 +174,7 @@ static int run_pipeline(char *const first[], char *const second[])
 	struct sigaction ignore, old_int, old_quit;
 
 	if (!second || !second[0])
-		return run_foreground(first);
+		return run_printer(first);
 
 	if (pipe2(fd, O_CLOEXEC) < 0) {
 		failf("could not create pipe: %s", strerror(errno));
@@ -470,7 +494,7 @@ static int open_directory(const char *target, int graphical)
 			failf("ls is required to list directories");
 			return 127;
 		}
-		return run_foreground(argv);
+		return run_printer(argv);
 	}
 }
 
@@ -511,7 +535,7 @@ static int open_pdf(const char *target, int graphical)
 			second[1] = NULL;
 			return run_pipeline(first, second);
 		}
-		return run_foreground(first);
+		return run_printer(first);
 	}
 	failf("cannot display PDF in a text console: install pdftotext");
 	return 127;
@@ -545,7 +569,7 @@ static int open_image(const char *target, int graphical)
 				argv[0] = (char *)candidates[c];
 				argv[1] = (char *)target;
 				argv[2] = NULL;
-				return run_foreground(argv);
+				return run_printer(argv);
 			}
 		}
 	}
@@ -598,7 +622,7 @@ static int open_archive(const char *target)
 			second[0] = "less"; second[1] = NULL;
 			return run_pipeline(first, second);
 		}
-		return run_foreground(argv);
+		return run_printer(argv);
 	}
 	if (tool_exists("7z")) {
 		char *argv[4];
@@ -606,7 +630,7 @@ static int open_archive(const char *target)
 		argv[1] = "l";
 		argv[2] = (char *)target;
 		argv[3] = NULL;
-		return run_foreground(argv);
+		return run_printer(argv);
 	}
 	failf("no archive lister found in PATH (tried bsdtar, 7z)");
 	return 127;
@@ -639,7 +663,7 @@ static int open_binary(const char *target)
 			second[2] = NULL;
 			return run_pipeline(first, second);
 		}
-		return run_foreground(first);
+		return run_printer(first);
 	}
 	if (tool_exists("xxd") && tool_exists("less")) {
 		char *first[4];
@@ -667,7 +691,7 @@ static int open_binary(const char *target)
 			second[0] = "less"; second[1] = NULL;
 			return run_pipeline(first, second);
 		}
-		return run_foreground(argv);
+		return run_printer(argv);
 	}
 	failf("no hex viewer found in PATH (tried tam-dump, hexyl, xxd, od)");
 	return 127;
@@ -788,6 +812,30 @@ static int open_local(const char *target, int graphical)
 	return handle_target(path, graphical);
 }
 
+static int open_target(const char *target)
+{
+	int graphical = is_graphical();
+
+	if (is_url(target) && strncasecmp(target, "file://", 7) == 0) {
+		char *path = file_url_path(target);
+		if (!path) {
+			failf("not a local file URL: %s", target);
+			return 1;
+		}
+		int rc = open_local(path, graphical);
+		free(path);
+		return rc;
+	}
+
+	if (is_url(target)) {
+		if (graphical)
+			return detach_browser(target);
+		return run_terminal_browser(target);
+	}
+
+	return open_local(target, graphical);
+}
+
 static void usage(FILE *out)
 {
 	fputs("Usage: tam-open [--edit] [--version|-v] [--help] [--] <path-or-url>\n"
@@ -802,7 +850,6 @@ int main(int argc, char **argv)
 {
 	int i;
 	const char *target = NULL;
-	int graphical;
 
 	for (i = 1; i < argc; i++) {
 		if (!strcmp(argv[i], "--help") || !strcmp(argv[i], "-h")) {
@@ -844,24 +891,13 @@ int main(int argc, char **argv)
 		return 1;
 	}
 
-	graphical = is_graphical();
+	/* The programs we start decide for themselves: take it out for them. */
+	const char *hold_env = getenv("TAM_OPEN_HOLD");
+	int hold = hold_env && *hold_env;
+	unsetenv("TAM_OPEN_HOLD");
 
-	if (is_url(target) && strncasecmp(target, "file://", 7) == 0) {
-		char *path = file_url_path(target);
-		if (!path) {
-			failf("not a local file URL: %s", target);
-			return 1;
-		}
-		int rc = open_local(path, graphical);
-		free(path);
-		return rc;
-	}
-
-	if (is_url(target)) {
-		if (graphical)
-			return detach_browser(target);
-		return run_terminal_browser(target);
-	}
-
-	return open_local(target, graphical);
+	int rc = open_target(target);
+	if (hold)
+		hold_text(rc);
+	return rc;
 }

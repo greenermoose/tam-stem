@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.25`
+- **Current version:** `0.3.26`
 
 ## Phase summary
 
@@ -25,7 +25,7 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
-| **0.3.26** | Retire or keep the XCompose helper (KB27) | Planned |
+| **0.3.27** | Retire or keep the XCompose helper (KB27) | Planned |
 
 ## Console password · [P05](plans/P05-console-password.md)
 
@@ -61,6 +61,7 @@ is 0.3.24 here.
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.25** | `tam-open` 0.3.0 opens text in `tam-view`, programs and data in `tam-dump`, folders in `tam-file` and PDFs in `tam-taos`, and says why when it cannot | Done in source (2026-12-26) |
+| **0.3.26** | `tam-open` 0.3.1 waits for Enter after a refusal, or a tool that prints and ends, when the program that ran it asks (NB18) | Done in source (2026-12-27) |
 
 ## How a milestone is done
 

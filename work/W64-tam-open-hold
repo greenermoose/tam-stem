@@ -1,0 +1,21 @@
+W64 - tam-open keeps its text on the screen (2026-12-27)
+
+AI: Claude Code 2.1.358 with claude-opus-5-6
+
+ASKED
+  "Do the next open work slice of tamlinux 0.9." NB18, tam-file opens files.
+  Fred approved the plan.
+
+DONE
+  tam-open 0.3.1, tam-stem 0.3.26. A program that draws over the terminal
+  sets TAM_OPEN_HOLD=1. tam-open then waits for Enter after a refusal, or
+  after a tool that prints and ends: chafa, ls, 7z, and pdftotext, bsdtar,
+  hexyl or od without less. Viewers have their own way out, so nothing waits
+  after them. The variable is not passed on. KB27 moved to 0.3.27.
+
+CHECKED
+  make check here and make test pass. The new test runs tam-open on a
+  pseudo-terminal.
+
+NOT CHECKED
+  A real console.

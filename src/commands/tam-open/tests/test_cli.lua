@@ -77,7 +77,7 @@ suite.test("version", function()
   with_fixture(function(f)
     local p = f.run({ "--version" })
     T.eq(p.code, 0)
-    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.0")
+    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.1")
   end)
 end)
 
@@ -446,6 +446,86 @@ suite.test("refusals say why", function()
     p = f.run({ "/dev/null" })
     T.eq(p.code, 1)
     T.contains(p.stderr, "character device")
+  end)
+end)
+
+local ffi = require("ffi")
+require("tam_test.pty") -- declares openpty, read and fcntl
+ffi.cdef[[ long tam_open_write(int fd, const void *data, unsigned long n) __asm__("write"); ]]
+
+-- Run tam-open on a terminal as tam-file does, press Enter when it asks, and
+-- return its exit status, what it showed, and whether it asked. The limit
+-- only ends a failed run.
+local function on_terminal(f, target, extra)
+  local env = f.copy_env({ PATH = f.bindir })
+  for k, v in pairs(extra) do env[k] = v end
+  local master, slave = ffi.new("int[1]"), ffi.new("int[1]")
+  local size = ffi.new("struct tam_test_winsize", { 24, 80 })
+  assert(ffi.C.tam_test_openpty(master, slave, nil, nil, size) == 0)
+  local fd = master[0]
+  assert(ffi.C.tam_test_pty_fcntl(fd, 4, ffi.cast("int", 2048)) == 0)
+  local child = P.spawn({ BIN, target },
+    { terminal = { master = fd, slave = slave[0] }, env = env, clear_env = true })
+  ffi.C.close(slave[0])
+  local text, asked, buffer = "", false, ffi.new("char[4096]")
+  local deadline = P.now() + 10
+  while P.now() < deadline do
+    local n = tonumber(ffi.C.tam_test_pty_read(fd, buffer, 4096))
+    if n > 0 then
+      text = text .. ffi.string(buffer, n)
+      if not asked and text:find("Press Enter to return", 1, true) then
+        asked = true
+        assert(child:poll() == nil, "it did not wait")
+        ffi.C.tam_open_write(fd, "\r", 1)
+      end
+    elseif child:poll() ~= nil then
+      break
+    else
+      P.sleep(0.005)
+    end
+  end
+  T.ok(P.now() < deadline, "tam-open did not end: " .. text)
+  ffi.C.close(fd)
+  return child:finish().code, text, asked
+end
+
+suite.test("text stays until Enter when the caller asks", function()
+  with_fixture(function(f)
+    local hold = { TAM_OPEN_HOLD = "1" }
+    make_tool(f.bindir, "chafa", 'printf "A PICTURE\\n"')
+    make_tool(f.bindir, "tam-view", 'printf "HOLD=%s.\\n" "$TAM_OPEN_HOLD"')
+    local img, txt = f.tmp .. "/image.png", f.tmp .. "/notes.txt"
+    H.write(img, PNG_1X1)
+    H.write(txt, "hello\n")
+
+    -- A tool that prints and ends.
+    local code, text, asked = on_terminal(f, img, hold)
+    T.eq(code, 0)
+    T.contains(text, "A PICTURE")
+    T.ok(asked)
+    -- A refusal.
+    code, text, asked = on_terminal(f, f.tmp .. "/absent", hold)
+    T.eq(code, 1)
+    T.contains(text, "No such file")
+    T.ok(asked)
+    -- A viewer has its own way out, and is not told to wait itself.
+    code, text, asked = on_terminal(f, txt, hold)
+    T.eq(code, 0)
+    T.contains(text, "HOLD=.")
+    T.ok(not asked)
+    -- Nobody asked.
+    code, text, asked = on_terminal(f, img, {})
+    T.eq(code, 0)
+    T.contains(text, "A PICTURE")
+    T.ok(not asked)
+  end)
+end)
+
+suite.test("without a terminal nothing waits", function()
+  with_fixture(function(f)
+    local p = f.run({ f.tmp .. "/absent" }, f.copy_env({ TAM_OPEN_HOLD = "1" }))
+    T.eq(p.code, 1)
+    T.ok(not p.stderr:find("Press Enter", 1, true))
   end)
 end)
 

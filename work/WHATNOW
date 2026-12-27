@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-26, with W63
+Updated: 2026-12-27, with W64
 
 STATE
+
+  0.3.26 on dev (W64): with TAM_OPEN_HOLD=1, tam-open 0.3.1 waits for Enter
+  after a refusal or a tool that prints and ends. tam-file 0.3.9 sets it.
+  tam-open 0.3.1 is installed in ~/.local/bin on bosgame. KB27 moved to
+  0.3.27.
 
   0.3.25 on dev (W63): tam-open 0.3.0 opens our own programs (Tamlinux 0.9
   NB17). Text no longer opens in the editor without --edit. Not installed or
@@ -229,7 +234,7 @@ STATE
 
 NEXT
 
-  0.3.26: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
+  0.3.27: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
 
   Check any issues reported during normal use of 0.8.7 against the
   pinned components. The compositor no longer requires wlroots.
