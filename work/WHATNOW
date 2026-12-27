@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-27, with W64
+Updated: 2026-12-27, with W65
 
 STATE
+
+  0.3.27 on dev (W65): the welcome before login has green leaves and a
+  brown trunk. Not installed or seen on a console. The trunk is gold where
+  the Tamlinux console palette is loaded, which is Arch only. KB27 moved to
+  0.3.28.
 
   0.3.26 on dev (W64): with TAM_OPEN_HOLD=1, tam-open 0.3.1 waits for Enter
   after a refusal or a tool that prints and ends. tam-file 0.3.9 sets it.

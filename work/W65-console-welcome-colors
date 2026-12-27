@@ -1,0 +1,25 @@
+W65 - Green leaves and a brown trunk before login (2026-12-27)
+
+AI: Claude Code 2.1.358 with claude-opus-5-6
+
+ASKED
+  "For the ascii art that displays before login on all rootstocks, can we
+  make the leaves of the Tamlinux tree green and the trunk brown?"
+
+DONE
+  tam-stem 0.3.27. console-welcome.lua colors the tree with console colors 2
+  and 3, written as raw escape codes. Grow copies them unchanged, so tam-bud
+  needs no change. KB27 moved to 0.3.28.
+
+CHECKED
+  agetty (Arch) and Alpine 3.25's BusyBox getty both print the colors on a
+  pseudo-terminal. Grow's JSON record keeps the escape codes. make test
+  passes.
+
+NOT CHECKED
+  A real console, and an install or upgrade on any rootstock.
+
+NOTE
+  Color 3 is brown (#aa5500) in the kernel's own palette. The Tamlinux
+  console palette makes it gold (#d7b04a). Only tam-vt-keymap.service loads
+  that palette, and it needs systemd, so the trunk is gold on Arch.

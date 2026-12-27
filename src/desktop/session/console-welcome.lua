@@ -40,10 +40,13 @@ for _, value in pairs(values) do
 end
 
 local greeting = version and ("Welcome to Tamlinux " .. version .. "!") or "Welcome to Tamlinux!"
-io.write("\n", [[
+-- The color codes are raw escapes because BusyBox getty has no \e{...} names.
+-- Color 3 is brown in the kernel's palette and gold in the Tamlinux palette.
+local green, brown, reset = "\27[32m", "\27[33m", "\27[0m"
+io.write("\n", green, [[
        /\\
       /\\/\\
-     ///\\\\\\       ]], greeting, "\n       ||\n\n")
+     ///\\\\\\]], reset, "       ", greeting, "\n       ", brown, "||", reset, "\n\n")
 if cultivar then
     io.write("     Cultivar:  ", cultivar, "\n")
 end
