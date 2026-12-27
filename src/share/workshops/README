@@ -1,0 +1,70 @@
+WORKSHOPS
+
+A workshop shows several designs for one thing, such as the dock, so that a
+person can use each of them before anyone builds the final one. The designs
+are on one display. The control panel, on another, says what each one is and
+changes which one is showing. This file is for whoever writes a workshop.
+
+    tam-workshop              open the panel and the showcase
+    tam-workshop NAME         open it at one workshop
+    tam-workshop list         list the workshops and their designs
+    tam-workshop check FOLDER say what is wrong with a workshop
+    tam-workshop picks        print the designs chosen, and the notes
+
+
+WHERE THEY GO
+
+    ~/.local/share/tamlinux/workshops/NAME/
+
+Workshops that come with Tamlinux are in share/tamlinux/workshops of the
+place it is installed. A folder of yours with the same name is used instead.
+TAM_WORKSHOP_PATH, a list of folders separated by colons, replaces both.
+
+An open panel follows the folder. It lists a new design as soon as its files
+are there, and shows the current one again when you change it.
+
+
+A WORKSHOP
+
+    dock/
+      workshop.json
+      today/design.json
+      quiet/design.json
+
+Folder names use a to z, 0 to 9 and "-". workshop.json:
+
+    {
+      "title": "The dock",
+      "kind": "graphical",
+      "about": "Four directions for the bar at the edge of the display.",
+      "designs": ["today", "quiet"]
+    }
+
+kind is "graphical" or "text". A graphical workshop needs a desktop and
+tam-twig. README-graphical, beside this file where tam-twig is installed,
+says what its designs may hold.
+designs sets the order; folders it leaves out follow by name.
+
+
+A DESIGN
+
+    {
+      "name": "Quiet",
+      "about": "Only the workspaces, the clock and one status button.",
+      "try": ["Click the status button.", "Open a window and move it."]
+    }
+
+  - Put the present design first, so that the others have something to be
+    compared with.
+  - Say in "about" what is different and why someone might want it, in one
+    or two sentences. Do not argue for a favorite.
+  - Give two to five things to try. Each one should bring out a difference.
+  - Make designs differ in a way a person can see at once. Three or four are
+    enough.
+  - Run tam-workshop check, then look at every design yourself.
+
+
+AFTERWARDS
+
+tam-workshop picks prints the choice and the notes. A choice is a wish, not
+an instruction to build: wait until the person asks for that.

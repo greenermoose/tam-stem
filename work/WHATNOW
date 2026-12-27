@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-27, with W65
+Updated: 2026-12-27, with W66
 
 STATE
+
+  0.3.28 on dev (W66): tam-workshop is the control panel of a place to try
+  designs (plans/P06, for Tamlinux 0.9.2). Building it needs libtam 0.51.0.
+  Open: tam-twig's showcase, then Fred's trial, then text workshops. KB27
+  moved to 0.3.29.
 
   0.3.27 on dev (W65): the welcome before login has green leaves and a
   brown trunk. Not installed or seen on a console. The trunk is gold where

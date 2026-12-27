@@ -26,7 +26,7 @@ PAR          = $(if $(findstring jobserver,$(MAKEFLAGS)),,-j$(JOBS))
 
 INSTALL_COMMANDS := $(patsubst %/Makefile,%,$(wildcard src/commands/*/Makefile))
 
-NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-vt-screenshot
+NATIVE_COMMANDS := tam-boot tam-file-select tam-journal tam-launch-journal tam-meter tam-monitor tam-open tam-vt-screenshot tam-workshop
 
 .PHONY: all _all test _test clean _clean install _install uninstall _uninstall \
 	install-product install-commands _install-commands install-data _install-data \
