@@ -70,9 +70,16 @@
       "format": "\u001b[90m\u250c\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500Software\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2500\u2510"
     },
     {
-      "type": "os",
-      "key": "\uf303 OS",
-      "keyColor": "blue"
+      "type": "command",
+      "key": "\udb80\udf2a Tamlinux",
+      "keyColor": "green",
+      "text": "printf '%s\\n' \"${TAMLINUX_ABOUT_CULTIVAR:-Tamlinux}\""
+    },
+    {
+      "type": "command",
+      "key": "\u2502 \u251c\uf17c Rootstock",
+      "keyColor": "blue",
+      "text": "printf '%s\\n' \"${TAMLINUX_ABOUT_ROOTSTOCK:-Linux}\""
     },
     {
       "type": "kernel",
