@@ -1,7 +1,8 @@
 # P06 — A workshop for designs
 
 **Status** — In progress for Tamlinux 0.9.2. The control panel is done in
-source, 0.3.28 ([W66](../work/W66-workshop)).
+source, 0.3.28 ([W66](../work/W66-workshop)), and so are text designs, 0.3.29
+([W67](../work/W67-text-showcase)).
 
 ## Goal
 
@@ -26,8 +27,8 @@ displays the panel and prompting share one.
 ## Where the parts live
 
 - **tam-stem**: `tam-workshop`, the format of a workshop, the guide for
-  agents (`src/share/workshops/README`), and later text showcases. A text
-  workshop needs only tam-stem.
+  agents (`src/share/workshops/README`) and text designs. A text workshop
+  needs only tam-stem.
 - **tam-twig**: `tam-workshop-showcase`, which runs a second `tam-pane` on
   the showcase display, and the workshops about the graphical desktop.
 - A person's own workshops: `~/.local/share/tamlinux/workshops`. Only
@@ -44,18 +45,38 @@ the work is done, or fails with the reason on its last line.
                                   a terminal window on a display
     stop
 
+## Text designs
+
+`tam-workshop show FOLDER` shows one in the terminal it is run in, until F12.
+The control panel runs it that way and gives it the whole terminal meanwhile.
+In WS08, `tam-balm` can start the same command on another display.
+
+A design may hold lines, workspaces, panes and menus, as data in
+`screen.json`. `src/share/workshops/README-text` says exactly what. Anything
+else, such as a new kind of item, is added to `screen.c` and `text.c`.
+
+    screen.c    reads screen.json and says what is wrong in it
+    text.c      lines, menus, keys and the mouse, with libtam-tui
+    pane.c      a program on a terminal of its own, with libtam-vte
+    cells.c     draws that terminal in the colors there are
+    input.c     what a program reads for a key or a mouse event
+    sandbox.c   the private home, and the commands that only say so
+
+The private home prevents accidents. It does not confine a program.
+
 ## Order of work
 
 The slices, what is done and what comes next are in one place, the [project
 plan](https://github.com/greenermoose/tamlinux/blob/dev/plans/P42-workshop.md).
-WS01 built the control panel here. WS07 (the text showcase) and part of WS08
-(displays in `tam-balm`) are the rest of this plan.
+WS01 built the control panel here and WS07 the text designs. Part of WS08
+(displays in `tam-balm`) is the rest of this plan.
 
 A choice is a wish. Building it for real is separate work that Fred asks
 for.
 
 ## Limits
 
+- On a text console the panel and a text design share one display until WS08.
 - The graphical showcase copies each picture through memory. Do not judge
   smoothness in it.
 - It is one display. A design that depends on several displays cannot be

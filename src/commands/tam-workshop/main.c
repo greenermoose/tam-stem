@@ -16,6 +16,7 @@ static void usage(FILE *out)
 		"       tam-workshop panel [WORKSHOP]\n"
 		"       tam-workshop list | picks | stop\n"
 		"       tam-workshop check FOLDER\n"
+		"       tam-workshop show FOLDER\n"
 		"\n"
 		"Try designs on one display while choosing them on another.\n"
 		"\n"
@@ -26,6 +27,8 @@ static void usage(FILE *out)
 		"  picks      print the designs that were chosen, and the notes\n"
 		"  stop       close the showcase\n"
 		"  check      say what is wrong with a workshop's folder\n"
+		"  show       show the text design in FOLDER in this terminal, until\n"
+		"             F12\n"
 		"  --version  print the version\n"
 		"  --help     show this help\n"
 		"\n"
@@ -83,6 +86,14 @@ static int check(const char *path)
 	if (!w)
 		return fail(err);
 	bool ok = true;
+	for (size_t i = 0; ok && !w->graphical && i < w->count; i++) {
+		struct ws_screen *s = ws_screen_load(w->designs[i].path, err,
+			sizeof err);
+		ok = s;
+		if (!ok)
+			fprintf(stderr, "tam-workshop: in %s:\n", w->designs[i].id);
+		ws_screen_free(s);
+	}
 	for (size_t i = 0; ok && w->graphical && ws_showcase_available() &&
 			i < w->count; i++)
 		ok = ws_showcase_run((const char *const[]){ "check",
@@ -134,6 +145,14 @@ int main(int argc, char **argv)
 	(void)tam_locale_init();
 	if (!strcmp(command, "check") && argc == 3)
 		return check(argv[2]);
+	if (!strcmp(command, "show") && argc == 3) {
+		char err[1024] = "";
+		const char *home = getenv("TAM_WORKSHOP_HOME");
+		char *copy = home && *home ? strdup(home) : NULL;
+		int status = ws_text_show(argv[2], copy, err, sizeof err);
+		free(copy);
+		return status ? fail(err) : 0;
+	}
 	if (!strcmp(command, "stop") && argc == 2) {
 		char err[512];
 		return ws_showcase_run((const char *const[]){ "stop", NULL }, err,

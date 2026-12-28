@@ -9,6 +9,7 @@ changes which one is showing. This file is for whoever writes a workshop.
     tam-workshop NAME         open it at one workshop
     tam-workshop list         list the workshops and their designs
     tam-workshop check FOLDER say what is wrong with a workshop
+    tam-workshop show FOLDER  show one text design in this terminal
     tam-workshop picks        print the designs chosen, and the notes
 
 
@@ -42,7 +43,8 @@ Folder names use a to z, 0 to 9 and "-". workshop.json:
 
 kind is "graphical" or "text". A graphical workshop needs a desktop and
 tam-twig. README-graphical, beside this file where tam-twig is installed,
-says what its designs may hold.
+says what its designs may hold. A text workshop needs only a terminal;
+README-text says what its designs may hold.
 designs sets the order; folders it leaves out follow by name.
 
 

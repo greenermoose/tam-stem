@@ -1,0 +1,10 @@
+{
+  "name": "Today",
+  "about": "The line as it is now: a number for each workspace, the one that is shown standing out, and the mode.",
+  "try": [
+    "Press Alt+2 and Alt+3, or click a number, to go to another workspace.",
+    "Go to workspace 4, which starts a shell, and run a program in it.",
+    "Without looking for long, say which workspace has the notes.",
+    "With a mouse, click the mode. It changes only the word here."
+  ]
+}

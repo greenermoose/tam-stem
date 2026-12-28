@@ -1,0 +1,37 @@
+W67 - Text designs in tam-workshop (2026-12-27)
+
+AI: Claude Code 2.1.358 with claude-opus-5-6
+
+ASKED
+  "Plan: Do the next slice of the workshop project." Then, for the plan:
+  "Proceed"
+
+  WS03 is first in the project plan, but tam-pane and tam-twig were claimed,
+  so this is WS07.
+
+DONE
+  tam-stem 0.3.29 (plans/P06). tam-workshop 0.2.0 shows a text design over
+  the whole terminal, with real programs in its panes. F12 goes back to the
+  control panel. A design is data, in screen.json:
+  src/share/workshops/README-text says what it may hold. The sample is
+  status-line, with the designs Today and Names.
+
+  Programs get a private home with sample files, and commands that would
+  change the computer only say so.
+
+  The control panel opens first and waits for Enter before a text design,
+  which would cover it. Its Note button now fits at 80 columns. KB27 moved
+  to 0.3.30.
+
+DIFFERENT FROM THE PLAN
+  Each control panel has a private home of its own, tam-workshop-text.XXXXXX
+  in the runtime folder, so that two panels cannot remove each other's.
+
+CHECKED
+  tests/test_workshop_text.lua: 10 tests in a pseudo-terminal, with no
+  tam-workshop-showcase; the sample designs at 80x25 and 132x43. The 11
+  earlier tests still pass. The new tests also pass in a build with the
+  address and undefined behavior sanitizers.
+
+NOT CHECKED
+  A real text console: its colors, its font and its mouse.

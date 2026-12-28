@@ -1,0 +1,88 @@
+TEXT WORKSHOPS
+
+README, beside this file, says what a workshop is and how to write one. This
+file says what a design of a text workshop may hold. tam-workshop shows it by
+itself: a graphical desktop and tam-twig are not needed. status-line is an
+example.
+
+A design is lines at the top and bottom of the screen, and workspaces whose
+panes run real programs. It is all data, in screen.json beside design.json.
+
+
+SCREEN.JSON
+
+    {
+      "lines": [
+        { "at": "top", "bg": 8,
+          "left": ["workspaces", "mode"], "right": ["clock"] }
+      ],
+      "workspaces": [
+        {},
+        { "panes": [{ "run": ["tam-view", "Documents/notes.md"] }] }
+      ]
+    }
+
+lines, up to 4:
+  at                   "top" or "bottom"
+  fg, bg               palette colors, 0 to 255; without them, the
+                       terminal's own
+  left, center, right  the items on each side, in order
+
+workspaces, 1 to 9. {} starts a shell when it is first shown:
+  name    shown in place of the number
+  split   "side-by-side" or "stacked"
+  panes   up to 4. Each has "run", the words of a command (a shell without
+          it), and "size", its share of the space (1 without it).
+
+
+ITEMS
+
+An item is a name, or an object when there is more to say about it.
+
+  "workspaces"   the workspaces, the one that is shown standing out. A click
+                 goes there. {"item": "workspaces", "show": "programs"} adds
+                 the name of each one's program. A name catches up when
+                 something on the screen changes.
+  "mode"         set, mirror or separate. A click changes only the word.
+  "title"        the title of the program that has the keyboard
+  "clock"        {"item": "clock", "format": "%a %H:%M"}, as in date(1). It
+                 is drawn again each minute, so leave out the seconds.
+  text           {"item": "text", "text": "Hello"}
+  menu           {"item": "menu", "label": "Go", "key": "Alt+g",
+                  "entries": [
+                    {"label": "Files", "run": ["tam-file"]},
+                    {"label": "Shut Down", "say": "This would shut down"}]}
+                 run starts a program in the next workspace that is {} and
+                 not in use. say only answers, on the bottom row.
+
+When a line is too narrow, its center goes first, then its right side.
+
+
+KEYS
+
+  F12            back to the control panel. No design or program gets it.
+  Alt+1 to 9     go to a workspace
+  Alt+Tab        go to the next pane
+  PgUp, PgDn     look back, unless the program uses the whole screen
+  Enter          start a program again that has ended
+
+Alt does what Meta does in tam-balm. A click also goes to a pane. The bottom
+row, which says how to go back, is not part of the design.
+
+
+WHAT TO EXPECT
+
+  - Programs get a private home with a few sample files. What they write
+    lasts until Reset, or until the control panel closes. Going back to the
+    panel ends the programs.
+  - sudo, systemctl and the tam- commands that would change the computer
+    only say so. That is against accidents. It does not confine a program,
+    which can still change the person's real files if told where they are.
+  - A design is shown again, from the start, as soon as screen.json changes.
+  - Colors are those the terminal has. The Linux console has 16.
+
+
+LOOKING FOR A PROBLEM
+
+  tam-workshop check FOLDER    say what is wrong in a workshop
+  tam-workshop show FOLDER     show one design without the panel

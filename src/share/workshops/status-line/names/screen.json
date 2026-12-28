@@ -1,0 +1,11 @@
+{
+  "lines": [
+    { "at": "top", "bg": 8, "left": [{ "item": "workspaces", "show": "programs" }, "mode"] }
+  ],
+  "workspaces": [
+    {},
+    { "panes": [{ "run": ["tam-view", "Documents/notes.md"] }] },
+    { "panes": [{ "run": ["tam-file"] }] },
+    {}, {}, {}, {}, {}, {}
+  ]
+}

@@ -1,13 +1,17 @@
 WHATNOW
 
-Updated: 2026-12-27, with W66
+Updated: 2026-12-27, with W67
 
 STATE
 
+  0.3.29 on dev (W67): tam-workshop 0.2.0 shows text designs in any
+  terminal, without tam-twig (WS07). Next here is WS08, displays in
+  tam-balm, which starts in tam-balm. KB27 moved to 0.3.30.
+
   0.3.28 on dev (W66): tam-workshop is the control panel of a place to try
   designs (plans/P06, for Tamlinux 0.9.2). Building it needs libtam 0.51.0.
-  The order of work is in tamlinux plans/P42-workshop.md; WS07, the text
-  showcase, is ready here. KB27 moved to 0.3.29.
+  The order of work is in tamlinux plans/P42-workshop.md. KB27 moved to
+  0.3.29.
 
   0.3.27 on dev (W65): the welcome before login has green leaves and a
   brown trunk. Not installed or seen on a console. The trunk is gold where
@@ -244,7 +248,7 @@ STATE
 
 NEXT
 
-  0.3.27: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
+  0.3.30: Retire or keep the XCompose helper (KB27; plans/P02-keyboard-helpers.md).
 
   Check any issues reported during normal use of 0.8.7 against the
   pinned components. The compositor no longer requires wlroots.

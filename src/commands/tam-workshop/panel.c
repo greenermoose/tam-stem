@@ -6,8 +6,10 @@
 #include <dirent.h>
 #include <errno.h>
 #include <fcntl.h>
-#include <signal.h>
 #include <limits.h>
+#include <poll.h>
+#include <signal.h>
+#include <spawn.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -15,6 +17,9 @@
 #include <sys/epoll.h>
 #include <sys/eventfd.h>
 #include <sys/inotify.h>
+#include <sys/mman.h>
+#include <sys/syscall.h>
+#include <sys/wait.h>
 #include <unistd.h>
 
 #include <tam_tty.h>
@@ -23,6 +28,12 @@
 
 #define COUNT(a) (sizeof(a) / sizeof((a)[0]))
 #define VIEW "panel"
+#define TEXT_HINT "Press Enter to try a design. F12 comes back here."
+
+extern char **environ;
+
+static volatile sig_atomic_t ended; /* SIGHUP or SIGTERM came */
+static int ended_fd = -1;
 #define LINES_MAX 256
 #define FOLDER_EVENTS \
 	(IN_CLOSE_WRITE | IN_MOVED_TO | IN_MOVED_FROM | IN_CREATE | IN_DELETE)
@@ -69,6 +80,7 @@ struct panel {
 	bool error, running;
 	int events, folders; /* epoll, and the inotify inside it */
 	int shown_watch;
+	char *home;          /* the private home of text designs, or NULL */
 };
 
 static struct ws_workshop *workshop(const struct panel *p)
@@ -230,7 +242,9 @@ static void role_row(void *ctx, size_t index, tam_tui_row_t *out)
 
 static void draw_designs(struct panel *p, tam_tui_rect_t body)
 {
-	static const tam_tui_pane_t sizes[] = { { 22, 1, 0 }, { 30, 2, 1 } };
+	/* Room for every button at 80 columns; below that the list stays. */
+	const tam_tui_pane_t sizes[] = { { 22, 1, 0 },
+		{ body.cols >= 80 ? 54 : 30, 2, 1 } };
 	static const tam_tui_column_t columns[] = {
 		{ { 8, 1, 1 }, false }, { { 7, 0, 0 }, true }
 	};
@@ -315,6 +329,87 @@ static void draw(struct panel *p)
 
 /* ---- The showcase ---------------------------------------------------- */
 
+/* Wait for a design in this terminal to end, and end it with the panel. */
+static bool wait_for(pid_t pid)
+{
+	int fd = (int)syscall(SYS_pidfd_open, pid, 0), status = 0;
+	struct pollfd fds[] = { { fd, POLLIN, 0 }, { ended_fd, POLLIN, 0 } };
+	while (fd >= 0 && !fds[0].revents) {
+		if (poll(fds, 2, -1) > 0 && fds[1].revents) {
+			(void)kill(pid, SIGTERM);
+			fds[1].fd = -1;
+		}
+	}
+	while (waitpid(pid, &status, 0) < 0 && errno == EINTR)
+		;
+	if (fd >= 0)
+		close(fd);
+	return WIFEXITED(status) && WEXITSTATUS(status) == 0;
+}
+
+/* The last line that was written to a file. */
+static void last_line(int fd, char *out, size_t cap)
+{
+	char text[1024];
+	ssize_t n = pread(fd, text, sizeof text - 1, 0);
+	size_t len = n > 0 ? (size_t)n : 0;
+	while (len && text[len - 1] == '\n')
+		len--;
+	text[len] = '\0';
+	const char *at = strrchr(text, '\n');
+	snprintf(out, cap, "%s", len ? at ? at + 1 : text :
+		"The design ended early");
+}
+
+/* A text design takes this terminal until F12. */
+static void show_text(struct panel *p, struct ws_workshop *w,
+	struct ws_design *d)
+{
+	char err[512], text[512];
+	if (!p->home && !(p->home = ws_sandbox_create(err, sizeof err))) {
+		say(p, true, err);
+		return;
+	}
+	ws_state_set(&p->state, w->id, "shown", d->id);
+	save(p);
+	posix_spawn_file_actions_t files;
+	int log = memfd_create("tam-workshop", MFD_CLOEXEC);
+	if (log < 0 || posix_spawn_file_actions_init(&files) != 0) {
+		say(p, true, "Cannot start the design");
+		if (log >= 0)
+			close(log);
+		return;
+	}
+	(void)posix_spawn_file_actions_adddup2(&files, log, STDERR_FILENO);
+	char *const argv[] = { "tam-workshop", "show", d->path, NULL };
+	pid_t pid;
+	setenv("TAM_WORKSHOP_HOME", p->home, 1);
+	(void)tam_tui_suspend(p->tui);
+	int failed = posix_spawn(&pid, "/proc/self/exe", &files, NULL, argv,
+		environ);
+	bool ok = !failed && wait_for(pid);
+	(void)tam_tui_resume(p->tui);
+	(void)posix_spawn_file_actions_destroy(&files);
+	if (ok) {
+		snprintf(text, sizeof text, "Back from %s", d->name);
+	} else if (failed) {
+		snprintf(text, sizeof text, "Cannot start the design: %s",
+			strerror(failed));
+	} else {
+		last_line(log, text, sizeof text);
+	}
+	close(log);
+	say(p, !ok, text);
+}
+
+static void leave_home(struct panel *p)
+{
+	if (p->home)
+		ws_sandbox_remove(p->home);
+	free(p->home);
+	p->home = NULL;
+}
+
 static void show(struct panel *p)
 {
 	struct ws_workshop *w = workshop(p);
@@ -322,7 +417,7 @@ static void show(struct panel *p)
 	if (!w || !d)
 		return;
 	if (!w->graphical) {
-		say(p, true, "This tam-workshop cannot show text designs yet");
+		show_text(p, w, d);
 		return;
 	}
 	const char *display = display_for(p, WS_SHOWCASE);
@@ -363,7 +458,13 @@ static void step(struct panel *p, long delta)
 
 static void reset(struct panel *p)
 {
+	struct ws_workshop *w = workshop(p);
 	char err[512];
+	if (w && !w->graphical) {
+		leave_home(p);
+		show(p);
+		return;
+	}
 	if (!ws_showcase_run((const char *const[]){ "stop", NULL }, err,
 			sizeof err)) {
 		say(p, true, err);
@@ -552,6 +653,8 @@ static void open_tab(struct panel *p, size_t tab)
 	p->view = (tam_tui_view_t){ 0 };
 	if (w)
 		select_ids(p, w->id, ws_state_get(&p->state, w->id, "shown"));
+	if (w && !w->graphical)
+		say(p, false, TEXT_HINT);
 }
 
 static void act(struct panel *p, const char *action)
@@ -641,9 +744,6 @@ static void woken(struct panel *p, tam_tui_actions_t *actions, int keys_fd)
 	}
 	draw(p);
 }
-
-static volatile sig_atomic_t ended; /* SIGHUP or SIGTERM came */
-static int ended_fd = -1;
 
 static int run(struct panel *p, tam_tty_t *tty, tam_tui_actions_t *actions,
 	int keys_fd)
@@ -777,13 +877,17 @@ int ws_panel_run(struct ws_catalog *catalog, const char *id)
 	if (catalog->problem)
 		say(p, true, catalog->problem);
 	draw(p);
-	if (!p->error)
+	/* A text design would cover the panel before it has been read. */
+	if (!p->error && workshop(p) && workshop(p)->graphical)
 		show(p);
+	else if (!p->error && workshop(p))
+		say(p, false, TEXT_HINT);
 	draw(p);
 	int status = run(p, &tty, actions, keys_fd);
 
 	tam_tty_watch_fd(&tty, -1);
 	tam_tui_close(p->tui);
+	leave_home(p);
 	if (p->showing && !ws_showcase_run((const char *const[]){ "stop", NULL },
 			err, sizeof err)) {
 		fprintf(stderr, "tam-workshop: %s\n", err);

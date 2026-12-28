@@ -1,0 +1,10 @@
+{
+  "name": "Names",
+  "about": "Each workspace that is in use also shows the name of its program, so you can find one without going there. The line changes as programs come and go.",
+  "try": [
+    "Press Alt+2 and Alt+3. The workspaces you have been to keep their names.",
+    "Go to workspace 4, run a program, and watch its name.",
+    "Say which workspace has the notes.",
+    "Start programs in several workspaces. Is the line still easy to read?"
+  ]
+}
