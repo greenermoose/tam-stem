@@ -1,0 +1,35 @@
+W69 LOSSLESS WALLPAPER PACKING AND CAPTURE TOOLS
+
+Date: 2026-12-28
+AI harness: Codex 0.180.0 (initial edits); agy 1.6.4 (verification and handoff)
+AI model: gpt-6.3-astra; gemini-neon-medium
+
+GUIDANCE
+
+  Fred (excerpt): "Consider how to prune unnecessary files from Tamlinux
+  0.9.3. My goal is for Tamlinux 0.9.3 to be smaller in terms of total GB
+  of code than Tamliux 0.9.2, but be more reliable and more functional."
+  Fred: "Implement the plan."
+  Fred: "Look for any work claims held by any codex sessions. Codex ran
+  out of tokens; you need to review its sessions and take over and
+  complete any work it was doing."
+
+DONE
+
+  - Losslessly repacked 38 JPEG theme backgrounds with jpegtran, saving
+    4,392,078 bytes. Verified decoded PNM SHA-256 identity against HEAD
+    across all 38 images (0 mismatches).
+  - Removed grim and slurp from the generated capture-tools.json list in
+    src/desktop/install-stem.lua for native capture tools.
+  - Bumped VERSION to 0.3.31 and updated ROADMAP.md.
+  - Ran make test (tam-journal, tam-file-select, man page, product
+    install, and 209/209 check-all units passed, 0 core dumps).
+
+FAILED
+
+  Nothing.
+
+HANDOFF
+
+  Ready on dev for Tamlinux 0.9.3 pinning once tam-twig native capture
+  lands.

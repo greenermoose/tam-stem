@@ -1,8 +1,15 @@
 WHATNOW
 
-Updated: 2026-12-27, with W67
+Updated: 2026-12-28, with W69
 
 STATE
+
+  0.3.31 on dev (W69): 38 JPEG theme backgrounds repacked losslessly with
+  jpegtran (-4,392,078 bytes, 0 decoded-pixel mismatches) and grim/slurp
+  dropped from generated capture-tools.json. Full suite passed (209/209).
+
+  0.3.30 on dev (W68): tam-restart-xcompose kept and documented as
+  Fcitx5-only (KB27).
 
   0.3.29 on dev (W67): tam-workshop 0.2.0 shows text designs in any
   terminal, without tam-twig (WS07). Next here is WS08, displays in

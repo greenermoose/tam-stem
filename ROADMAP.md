@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.30`
+- **Current version:** `0.3.31`
 
 ## Phase summary
 
@@ -25,6 +25,7 @@ Say "Do the next work slice for tam-stem" to continue.
 
 | Version | Milestone | Status |
 | --- | --- | --- |
+| **0.3.31** | Lossless wallpaper packing and native capture tools | Develop |
 | **0.3.30** | Retire or keep the XCompose helper (KB27) | Done (2026-12-27; kept and documented as Fcitx5-only) |
 
 ## Console password · [P05](plans/P05-console-password.md)

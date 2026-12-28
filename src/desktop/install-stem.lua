@@ -127,7 +127,7 @@ local function install(options)
         "share/icons/hicolor/256x256/apps/tamlinux-discord.png")
 
     local tools = { '"englishData": "/usr/share/tessdata/eng.traineddata"' }
-    for _, name in ipairs({ "ffmpeg", "ffprobe", "gpu-screen-recorder", "grim", "mpv", "slurp",
+    for _, name in ipairs({ "ffmpeg", "ffprobe", "gpu-screen-recorder", "mpv",
             "tesseract", "v4l2-ctl", "wl-copy", "zbarimg" }) do
         tools[#tools + 1] = ('"%s": "/usr/bin/%s"'):format(name, name)
     end
