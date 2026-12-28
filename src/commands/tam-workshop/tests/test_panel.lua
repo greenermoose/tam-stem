@@ -5,17 +5,9 @@ local proc = require("tam.proc")
 
 local ROOT = H.ROOT
 local BIN = os.getenv("TAM_WORKSHOP_TEST_BIN")
-  or (ROOT .. "/src/commands/tam-workshop/build/tam-workshop")
+  or (ROOT .. "/src/commands/tam-workshop/build/tam-workshop") -- "make check" builds it
 
-local T = H.suite("test_workshop")
-
-if os.getenv("TAM_WORKSHOP_TEST_BIN") == nil and not H.isfile(BIN) then
-  local args = { "make", "-C", ROOT .. "/src/commands/tam-workshop", "all" }
-  local prefix = os.getenv("LIBTAM_PREFIX")
-  if prefix then args[#args + 1] = "LIBTAM_PREFIX=" .. prefix end
-  local r = H.run(args, { timeout = 60 })
-  if r.code ~= 0 then error("Cannot build tam-workshop:\n" .. r.out .. r.err) end
-end
+local T = H.suite("test_panel")
 
 local function design(dir, name)
   H.mkdirp(dir)

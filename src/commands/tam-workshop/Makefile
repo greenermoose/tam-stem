@@ -34,7 +34,7 @@ build/tam-workshop: $(OBJECTS)
 	$(CC) $(CFLAGS) $(LDFLAGS) $^ $(TUI_LIBS) -o $@
 
 check: build/tam-workshop
-	TAM_WORKSHOP_TEST_BIN=$(CURDIR)/build/tam-workshop $(LUA) ../../../tests/run.lua ../../../tests/test_workshop.lua ../../../tests/test_workshop_text.lua
+	$(LUA) ../../../tests/run.lua tests/test_panel.lua tests/test_text.lua
 
 install: build/tam-workshop
 	install -Dm755 build/tam-workshop $(DESTDIR)$(PREFIX)/bin/tam-workshop

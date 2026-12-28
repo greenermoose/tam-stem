@@ -28,9 +28,11 @@ DIFFERENT FROM THE PLAN
   in the runtime folder, so that two panels cannot remove each other's.
 
 CHECKED
-  tests/test_workshop_text.lua: 10 tests in a pseudo-terminal, with no
-  tam-workshop-showcase; the sample designs at 80x25 and 132x43. The 11
-  earlier tests still pass. The new tests also pass in a build with the
+  src/commands/tam-workshop/tests/test_text.lua: 10 tests in a
+  pseudo-terminal, with no tam-workshop-showcase; the sample designs at
+  80x25 and 132x43. The 11 earlier tests still pass, now beside them in
+  test_panel.lua. In the shared tests folder they were built and run twice at
+  once, and one run could replace the program while the other used it. The new tests also pass in a build with the
   address and undefined behavior sanitizers.
 
 NOT CHECKED
