@@ -1,0 +1,20 @@
+W70-remove-backgrounds-previews
+
+Date: 2026-12-28
+Version: 0.3.33
+Plan: tamlinux P44-remove-backgrounds-and-previews (D364, D365)
+
+Prompt:
+  /plan Remove background and preview
+
+Changes:
+  - Deleted 68 bundled theme background images (src/desktop/assets/themes/*/backgrounds/)
+    and 66 preview/unlock images (preview.png, preview-unlock.png, unlock.png).
+  - Deleted src/desktop/assets/retired-backgrounds.json and pruned 135 removed entries
+    from src/desktop/assets/origins.json.
+  - Deleted commands tam-theme-bg-install, tam-theme-bg-next, and tam-theme-bg-set.
+  - Simplified src/desktop/theme/engine.lua: removed background selection/preservation/
+    retirement, PNG synthesis (solid_png, tamarack_preview, zlib/SHA-256 helpers), and
+    both tam-menu-images pickers; sync_shell now only calls tam-shell -q theme reload.
+  - Updated tests/test_theme_ownership.lua (33/33 passing) and verified clean staged
+    theme switching without creating background state or touching user background files.

@@ -207,27 +207,13 @@ T("tamarack keeps personal gtk4 theme output", function()
   H.eq(H.read(fx.current .. "/theme/gtk3.css"), personal)
 end)
 
-T("tamarack picker previews are generated from palette", function()
-  local fx = new_fixture()
-  local recorder = fx.base .. "/picker-arguments"
-  fx:stub("tam-menu-images", 'printf "%s\\n" "$@" > "' .. recorder .. '"')
-  fx:call("set", { "tamarack-dark" })
-  fx:call("switcher")
-  local args = H.read(recorder)
-  H.contains(args, "theme-picker")
-  local previews = H.find(fx.base .. "/cache/tamlinux/theme-picker", "tamarack-*.png")
-  H.eq(#previews, 2)
-  for _, p in ipairs(previews) do
-    H.eq(H.read(p):sub(1, 8), "\x89PNG\r\n\x1a\n")
-  end
-end)
-
 T("fresh initialize generates owned state without application adapters", function()
   local fx = new_fixture()
   fx:stub("tam-theme-set-foot", "exit 17")
   fx:call("initialize", nil, { env = { TAMLINUX_THEME_OFFLINE = "" } })
   H.eq(H.read(fx.current .. "/theme.name"), "tokyo-night\n")
-  H.ok(H.islink(fx.current .. "/background"))
+  H.ok(not H.exists(fx.current .. "/background"))
+  H.ok(not H.exists(fx.current .. "/background.selection"))
   H.ok(not H.exists(fx.config))
   local before = H.read(fx.current .. "/theme/colors.toml")
   fx:call("initialize")
@@ -285,49 +271,24 @@ T("initialize migrates owned theme link and preserves selection", function()
   H.ok(found, "migration journal")
 end)
 
-T("switch migrates legacy link without losing background", function()
+T("switch migrates legacy link and leaves user backgrounds untouched", function()
   local fx = new_fixture()
   local legacy = fx.state .. "/tamlinux/theme-generations/legacy"
-  H.mkdirp(legacy .. "/backgrounds")
-  local image = legacy .. "/backgrounds/personal.png"
-  H.write(image, "personal artwork")
+  H.mkdirp(legacy)
+  H.write(legacy .. "/colors.toml", 'background = "#112233"\n')
+  local personal_dir = fx.config .. "/tamlinux/backgrounds/tokyo-night"
+  H.mkdirp(personal_dir)
+  local personal_img = personal_dir .. "/personal.png"
+  H.write(personal_img, "personal artwork")
   H.mkdirp(fx.current)
   H.symlink(legacy, fx.current .. "/theme")
   H.write(fx.current .. "/theme.name", "personal\n")
-  H.symlink(image, fx.current .. "/background")
   fx:call("set", { "tamarack-dark" })
   H.ok(H.isdir(fx.current .. "/theme"))
   H.ok(not H.islink(fx.current .. "/theme"))
-  H.eq(H.read(fx.current .. "/background"), "personal artwork")
-  H.eq(H.read(image), "personal artwork")
-end)
-
-T("active directory background survives switch and failure", function()
-  local fx = new_fixture()
-  fx:call("set", { "tokyo-night" })
-  local image = H.listdir(fx.current .. "/theme/backgrounds")[1]
-  image = fx.current .. "/theme/backgrounds/" .. image
-  local original = H.read(image)
-  local background = fx.current .. "/background"
-  os.remove(background)
-  H.symlink(image, background)
-  fx:stub("tam-theme-set-gnome", "exit 7")
-  fx:call("set", { "tamarack-dark" }, { success = false, env = { TAMLINUX_THEME_OFFLINE = "" } })
-  H.eq(H.read(background), original)
-  H.eq(H.read(fx.current .. "/theme.name"), "tokyo-night\n")
-  fx:call("set", { "tamarack-dark" })
-  H.eq(H.read(background), original)
-  H.ok(not H.islink(fx.current .. "/theme"))
-  local retired_ok = false
-  for _, m in ipairs(H.find(fx.state .. "/tamlinux/settings-recovery", "manifest.json")) do
-    local j = H.json_decode(H.read(m))
-    if j.retiredTheme then
-      for _, p in ipairs(H.find(j.retiredTheme .. "/backgrounds", "*")) do
-        if H.isfile(p) and H.read(p) == original then retired_ok = true end
-      end
-    end
-  end
-  H.ok(retired_ok, "retired background archived")
+  H.ok(not H.exists(fx.current .. "/background"))
+  H.ok(not H.exists(fx.current .. "/background.selection"))
+  H.eq(H.read(personal_img), "personal artwork")
 end)
 
 T("invalid input cannot mutate selection", function()
@@ -628,115 +589,6 @@ T("repo theme cannot publish executable configs or external links", function()
   H.ok(not H.exists(fx.current .. "/theme/vscode.json"))
 end)
 
-T("background set next refresh and failed set", function()
-  local fx = new_fixture()
-  fx:call("set", { "tokyo-night" })
-  local image = fx.base .. "/image with spaces.png"
-  H.write(image, "image")
-  fx:call("bg-set", { image })
-  H.eq(H.readlink(fx.current .. "/background"), image)
-  fx:call("refresh")
-  H.eq(H.readlink(fx.current .. "/background"), image)
-  fx:call("bg-set", { fx.base .. "/missing.png" }, { success = false })
-  H.eq(H.readlink(fx.current .. "/background"), image)
-  fx:call("bg-next")
-  H.ne(H.readlink(fx.current .. "/background"), image)
-end)
-
-T("refresh retires bundled background and journals original", function()
-  local fx = new_fixture()
-  fx:call("set", { "tokyo-night" })
-  -- Any name works: the file is created here, then bg-set and refreshed.
-  local old = fx.current .. "/theme/backgrounds/6-oma.jpg"
-  H.write(old, "retained original image")
-  fx:call("bg-set", { old })
-  fx:call("refresh")
-  H.ne(H.readlink(fx.current .. "/background"), old)
-  H.ok(H.isfile(fx.current .. "/background"))
-  local saved_ok = false
-  for _, p in ipairs(H.find(fx.state .. "/tamlinux/theme-generations", "6-oma.jpg")) do
-    if H.read(p) == "retained original image" then saved_ok = true end
-  end
-  H.ok(saved_ok, "retired background bytes")
-  local journaled = false
-  for _, m in ipairs(H.find(fx.state .. "/tamlinux/settings-recovery", "manifest.json")) do
-    local doc = H.json_decode(H.read(m))
-    for _, f in ipairs(doc.files or {}) do
-      if f.symlink == old then journaled = true end
-    end
-  end
-  H.ok(journaled, "symlink journal")
-end)
-
-T("switch preserves dangling personal background link", function()
-  local fx = new_fixture()
-  H.mkdirp(fx.current)
-  H.symlink("/unavailable/personal.png", fx.current .. "/background")
-  fx:call("set", { "tamarack-dark" })
-  H.eq(H.readlink(fx.current .. "/background"), "/unavailable/personal.png")
-end)
-
-T("switch preserves independent personal background", function()
-  local fx = new_fixture()
-  fx:call("set", { "tokyo-night" })
-  local personal = fx.base .. "/personal.png"
-  H.write(personal, "personal image")
-  fx:call("bg-set", { personal })
-  fx:call("set", { "tamarack-dark" })
-  H.eq(H.readlink(fx.current .. "/background"), personal)
-  H.eq(H.read(personal), "personal image")
-end)
-
-local function png_idat_hex(path)
-  local ffi = require("ffi")
-  pcall(ffi.cdef, "int uncompress(unsigned char *dest, unsigned long *destLen, const unsigned char *source, unsigned long sourceLen);")
-  local z = ffi.load("z")
-  local data = assert(H.read(path))
-  local b1, b2, b3, b4 = data:byte(34, 37)
-  local size = b1 * 16777216 + b2 * 65536 + b3 * 256 + b4
-  local compressed = data:sub(42, 41 + size)
-  local out = ffi.new("unsigned char[64]")
-  local out_len = ffi.new("unsigned long[1]", 64)
-  assert(z.uncompress(out, out_len, ffi.cast("const unsigned char*", compressed), #compressed) == 0)
-  local hex = {}
-  for i = 0, tonumber(out_len[0]) - 1 do hex[i + 1] = string.format("%02x", out[i]) end
-  return table.concat(hex)
-end
-
-T("tamarack background follows personal palette override", function()
-  local fx = new_fixture()
-  fx:call("set", { "tamarack-dark" })
-  local colors = H.read(fx.current .. "/theme/colors.toml"):gsub("#0f1410", "#142418")
-  local user = fx.config .. "/tamlinux/themes/tamarack-dark"
-  H.mkdirp(user)
-  H.write(user .. "/colors.toml", colors)
-  fx:call("set", { "tamarack-dark" })
-  local png = fx.current .. "/theme/backgrounds/tamarack.png"
-  H.eq(png_idat_hex(png), "00142418")
-  H.eq(H.read(user .. "/colors.toml"), colors)
-end)
-
-T("tamarack generates small solid default background", function()
-  local fx = new_fixture()
-  fx:call("set", { "tamarack-dark" })
-  local background = fx.current .. "/background"
-  H.ok(H.isfile(background))
-  local data = H.read(background)
-  H.eq(data:sub(1, 8), "\x89PNG\r\n\x1a\n")
-  H.less(#data, 256)
-  H.eq(png_idat_hex(background), "000f1410")
-end)
-
-T("refresh preserves same named personal background", function()
-  local fx = new_fixture()
-  fx:call("set", { "tokyo-night" })
-  local personal = fx.base .. "/6-oma.jpg"
-  H.write(personal, "personal image")
-  fx:call("bg-set", { personal })
-  fx:call("refresh")
-  H.eq(H.readlink(fx.current .. "/background"), personal)
-end)
-
 T("remove preserves user tree and returns to baseline", function()
   local fx = new_fixture()
   local user = fx.config .. "/tamlinux/themes/extra"
@@ -843,18 +695,6 @@ T("malformed fontconfig restores terminal writes", function()
   H.ok(not H.exists(fx.config .. "/fontconfig/conf.d/99-tamlinux-monospace.conf"))
 end)
 
-T("picker preload keeps its images and does not lock readers", function()
-  local fx = new_fixture()
-  fx:stub("tam-menu-images", 'test -d "${@: -1}"; printf "%s" "${@: -1}"')
-  local r = fx:call("switcher", { "--preload" })
-  local previews = r.out:gsub("%s+$", "")
-  H.ok(H.isdir(previews))
-  for _, name in ipairs(H.listdir(previews)) do
-    H.ok(H.exists(previews .. "/" .. name))
-  end
-  H.eq(fx:call("current").out, "Tokyo Night\n")
-end)
-
 T("font package install refuses inherited or failed resolution", function()
   local fx = new_fixture()
   local command = ROOT .. "/src/commands/tam-pkg-add/tam-pkg-add"
@@ -876,40 +716,16 @@ T("asset fastfetch config has owned names", function()
   H.not_contains(H.read(ASSETS .. "/fastfetch.json"):lower(), "omarchy")
 end)
 
-T("background selection and offline sync rebuild derived state", function()
+T("offline sync rebuilds derived theme state", function()
   local fx = new_fixture()
   fx:call("set", { "tokyo-night" })
-  local selection = H.json_decode(H.read(fx.current .. "/background.selection"))
-  H.eq(selection.format, 1)
-  H.eq(selection.kind, "theme")
-  H.eq(selection.theme, "tokyo-night")
-  local personal_dir = fx.config .. "/tamlinux/backgrounds/tokyo-night"
-  H.mkdirp(personal_dir)
-  local personal_img = personal_dir .. "/custom.png"
-  H.write(personal_img, "\x89PNG\r\n\x1a\ncustom")
-  fx:call("bg-set", { personal_img })
-  selection = H.json_decode(H.read(fx.current .. "/background.selection"))
-  local home = fx.base .. "/home"
-  local expected
-  if personal_img:sub(1, #home) == home then
-    expected = { format = 1, kind = "home", path = personal_img:sub(#home + 2) }
-  else
-    expected = { format = 1, kind = "path", path = personal_img }
-  end
-  H.eq(selection, expected)
-  -- Simulate restoring portable state without derived current/theme or current/background.
+  -- Simulate restoring portable state without derived current/theme.
   H.rmtree(fx.current .. "/theme")
-  os.remove(fx.current .. "/background")
-  local gruvbox_bg = H.listdir(ASSETS .. "/themes/gruvbox/backgrounds")[1]
-  H.write(fx.current .. "/background.selection",
-    H.json_encode({ format = 1, kind = "theme", theme = "gruvbox", file = gruvbox_bg }) .. "\n")
   H.write(fx.current .. "/theme.name", "gruvbox\n")
   fx:call("initialize")
   H.ok(H.isfile(fx.current .. "/theme/colors.toml"))
-  H.ok(H.islink(fx.current .. "/background"))
-  H.ok(H.isfile(H.readlink(fx.current .. "/background")))
-  H.eq(H.readlink(fx.current .. "/background"):match("([^/]*)$"), gruvbox_bg)
-  selection = H.json_decode(H.read(fx.current .. "/background.selection"))
+  H.ok(not H.exists(fx.current .. "/background"))
+  H.ok(not H.exists(fx.current .. "/background.selection"))
   -- initialize --sync rebuilds even when current/theme already exists.
   H.rmtree(fx.state .. "/tamlinux/theme-generations")
   H.mkdirp(fx.state .. "/tamlinux")
@@ -918,69 +734,4 @@ T("background selection and offline sync rebuild derived state", function()
   H.ok(H.isfile(fx.current .. "/theme/colors.toml"))
   local payload = payload_of(fx)
   H.eq(payload.style.fontBaseSize, 15)
-  H.eq(H.readlink(fx.current .. "/background"):match("([^/]*)$"), gruvbox_bg)
-  H.eq(H.json_decode(H.read(fx.current .. "/background.selection")), selection)
-end)
-
-T("offline sync restores personal background without derived state", function()
-  local fx = new_fixture()
-  fx:call("set", { "tokyo-night" })
-  local personal_img = fx.base .. "/home/pictures/custom.png"
-  H.mkdirp(fx.base .. "/home/pictures")
-  H.write(personal_img, "\x89PNG\r\n\x1a\ncustom")
-  fx:call("bg-set", { personal_img })
-  local selection = H.json_decode(H.read(fx.current .. "/background.selection"))
-  H.rmtree(fx.current .. "/theme")
-  os.remove(fx.current .. "/background")
-  fx:call("initialize")
-  H.eq(H.readlink(fx.current .. "/background"), personal_img)
-  H.eq(H.json_decode(H.read(fx.current .. "/background.selection")), selection)
-end)
-
-local function personal_and_theme_backgrounds(fx)
-  fx:call("set", { "tokyo-night" })
-  -- A personal image sorts before the theme's own by full path.
-  local personal = fx.config .. "/tamlinux/backgrounds/tokyo-night/1-personal.jpg"
-  H.mkdirp(fx.config .. "/tamlinux/backgrounds/tokyo-night")
-  H.write(personal, "\xff\xd8\xff\xe0personal")
-  local names = H.listdir(fx.current .. "/theme/backgrounds")
-  return personal, names
-end
-
-T("offline sync keeps shown background over stale selection", function()
-  local fx = new_fixture()
-  local personal, names = personal_and_theme_backgrounds(fx)
-  local chosen = names[#names]
-  fx:call("bg-set", { fx.current .. "/theme/backgrounds/" .. chosen })
-  H.write(fx.current .. "/background.selection", H.json_encode(
-    { format = 1, kind = "theme", theme = "tamarack-light", file = "tamarack.png" }) .. "\n")
-  fx:call("initialize", { "--sync" })
-  H.eq(H.readlink(fx.current .. "/background"):match("([^/]*)$"), chosen)
-  H.eq(H.json_decode(H.read(fx.current .. "/background.selection")),
-    { format = 1, kind = "theme", theme = "tokyo-night", file = chosen })
-  fx:call("initialize", { "--sync" })
-  H.eq(H.readlink(fx.current .. "/background"):match("([^/]*)$"), chosen)
-end)
-
-T("offline sync honours a restored selection over the shown image", function()
-  local fx = new_fixture()
-  local personal, names = personal_and_theme_backgrounds(fx)
-  fx:call("bg-set", { fx.current .. "/theme/backgrounds/" .. names[#names] })
-  -- A rollback restores the earlier, still-valid selection.
-  H.write(fx.current .. "/background.selection", H.json_encode(
-    { format = 1, kind = "theme", theme = "tokyo-night", file = names[2] }) .. "\n")
-  fx:call("initialize", { "--sync" })
-  H.eq(H.readlink(fx.current .. "/background"):match("([^/]*)$"), names[2])
-end)
-
-T("offline sync without a shown image uses the theme first", function()
-  local fx = new_fixture()
-  local personal, names = personal_and_theme_backgrounds(fx)
-  os.remove(fx.current .. "/background")
-  H.symlink(fx.base .. "/missing.jpg", fx.current .. "/background")
-  H.write(fx.current .. "/background.selection", H.json_encode(
-    { format = 1, kind = "theme", theme = "tokyo-night", file = "missing.jpg" }) .. "\n")
-  fx:call("initialize", { "--sync" })
-  H.eq(H.readlink(fx.current .. "/background"):match("([^/]*)$"), names[1])
-  H.ne(H.readlink(fx.current .. "/background"), personal)
 end)

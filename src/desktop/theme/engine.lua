@@ -1,5 +1,5 @@
 #!/usr/bin/env lua
--- Owned theme, background, font and branding writers. No inherited fallback.
+-- Owned theme, font and branding writers. No inherited fallback.
 --
 -- Generated themes are published only after validation. Private journals preserve
 -- original bytes and link identities before writers run, and restore on failure.
@@ -61,19 +61,10 @@ local CONFIG = (os.getenv("XDG_CONFIG_HOME") and os.getenv("XDG_CONFIG_HOME") ~=
   and os.getenv("XDG_CONFIG_HOME") or (HOME .. "/.config")
 local STATE_BASE = (os.getenv("XDG_STATE_HOME") and os.getenv("XDG_STATE_HOME") ~= "")
   and os.getenv("XDG_STATE_HOME") or (HOME .. "/.local/state")
-local CACHE_BASE = (os.getenv("XDG_CACHE_HOME") and os.getenv("XDG_CACHE_HOME") ~= "")
-  and os.getenv("XDG_CACHE_HOME") or (HOME .. "/.cache")
 local STATE = STATE_BASE .. "/tamlinux"
-local CACHE = CACHE_BASE .. "/tamlinux"
 local CURRENT = STATE .. "/current"
-local BACKGROUND_SELECTION = CURRENT .. "/background.selection"
 local ASSETS = (os.getenv("TAMLINUX_ASSETS_DIR") and os.getenv("TAMLINUX_ASSETS_DIR") ~= "")
   and os.getenv("TAMLINUX_ASSETS_DIR") or (P.dirname(ENGINE_DIR) .. "/assets")
-
-local IMAGE_SUFFIXES = {
-  [".png"] = true, [".jpg"] = true, [".jpeg"] = true,
-  [".gif"] = true, [".bmp"] = true, [".webp"] = true,
-}
 
 local GTK_THEME_KEYS = {
   "/org/gnome/desktop/interface/color-scheme",
@@ -94,70 +85,7 @@ function M.set_paths(cfg)
   if cfg.CONFIG then CONFIG = cfg.CONFIG end
   if cfg.STATE then STATE = cfg.STATE end
   if cfg.CURRENT then CURRENT = cfg.CURRENT end
-  if cfg.BACKGROUND_SELECTION then BACKGROUND_SELECTION = cfg.BACKGROUND_SELECTION end
-  if cfg.CACHE then CACHE = cfg.CACHE end
   if cfg.ASSETS then ASSETS = cfg.ASSETS end
-end
-
--- Pure LuaJIT SHA-256
-local SHA256_K = {
-  0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
-  0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
-  0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
-  0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
-  0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
-  0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
-  0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
-  0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2,
-}
-
-local function sha256_hex(msg)
-  local band, bor, bxor, ror, rshift = bit.band, bit.bor, bit.bxor, bit.ror, bit.rshift
-  local bnot = bit.bnot
-  local len = #msg
-  local bit_len = len * 8
-  local pad_len = (55 - (len % 64)) % 64
-  local hi = math.floor(bit_len / 4294967296)
-  local lo = bit_len % 4294967296
-  local data = msg .. "\128" .. string.rep("\0", pad_len)
-    .. string.char(
-      band(rshift(hi, 24), 255), band(rshift(hi, 16), 255), band(rshift(hi, 8), 255), band(hi, 255),
-      band(rshift(lo, 24), 255), band(rshift(lo, 16), 255), band(rshift(lo, 8), 255), band(lo, 255)
-    )
-  local h0, h1, h2, h3 = 0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a
-  local h4, h5, h6, h7 = 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19
-  local w = {}
-  for blk = 1, #data, 64 do
-    for i = 0, 15 do
-      local o = blk + i * 4
-      local b1, b2, b3, b4 = data:byte(o, o + 3)
-      w[i] = bor(bit.lshift(b1, 24), bit.lshift(b2, 16), bit.lshift(b3, 8), b4)
-    end
-    for i = 16, 63 do
-      local s0 = bxor(ror(w[i - 15], 7), ror(w[i - 15], 18), rshift(w[i - 15], 3))
-      local s1 = bxor(ror(w[i - 2], 17), ror(w[i - 2], 19), rshift(w[i - 2], 10))
-      w[i] = bit.tobit(w[i - 16] + s0 + w[i - 7] + s1)
-    end
-    local a, b, c, d, e, f, g, h = h0, h1, h2, h3, h4, h5, h6, h7
-    for i = 0, 63 do
-      local S1 = bxor(ror(e, 6), ror(e, 11), ror(e, 25))
-      local ch = bxor(band(e, f), band(bnot(e), g))
-      local t1 = bit.tobit(h + S1 + ch + SHA256_K[i + 1] + w[i])
-      local S0 = bxor(ror(a, 2), ror(a, 13), ror(a, 22))
-      local maj = bxor(band(a, b), band(a, c), band(b, c))
-      local t2 = bit.tobit(S0 + maj)
-      h, g, f, e = g, f, e, bit.tobit(d + t1)
-      d, c, b, a = c, b, a, bit.tobit(t1 + t2)
-    end
-    h0 = bit.tobit(h0 + a); h1 = bit.tobit(h1 + b); h2 = bit.tobit(h2 + c); h3 = bit.tobit(h3 + d)
-    h4 = bit.tobit(h4 + e); h5 = bit.tobit(h5 + f); h6 = bit.tobit(h6 + g); h7 = bit.tobit(h7 + h)
-  end
-  local function hex32(x)
-    if x < 0 then x = x + 4294967296 end
-    return string.format("%08x", x)
-  end
-  return hex32(h0) .. hex32(h1) .. hex32(h2) .. hex32(h3)
-    .. hex32(h4) .. hex32(h5) .. hex32(h6) .. hex32(h7)
 end
 
 -- Helpers
@@ -181,12 +109,6 @@ local function suffix_of(p)
   local base = P.basename(p)
   local dot = base:match("^.+()(%.[^%.]+)$")
   return dot and base:sub(dot) or ""
-end
-
-local function stem_of(p)
-  local base = P.basename(p)
-  local dot = base:match("^.+()(%.[^%.]+)$")
-  return dot and base:sub(1, dot - 1) or base
 end
 
 local function normpath(p)
@@ -259,12 +181,6 @@ local function relative_to(path, base)
     return p:sub(#b + 2)
   end
   error(path .. " is not relative to " .. base)
-end
-
-local function split_parts(rel)
-  local parts = {}
-  for seg in rel:gmatch("[^/]+") do parts[#parts + 1] = seg end
-  return parts
 end
 
 local function copy_file_mode(src, dst)
@@ -465,132 +381,6 @@ local function selected()
     return valid_name(trim(assert(P.read_file(path))))
   end
   return "tokyo-night"
-end
-
-local function background_selection_data(target, theme)
-  local resolved = resolve_path(target, false)
-  local active_bg = resolve_path(CURRENT .. "/theme/backgrounds", false)
-  if is_relative_to(resolved, active_bg) then
-    return {
-      format = 1,
-      kind = "theme",
-      theme = theme and valid_name(theme) or selected(),
-      file = relative_to(resolved, active_bg),
-    }
-  end
-  local generations = resolve_path(STATE .. "/theme-generations", false)
-  if is_relative_to(resolved, generations) then
-    local parts = split_parts(relative_to(resolved, generations))
-    local bg_idx = nil
-    for i, part in ipairs(parts) do
-      if part == "backgrounds" then bg_idx = i; break end
-    end
-    if bg_idx and bg_idx >= 2 and bg_idx < #parts then
-      local gen = parts[1]
-      local inferred = nil
-      if gen:sub(1, 8) ~= "retired-" then
-        inferred = gen:match("^([^%.]+)")
-      end
-      local chosen = valid_name(theme or inferred or selected())
-      local file_parts = {}
-      for i = bg_idx + 1, #parts do file_parts[#file_parts + 1] = parts[i] end
-      return { format = 1, kind = "theme", theme = chosen, file = table.concat(file_parts, "/") }
-    end
-  end
-  for _, base in ipairs({ ASSETS .. "/themes", CONFIG .. "/tamlinux/themes" }) do
-    local resolved_base = resolve_path(base, false)
-    if is_relative_to(resolved, resolved_base) then
-      local parts = split_parts(relative_to(resolved, resolved_base))
-      if #parts >= 3 and parts[2] == "backgrounds" then
-        local file_parts = {}
-        for i = 3, #parts do file_parts[#file_parts + 1] = parts[i] end
-        return { format = 1, kind = "theme", theme = valid_name(parts[1]), file = table.concat(file_parts, "/") }
-      end
-    end
-  end
-  local resolved_home = resolve_path(HOME, false)
-  if is_relative_to(resolved, resolved_home) then
-    return { format = 1, kind = "home", path = relative_to(resolved, resolved_home) }
-  end
-  return { format = 1, kind = "path", path = resolved }
-end
-
-local function write_background_selection(payload)
-  atomic(BACKGROUND_SELECTION, json.encode(payload, { sort_keys = true }) .. "\n")
-end
-
-local function read_background_selection()
-  local st = P.lstat(BACKGROUND_SELECTION)
-  if not st or not st.is_file or st.is_link then return nil end
-  local data, err = json.decode(assert(P.read_file(BACKGROUND_SELECTION)))
-  if type(data) ~= "table" or data.format ~= 1 then
-    error("unsupported background selection format")
-  end
-  return data
-end
-
-local function has_dotdot(rel)
-  for seg in rel:gmatch("[^/]+") do
-    if seg == ".." then return true end
-  end
-  return false
-end
-
-local function resolve_background_selection(data)
-  local kind = data.kind
-  if kind == "theme" then
-    local sel_theme = valid_name(data.theme or "")
-    local rel = tostring(data.file or "")
-    if rel == "" or rel:sub(1, 1) == "/" or has_dotdot(rel) then
-      error("invalid theme background relative path")
-    end
-    for _, root in ipairs({
-      CURRENT .. "/theme/backgrounds",
-      CONFIG .. "/tamlinux/backgrounds/" .. sel_theme,
-      CONFIG .. "/tamlinux/themes/" .. sel_theme .. "/backgrounds",
-      ASSETS .. "/themes/" .. sel_theme .. "/backgrounds",
-    }) do
-      local cand = root .. "/" .. rel
-      if P.is_file(cand) and IMAGE_SUFFIXES[suffix_of(cand):lower()] then
-        return cand
-      end
-    end
-    return nil
-  elseif kind == "home" then
-    local rel = tostring(data.path or "")
-    if rel == "" or rel:sub(1, 1) == "/" or has_dotdot(rel) then
-      error("invalid home background relative path")
-    end
-    local cand = HOME .. "/" .. rel
-    if P.is_file(cand) and IMAGE_SUFFIXES[suffix_of(cand):lower()] then
-      return cand
-    end
-    return nil
-  elseif kind == "path" then
-    local cand = tostring(data.path or "")
-    if cand:sub(1, 1) == "/" and P.is_file(cand) and IMAGE_SUFFIXES[suffix_of(cand):lower()] then
-      return cand
-    end
-    return nil
-  end
-  error("unknown background selection kind")
-end
-
-local function preserve_active_background()
-  local background = CURRENT .. "/background"
-  local active = CURRENT .. "/theme"
-  if not P.is_link(background) or P.is_link(active) or not P.is_dir(active) then
-    return
-  end
-  local target = resolve_path(background, false)
-  if not P.is_file(target) or not is_relative_to(target, resolve_path(active, false)) then
-    return
-  end
-  local saved_dir = STATE .. "/theme-generations/background-" .. rand_hex(16)
-  assert(P.makedirs(saved_dir))
-  local saved = saved_dir .. "/" .. P.basename(target)
-  copy_file_mode(target, saved)
-  atomic(background, nil, saved)
 end
 
 -- Journal
@@ -794,50 +584,8 @@ local function themes()
   return out
 end
 
-local function images(...)
-  local seen = {}
-  local out = {}
-  for i = 1, select("#", ...) do
-    local base = select(i, ...)
-    if P.is_dir(base) then
-      for _, entry in ipairs(P.listdir(base) or {}) do
-        local full = normpath(base .. "/" .. entry)
-        if not seen[full] and P.is_file(full) and IMAGE_SUFFIXES[suffix_of(full):lower()] then
-          seen[full] = true
-          out[#out + 1] = full
-        end
-      end
-    end
-  end
-  table.sort(out)
-  return out
-end
-
-local function background_paths()
-  return images(CURRENT .. "/theme/backgrounds", CONFIG .. "/tamlinux/backgrounds/" .. selected())
-end
-
-local function retired_background(path, theme)
-  local raw = assert(P.read_file(ASSETS .. "/retired-backgrounds.json"))
-  local data = assert(json.decode(raw))
-  local key = theme .. "/backgrounds/" .. P.basename(path)
-  local found = false
-  for _, item in ipairs(data.backgrounds or {}) do
-    if item == key then found = true; break end
-  end
-  if not found then return false end
-  local packaged = path:sub(1, 11) == "/nix/store/" and path:find("/share/tamlinux/assets/themes/", 1, true) ~= nil
-  if packaged then return true end
-  for _, root in ipairs({ STATE .. "/theme-generations", ASSETS .. "/themes" }) do
-    if is_relative_to(path, root) then return true end
-  end
-  return false
-end
-
 local function sync_shell()
-  for _, pair in ipairs({ { "theme", "reload" }, { "background", "refresh" } }) do
-    pcall(run_cmd, "tam-shell", { "-q", pair[1], pair[2] }, { check = false })
-  end
+  pcall(run_cmd, "tam-shell", { "-q", "theme", "reload" }, { check = false })
 end
 
 local RESTRICTED_NAMES = {
@@ -1000,85 +748,6 @@ local function tamarack_colors(variant)
   return table.concat(lines)
 end
 
--- PNG generation via libz
-local zlib_lib = nil
-local function get_zlib()
-  if not zlib_lib then
-    ffi.cdef[[
-      unsigned long compressBound(unsigned long sourceLen);
-      int compress(unsigned char *dest, unsigned long *destLen, const unsigned char *source, unsigned long sourceLen);
-      unsigned long crc32(unsigned long crc, const unsigned char *buf, unsigned int len);
-    ]]
-    zlib_lib = ffi.load("z")
-  end
-  return zlib_lib
-end
-
-local function u32be(n)
-  if n < 0 then n = n + 4294967296 end
-  return string.char(
-    bit.band(bit.rshift(n, 24), 255),
-    bit.band(bit.rshift(n, 16), 255),
-    bit.band(bit.rshift(n, 8), 255),
-    bit.band(n, 255)
-  )
-end
-
-local function zlib_compress(data)
-  local z = get_zlib()
-  local bound = tonumber(z.compressBound(#data))
-  local out = ffi.new("unsigned char[?]", bound)
-  local out_len = ffi.new("unsigned long[1]", bound)
-  local rc = z.compress(out, out_len, ffi.cast("const unsigned char *", data), #data)
-  if rc ~= 0 then error("zlib compress failed: " .. tostring(rc)) end
-  return ffi.string(out, tonumber(out_len[0]))
-end
-
-local function png_chunk(kind, data)
-  local z = get_zlib()
-  local body = kind .. data
-  local crc = tonumber(z.crc32(0, ffi.cast("const unsigned char *", body), #body))
-  return u32be(#data) .. body .. u32be(crc)
-end
-
-local function hex_rgb(color)
-  return string.char(
-    tonumber(color:sub(2, 3), 16),
-    tonumber(color:sub(4, 5), 16),
-    tonumber(color:sub(6, 7), 16)
-  )
-end
-
-local function solid_png(color)
-  local pixel = hex_rgb(color)
-  local ihdr = u32be(1) .. u32be(1) .. string.char(8, 2, 0, 0, 0)
-  return "\137PNG\r\n\026\n" .. png_chunk("IHDR", ihdr) .. png_chunk("IDAT", zlib_compress("\0" .. pixel)) .. png_chunk("IEND", "")
-end
-
-local function tamarack_preview(variant)
-  local colors = assert(toml.decode(tamarack_colors(variant)))
-  local rgb = {
-    hex_rgb(colors.background),
-    hex_rgb(colors.foreground),
-    hex_rgb(colors.green),
-    hex_rgb(colors.accent),
-  }
-  local width, height = 128, 72
-  local row_parts = { "\0" }
-  for x = 0, width - 1 do
-    local idx = math.min(math.floor(x / 32), 3) + 1
-    row_parts[#row_parts + 1] = rgb[idx]
-  end
-  local row = table.concat(row_parts)
-  local scan = string.rep(row, height)
-  local ihdr = u32be(width) .. u32be(height) .. string.char(8, 2, 0, 0, 0)
-  local payload = "\137PNG\r\n\026\n" .. png_chunk("IHDR", ihdr) .. png_chunk("IDAT", zlib_compress(scan)) .. png_chunk("IEND", "")
-  local digest = sha256_hex(payload):sub(1, 16)
-  local path = CACHE .. "/theme-swatches/" .. variant .. "-" .. digest .. ".png"
-  if not P.exists(path) then atomic(path, payload) end
-  return path
-end
-
 local function prepare_gtk4_pair(stage, theme)
   if theme ~= "tamarack-dark" and theme ~= "tamarack-light" then
     return false
@@ -1232,10 +901,6 @@ local function set_theme(value, refresh, apply)
       end
     end
 
-    if (theme == "tamarack-dark" or theme == "tamarack-light") and not P.exists(user .. "/backgrounds/tamarack.png") then
-      atomic(stage .. "/backgrounds/tamarack.png", solid_png(colors.background or colors.color0))
-    end
-
     local env = current_env_table()
     env.TAMLINUX_THEME_STAGE = stage
     run_cmd("tam-theme-set-templates", {}, { env = env })
@@ -1274,22 +939,6 @@ local function set_theme(value, refresh, apply)
       end
     end
 
-    local prev_ok, previous_theme = pcall(selected)
-    if not prev_ok then previous_theme = "" end
-
-    local preserved_selection = nil
-    if P.exists(CURRENT .. "/background") then
-      local bok, bres = pcall(background_selection_data, resolve_path(CURRENT .. "/background", false), previous_theme ~= "" and previous_theme or nil)
-      if bok then
-        preserved_selection = bres
-      else
-        preserved_selection = read_background_selection()
-      end
-    elseif P.exists(BACKGROUND_SELECTION) then
-      local bok, bres = pcall(read_background_selection)
-      if bok then preserved_selection = bres end
-    end
-
     local gtk4_link = CONFIG .. "/gtk-4.0/gtk.css"
     local gtk4_target = CURRENT .. "/theme/gtk4-adaptive.css"
     local gtk4_was_owned = P.is_link(gtk4_link) and P.readlink(gtk4_link) == gtk4_target
@@ -1301,7 +950,7 @@ local function set_theme(value, refresh, apply)
       end
     end
 
-    local paths = { CURRENT .. "/theme", CURRENT .. "/theme.name", CURRENT .. "/background", BACKGROUND_SELECTION }
+    local paths = { CURRENT .. "/theme", CURRENT .. "/theme.name" }
     if apply then
       for _, p in ipairs(application_paths()) do paths[#paths + 1] = p end
     end
@@ -1319,33 +968,11 @@ local function set_theme(value, refresh, apply)
     end
 
     with_transaction("theme", paths, dconf, function(journal)
-      preserve_active_background()
       local planned_archive = generations .. "/retired-" .. rand_hex(16)
       journal.retired_theme = planned_archive
       journal:status("prepared")
       journal.retired_theme = publish_theme_directory(stage, CURRENT .. "/theme", planned_archive)
       atomic(CURRENT .. "/theme.name", theme .. "\n")
-
-      local background = CURRENT .. "/background"
-      local old = resolve_path(background, false)
-      if (not P.exists(background) and not P.is_link(background))
-        or (P.is_file(old) and previous_theme ~= "" and retired_background(old, previous_theme)) then
-        local choices = images(stage .. "/backgrounds", CONFIG .. "/tamlinux/backgrounds/" .. theme)
-        if #choices > 0 then
-          local cur_old = resolve_path(background, false)
-          local idx = 0
-          for i, p in ipairs(choices) do
-            if resolve_path(p, false) == cur_old then idx = i; break end
-          end
-          local next_idx = (idx % #choices) + 1
-          atomic(background, nil, choices[next_idx])
-          preserved_selection = background_selection_data(resolve_path(background, false), theme)
-        end
-      end
-
-      if preserved_selection ~= nil then
-        write_background_selection(preserved_selection)
-      end
 
       if apply and not offline then
         local gtk4_supported = gtk4_pair and M.gtk4_media_supported() or false
@@ -1383,45 +1010,8 @@ local function set_theme(value, refresh, apply)
   end
 end
 
-local function set_background(value)
-  local path = resolve_path(value, true)
-  if not P.is_file(path) or not IMAGE_SUFFIXES[suffix_of(path):lower()] then
-    error("background must be an image file")
-  end
-  local selection = background_selection_data(path)
-  with_transaction("background", { CURRENT .. "/background", BACKGROUND_SELECTION }, nil, function()
-    atomic(CURRENT .. "/background", nil, path)
-    write_background_selection(selection)
-  end)
-  run_cmd("tam-shell", { "-q", "background", "set", path }, { check = false })
-end
-
 local function sync_state()
-  local theme = selected()
-  local selection = read_background_selection()
-  set_theme(theme, false, false)
-  if selection == nil then
-    selection = read_background_selection()
-  end
-  if selection == nil then return end
-  local resolved = resolve_background_selection(selection)
-  if resolved == nil then
-    local shown = read_background_selection()
-    if shown ~= nil and json.encode(shown, { sort_keys = true }) ~= json.encode(selection, { sort_keys = true }) then
-      resolved = resolve_background_selection(shown)
-    end
-  end
-  if resolved == nil and not P.exists(CURRENT .. "/background") then
-    local choices = images(CURRENT .. "/theme/backgrounds")
-    if #choices == 0 then
-      choices = images(CONFIG .. "/tamlinux/backgrounds/" .. theme)
-    end
-    resolved = choices[1]
-  end
-  if resolved ~= nil then
-    atomic(CURRENT .. "/background", nil, resolved)
-    write_background_selection(background_selection_data(resolved, theme))
-  end
+  set_theme(selected(), false, false)
 end
 
 local function install_theme(url)
@@ -1799,8 +1389,8 @@ local function main(argv)
 
   local mutating_set = {
     initialize = true, set = true, refresh = true,
-    ["bg-set"] = true, ["bg-next"] = true, remove = true,
-    install = true, ["font-set"] = true, ["branding-about"] = true,
+    remove = true, install = true,
+    ["font-set"] = true, ["branding-about"] = true,
   }
   local lock_fd = nil
   if mutating_set[action] then
@@ -1815,8 +1405,7 @@ local function main(argv)
         sync_state()
       elseif not (P.exists(CURRENT .. "/theme") or P.is_link(CURRENT .. "/theme")
         or P.exists(CURRENT .. "/theme.name") or P.is_link(CURRENT .. "/theme.name")) then
-        local bg = CURRENT .. "/background"
-        set_theme("tokyo-night", P.exists(bg) or P.is_link(bg), false)
+        set_theme("tokyo-night", false, false)
       elseif not P.lexists(CURRENT .. "/theme") and P.is_file(CURRENT .. "/theme.name") then
         sync_state()
       else
@@ -1842,70 +1431,6 @@ local function main(argv)
       local out = {}
       for _, t in ipairs(themes()) do out[#out + 1] = title_case(t) end
       io.stdout:write(table.concat(out, "\n") .. "\n")
-    elseif action == "bg-set" and #args == 1 then
-      set_background(args[1])
-    elseif action == "bg-next" and #args == 0 then
-      local choices = background_paths()
-      if #choices == 0 then error("no backgrounds for current theme") end
-      local old = resolve_path(CURRENT .. "/background", false)
-      local idx = 0
-      for i, p in ipairs(choices) do
-        if resolve_path(p, false) == old then idx = i; break end
-      end
-      set_background(choices[(idx % #choices) + 1])
-    elseif action == "bg-install" and #args == 0 then
-      local path = CONFIG .. "/tamlinux/backgrounds/" .. selected()
-      assert(P.makedirs(path))
-      run_cmd("xdg-open", { path })
-    elseif action == "bg-switcher" and #args == 0 then
-      run_cmd("tam-menu-images", {
-        "--selected", resolve_path(CURRENT .. "/background", false),
-        CURRENT .. "/theme/backgrounds",
-        CONFIG .. "/tamlinux/backgrounds/" .. selected(),
-      })
-    elseif action == "switcher" and (#args == 0 or (#args == 1 and args[1] == "--preload")) then
-      local rows = {}
-      local sig_parts = {}
-      for _, theme in ipairs(themes()) do
-        for _, base in ipairs({ CONFIG .. "/tamlinux/themes", ASSETS .. "/themes" }) do
-          local source = base .. "/" .. theme
-          local candidates = images(source)
-          if #candidates == 0 then candidates = images(source .. "/backgrounds") end
-          if #candidates == 0 and base == ASSETS .. "/themes" and (theme == "tamarack-dark" or theme == "tamarack-light") then
-            candidates = { tamarack_preview(theme:sub(10)) }
-          end
-          if #candidates > 0 then
-            local preview = candidates[1]
-            for _, p in ipairs(candidates) do
-              if stem_of(p) == "preview" then preview = p; break end
-            end
-            local st = P.stat(preview)
-            rows[#rows + 1] = { theme = theme, preview = preview }
-            sig_parts[#sig_parts + 1] = string.format("%s|%s|%d|%d.%09d",
-              theme, preview, st.size, st.mtime_sec, st.mtime_nsec)
-            break
-          end
-        end
-      end
-      local signature = sha256_hex(table.concat(sig_parts, "\n"))
-      local previews = CACHE .. "/theme-picker/" .. signature
-      assert(P.makedirs(previews))
-      for _, row in ipairs(rows) do
-        local link = previews .. "/" .. row.theme .. suffix_of(row.preview)
-        if not P.is_link(link) then atomic(link, nil, row.preview) end
-      end
-      local sel_prefix = selected() .. "."
-      local sel_link = ""
-      for _, entry in ipairs(P.listdir(previews) or {}) do
-        if entry:sub(1, #sel_prefix) == sel_prefix then
-          sel_link = previews .. "/" .. entry
-          break
-        end
-      end
-      local cmd_args = { "--print-name", "--show-labels", "--filterable", "--lazy-thumbnails", "--selected", sel_link }
-      for _, a in ipairs(args) do cmd_args[#cmd_args + 1] = a end
-      cmd_args[#cmd_args + 1] = previews
-      run_cmd("tam-menu-images", cmd_args)
     elseif action == "remove" and #args <= 1 then
       local user_themes = CONFIG .. "/tamlinux/themes"
       if #args == 0 and not P.is_dir(user_themes) then
