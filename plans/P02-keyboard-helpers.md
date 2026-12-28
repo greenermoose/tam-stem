@@ -1,7 +1,7 @@
 # P02 — Keyboard helpers
 
-**Status** — Planned, 0.3.30. Next: KB27, which can start: tam-twig KB20
-is done.
+**Status** — Done, 0.3.30 (2026-12-27). KB27 kept `tam-restart-xcompose`
+and documented it as Fcitx5-only ([W68](../work/W68-xcompose-helper)).
 
 ## Goal
 
@@ -17,7 +17,7 @@ next free one and keep the KB number.
 
 ### KB27 — Retire or keep the XCompose helper (0.3.30)
 
-- **Status:** todo
+- **Status:** done 2026-12-27, 0.3.30 ([W68](../work/W68-xcompose-helper))
 - **Who:** agent
 - **Needs:** KB20
 - **Claim:** src/commands/tam-restart-xcompose/, Makefile, tests/,

@@ -1,0 +1,13 @@
+W68 — Document tam-restart-xcompose as Fcitx5-only (KB27, 0.3.30)
+Date: 2026-12-27
+
+Audited all Tamlinux repositories for callers of `tam-restart-xcompose`.
+`tam-twig/src/desktop/menu/default.jsonc` still invokes it from
+`setup.config.xcompose` when `ibus` or `fcitx5` is selected in
+`/etc/tamlinux/input-method`.
+
+Per P02, kept `tam-restart-xcompose`, updated its header comment to remove
+the obsolete `home.nix` reference and state its Fcitx5-only role,
+documented it in `arch/keyboard-input.md`, and added
+`tests/test_restart_xcompose.lua`. Verified with `make test` and
+`make check-install`.

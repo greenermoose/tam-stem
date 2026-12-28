@@ -1,9 +1,13 @@
 #!/bin/bash
 
-# tam-restart-xcompose — restart fcitx5 so a changed ~/.XCompose takes effect.
+# tam-restart-xcompose — restart Fcitx5 so a changed ~/.XCompose takes effect.
+#
+# Fcitx5-only helper (KB27): invoked by tam-twig's setup.config.xcompose menu
+# entry when Fcitx5 is the configured input method. The native tam-input /
+# libtam-keymap Compose path does not use this helper.
 #
 # Ported from Omarchy 4.0.4 (omarchy-restart-xcompose) for plan 18 R4.15d;
-# it drives tam-fcitx5.service (home.nix).
+# drives tam-fcitx5.service.
 #
 # Copyright (c) David Heinemeier Hansson
 #

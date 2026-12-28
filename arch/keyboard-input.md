@@ -17,3 +17,10 @@ If a selector is added later, have it use the same preference as the
 session. Show configured and active choices separately, report a
 missing engine and preserve user changes. Test it on a text console
 where Wayland and the session bus are absent.
+
+## Fcitx5-only XCompose helper (KB27)
+
+`tam-restart-xcompose` is kept solely for the Fcitx5 input-method
+choice. `tam-twig`'s `setup.config.xcompose` menu entry calls it after
+editing `~/.XCompose` so `tam-fcitx5.service` reloads the file. The
+native `tam-input` / `libtam-keymap` Compose path does not use it.
