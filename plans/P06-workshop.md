@@ -1,9 +1,7 @@
 # P06 — A workshop for designs
 
 **Status** — In progress for Tamlinux 0.9.2. The control panel is done in
-source, 0.3.28 ([W66](../work/W66-workshop)). Next: Fred tries the first
-graphical workshop, which needs tam-twig
-([P17](https://github.com/greenermoose/tam-twig/blob/dev/plans/P17-workshop.md)).
+source, 0.3.28 ([W66](../work/W66-workshop)).
 
 ## Goal
 
@@ -46,15 +44,12 @@ the work is done, or fails with the reason on its last line.
                                   a terminal window on a display
     stop
 
-## Steps
+## Order of work
 
-1. The control panel, display roles and the format. Done, 0.3.28.
-2. The graphical showcase in tam-twig with two dock designs, Today and
-   Quiet. Fred tries it before the next step.
-3. `Meta` keys inside the showcase, then two more dock designs.
-4. The text showcase, with one sample, tested without tam-twig.
-5. `tam-balm` puts the panel and the showcase on their own displays on a
-   text console.
+The slices, what is done and what comes next are in one place, the [project
+plan](https://github.com/greenermoose/tamlinux/blob/dev/plans/P42-workshop.md).
+WS01 built the control panel here. WS07 (the text showcase) and part of WS08
+(displays in `tam-balm`) are the rest of this plan.
 
 A choice is a wish. Building it for real is separate work that Fred asks
 for.

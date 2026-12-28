@@ -76,7 +76,7 @@ For Tamlinux 0.9.2.
 | Version | Milestone | Status |
 | --- | --- | --- |
 | **0.3.28** | `tam-workshop`: a control panel for trying designs, display roles, and the format of a workshop | Done in source (2026-12-27); Fred's trial open |
-| Next | Text showcases, tested without `tam-twig` | Planned |
+| Next | Text showcases, tested without `tam-twig` ([WS07](https://github.com/greenermoose/tamlinux/blob/dev/plans/P42-workshop.md)) | Planned |
 
 ## How a milestone is done
 
