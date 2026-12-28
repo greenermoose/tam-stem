@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-28, with W70
+Updated: 2026-12-28, with 0.3.34
 
 STATE
+
+  0.3.34 on dev: tam-launch-about names its assets by a path Grow can map.
+  0.3.32 made Grow stop while building the cultivar.
 
   0.3.33 on dev (W70, P44): removed 68 theme background images, 66 preview/
   unlock images, retired-backgrounds.json, tam-theme-bg-{install,next,set},

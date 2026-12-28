@@ -18,17 +18,15 @@ read_trimmed() {
 }
 
 resolve_assets() {
-  local script_dir
-  script_dir=$(dirname "$(readlink -f "$0")")
   local candidate
   for candidate in \
     "${TAMLINUX_ASSETS_DIR:-}" \
-    "$script_dir/../share/tamlinux/assets" \
+    "$(dirname "$(readlink -f "$0")")/../share/tamlinux/assets" \
     "/usr/lib/tamlinux/current/share/tamlinux/assets" \
     "/usr/share/tamlinux/assets"; do
     [[ -n $candidate && -d $candidate ]] && { printf '%s' "$candidate"; return 0; }
   done
-  printf '%s' "$script_dir/../share/tamlinux/assets"
+  printf '%s' "$(dirname "$(readlink -f "$0")")/../share/tamlinux/assets"
 }
 
 resolve_tam_root() {
