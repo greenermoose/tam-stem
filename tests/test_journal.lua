@@ -56,17 +56,26 @@ T("launcher preserves argv and editor lifetime", function()
   H.run({ "kill", "-TERM", tostring(data.pid) })
 end)
 
-T("missing dependency and malicious arguments fail", function()
+T("missing dependency fails", function()
+  -- The launcher also looks in the packaged commands' folders, whatever the
+  -- environment says. Where they exist it would start a real journal.
+  for _, dir in ipairs({ "/usr/bin/tamlinux", "/usr/lib/tamlinux/current/bin", "/usr/local/bin", "/usr/bin" }) do
+    H.skip_unless(not H.isfile(dir .. "/tam-journal"), "tam-journal is installed on this computer")
+  end
   local home = H.tmpdir("journal-home")
   local env = { HOME = home, PATH = "/usr/bin", TAMLINUX_BIN = home }
-  local r = H.run({ BIN, "add" }, { env = env, timeout = 3 })
-  H.eq(r.code, 1)
+  H.eq(H.run({ BIN, "add" }, { env = env, timeout = 3 }).code, 1)
+end)
+
+T("malicious arguments fail", function()
+  local home = H.tmpdir("journal-home")
+  local env = { HOME = home, PATH = "/usr/bin", TAMLINUX_BIN = home }
   for _, args in ipairs({
     { "add", "--date", "2026-11-11;echo x" }, { "unknown" }, { "add", "add" },
   }) do
     local argv = { BIN }
     for _, a in ipairs(args) do argv[#argv + 1] = a end
-    r = H.run(argv, { env = env, timeout = 3 })
+    local r = H.run(argv, { env = env, timeout = 3 })
     H.eq(r.code, 2, table.concat(args, " "))
   end
 end)

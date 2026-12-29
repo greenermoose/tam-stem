@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-29, with 0.3.39
+Updated: 2026-12-29, with 0.3.40
 
 STATE
+
+  0.3.40 on dev (W76): a test fix for 0.9.4 packaging. The commands are
+  those of 0.3.39.
 
   0.3.39 on dev (W75): the text workshop (tam-workshop 0.2.2) names its
   modes tuple, mirror and wend, as the desktop and tam-balm do.
