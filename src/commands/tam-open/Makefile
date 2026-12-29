@@ -24,7 +24,7 @@ endif
 MAGIC_CFLAGS = $(shell $(PKG_CONFIG) --cflags libmagic)
 MAGIC_LIBS = $(shell $(PKG_CONFIG) --libs libmagic)
 
-SRCS = tam-open.c
+SRCS = tam-open.c classify.c launch.c
 OBJS = $(patsubst %.c,build/%.o,$(SRCS))
 
 .PHONY: all check install clean

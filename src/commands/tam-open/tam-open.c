@@ -1,6 +1,5 @@
 #include <tam.h>
 #include <tam_pager.h>
-#include <tam_uni.h>
 
 /* tam_which, tam_run_foreground and tam_spawn_detached: libtam 0.11.0. */
 /* Built and tested against libtam 0.20.7 (libtam work/W36). */
@@ -11,396 +10,24 @@
 
 #include "version.h"
 
-#include <magic.h>
 #include <sys/stat.h>
 #include <sys/types.h>
-#include <sys/wait.h>
 
-#include <ctype.h>
 #include <errno.h>
-#include <fcntl.h>
-#include <limits.h>
-#include <signal.h>
-#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
 #include <unistd.h>
 
+#include "open.h"
+
 static int want_edit = 0;
-/* A tool ran that prints and ends, so its text is all there is to see. */
-static int printed = 0;
-
-static void failf(const char *fmt, ...)
-{
-	va_list ap;
-	fputs("tam-open: ", stderr);
-	va_start(ap, fmt);
-	vfprintf(stderr, fmt, ap);
-	va_end(ap);
-	fputc('\n', stderr);
-}
-
-/* Whether execvp would find `name` (libtam's lookup, which matches it). */
-static int tool_exists(const char *name)
-{
-	char *path;
-
-	if (!name || !*name)
-		return 0;
-	path = tam_which(name);
-	free(path);
-	return path != NULL;
-}
-
-static char *lower_copy(const char *s)
-{
-	size_t n = strlen(s);
-	char *out = malloc(n + 1);
-	size_t i;
-	if (!out)
-		return NULL;
-	for (i = 0; i < n; i++)
-		out[i] = (char)tolower((unsigned char)s[i]);
-	out[n] = '\0';
-	return out;
-}
-
-static int is_graphical(void)
+int is_graphical(void)
 {
 	const char *wayland = getenv("WAYLAND_DISPLAY");
 	const char *display = getenv("DISPLAY");
 	return (wayland && *wayland) || (display && *display);
-}
-
-static int is_url(const char *s)
-{
-	size_t i;
-
-	if (!strncasecmp(s, "http://", 7) || !strncasecmp(s, "https://", 8) ||
-	    !strncasecmp(s, "file://", 7))
-		return 1;
-	if (!isalpha((unsigned char)s[0]))
-		return 0;
-	for (i = 1; s[i] && s[i] != ':'; i++) {
-		unsigned char c = (unsigned char)s[i];
-		if (!isalnum(c) && c != '+' && c != '-' && c != '.')
-			return 0;
-		if (i > 63)
-			return 0;
-	}
-	return s[i] == ':';
-}
-
-/* The local path a file:// URL names, percent-decoded (localhost or no
- * host only), or NULL with errno set. */
-static char *file_url_path(const char *url)
-{
-	char path[PATH_MAX];
-
-	if (tam_uri_resolve_local(NULL, url, path, sizeof(path), NULL, 0) != 0)
-		return NULL;
-	if (path[0] != '/') {
-		errno = EINVAL;
-		return NULL;
-	}
-	return strdup(path);
-}
-
-/* Run a terminal tool on our terminal and wait: libtam gives it default
- * signals and keeps Ctrl+C for the tool alone. 127 when it cannot start. */
-static int run_foreground(char *const argv[])
-{
-	int code;
-
-	if (tam_run_foreground((const char *const *)argv, &code) < 0) {
-		failf("could not start %s: %s", argv[0], strerror(errno));
-		return 127;
-	}
-	return code;
-}
-
-/* The same for a tool that prints and ends. */
-static int run_printer(char *const argv[])
-{
-	printed = 1;
-	return run_foreground(argv);
-}
-
-/* The caller (tam-file) draws over the terminal when we end. If it asked,
- * keep a reason or a printed result on the screen until Enter. The terminal
- * reads lines here; '\r' is for a tool that left it otherwise. */
-static void hold_text(int rc)
-{
-	char c;
-
-	if ((rc == 0 && !printed) || !isatty(STDIN_FILENO) ||
-	    !isatty(STDERR_FILENO))
-		return;
-	fputs("\nPress Enter to return. ", stderr);
-	while (read(STDIN_FILENO, &c, 1) == 1 && c != '\n' && c != '\r')
-		;
-}
-
-/* A pipeline child: default signals, then exec; 127 when that fails. */
-static void pipeline_child(char *const argv[], int from, int to)
-{
-	signal(SIGINT, SIG_DFL);
-	signal(SIGQUIT, SIG_DFL);
-	if (dup2(from, to) < 0)
-		_exit(127);
-	execvp(argv[0], argv);
-	fprintf(stderr, "tam-open: %s: %s\n", argv[0], strerror(errno));
-	_exit(127);
-}
-
-static int exit_code(int status)
-{
-	if (WIFEXITED(status))
-		return WEXITSTATUS(status);
-	if (WIFSIGNALED(status))
-		return 128 + WTERMSIG(status);
-	return 1;
-}
-
-/* first | second on our terminal, as run_foreground does for one tool:
- * Ctrl+C reaches the pipeline, not tam-open. */
-static int run_pipeline(char *const first[], char *const second[])
-{
-	int fd[2];
-	pid_t p1, p2;
-	int status1 = 0, status2 = 0;
-	struct sigaction ignore, old_int, old_quit;
-
-	if (!second || !second[0])
-		return run_printer(first);
-
-	if (pipe2(fd, O_CLOEXEC) < 0) {
-		failf("could not create pipe: %s", strerror(errno));
-		return 127;
-	}
-	memset(&ignore, 0, sizeof(ignore));
-	ignore.sa_handler = SIG_IGN;
-	sigemptyset(&ignore.sa_mask);
-	sigaction(SIGINT, &ignore, &old_int);
-	sigaction(SIGQUIT, &ignore, &old_quit);
-
-	p1 = fork();
-	if (p1 == 0)
-		pipeline_child(first, fd[1], STDOUT_FILENO);
-	if (p1 < 0) {
-		failf("could not start %s: %s", first[0], strerror(errno));
-		close(fd[0]);
-		close(fd[1]);
-		sigaction(SIGINT, &old_int, NULL);
-		sigaction(SIGQUIT, &old_quit, NULL);
-		return 127;
-	}
-	p2 = fork();
-	if (p2 == 0)
-		pipeline_child(second, fd[0], STDIN_FILENO);
-	close(fd[0]);
-	close(fd[1]);
-	if (p2 < 0)
-		failf("could not start %s: %s", second[0], strerror(errno));
-	while (waitpid(p1, &status1, 0) < 0 && errno == EINTR)
-		;
-	if (p2 > 0)
-		while (waitpid(p2, &status2, 0) < 0 && errno == EINTR)
-			;
-	sigaction(SIGINT, &old_int, NULL);
-	sigaction(SIGQUIT, &old_quit, NULL);
-	if (p2 < 0)
-		return 127;
-	if (exit_code(status1) != 0)
-		return exit_code(status1);
-	return exit_code(status2);
-}
-
-/* Start a graphical tool detached (its own session, /dev/null streams,
- * none of our descriptors). A tool that cannot start is reported. */
-static int detach_spawn(char *const argv[])
-{
-	if (tam_spawn_detached((const char *const *)argv) < 0) {
-		failf("could not start %s: %s", argv[0], strerror(errno));
-		return 127;
-	}
-	return 0;
-}
-
-/* Run a terminal viewer or editor where it can be seen. On the desktop
- * with no terminal of our own (opened by another program), it gets a new
- * terminal window through tam-launch-tui. */
-static int run_terminal(char *const argv[])
-{
-	char *window[12];
-	int i;
-
-	if (!is_graphical() || isatty(STDIN_FILENO) || isatty(STDOUT_FILENO))
-		return run_foreground(argv);
-	if (!tool_exists("tam-launch-tui")) {
-		failf("no terminal to show %s in: tam-launch-tui is missing",
-		      argv[0]);
-		return 127;
-	}
-	window[0] = "tam-launch-tui";
-	for (i = 0; argv[i] && i < 10; i++)
-		window[i + 1] = argv[i];
-	window[i + 1] = NULL;
-	return detach_spawn(window);
-}
-
-static int run_tool(const char *tool, const char *target)
-{
-	char *argv[3];
-
-	argv[0] = (char *)tool;
-	argv[1] = (char *)target;
-	argv[2] = NULL;
-	return run_terminal(argv);
-}
-
-static int run_editor(const char *target)
-{
-	const char *editor_env = getenv("EDITOR");
-	char *copy = NULL;
-	char *argv[8];
-	int i = 0;
-	char *token;
-
-	if (editor_env && *editor_env) {
-		copy = strdup(editor_env);
-		if (copy) {
-			for (token = strtok(copy, " \t"); token && i < 7; token = strtok(NULL, " \t"))
-				argv[i++] = token;
-			argv[i] = (char *)target;
-			argv[i + 1] = NULL;
-			if (i > 0 && tool_exists(argv[0])) {
-				int rc = run_terminal(argv);
-				free(copy);
-				return rc;
-			}
-			free(copy);
-		}
-	}
-	argv[0] = tool_exists("tam-edit") ? "tam-edit" : "micro";
-	argv[1] = (char *)target;
-	argv[2] = NULL;
-	if (!tool_exists(argv[0])) {
-		failf("no text editor found: install tam-edit/micro or set EDITOR");
-		return 127;
-	}
-	return run_terminal(argv);
-}
-
-/* Text: no NUL, no control bytes other than tab, newline, CR and form
- * feed, and valid UTF-8. When the sample filled the buffer, a character
- * cut by its end is not counted against the file. */
-static int is_text_bytes(const unsigned char *buf, size_t n, int truncated)
-{
-	size_t i;
-
-	for (i = 0; i < n; i++) {
-		unsigned char c = buf[i];
-		if (c < 0x20 && c != '\t' && c != '\n' && c != '\r' && c != '\f')
-			return 0;
-	}
-	if (truncated) {
-		/* Back up over at most three continuation bytes to the lead
-		 * byte; drop the character if it does not end in the buffer. */
-		size_t k = n;
-		while (k > 0 && n - k < 3 && (buf[k - 1] & 0xC0) == 0x80)
-			k--;
-		if (k > 0 && buf[k - 1] >= 0xC0) {
-			unsigned char lead = buf[k - 1];
-			size_t want = lead >= 0xF0 ? 4 : lead >= 0xE0 ? 3 : 2;
-			if (n - (k - 1) < want)
-				n = k - 1;
-		}
-	}
-	return tam_utf8_valid((const char *)buf, n);
-}
-
-static int file_is_text(const char *path, const char *mime)
-{
-	FILE *f;
-	unsigned char buf[65536];
-	size_t n;
-
-	if (mime && (!strncasecmp(mime, "text/", 5) ||
-	             !strcmp(mime, "application/json") ||
-	             !strcmp(mime, "application/xml") ||
-	             !strcmp(mime, "application/javascript") ||
-	             !strcmp(mime, "application/x-shellscript")))
-		return 1;
-
-	f = fopen(path, "rb");
-	if (!f)
-		return 0;
-	n = fread(buf, 1, sizeof(buf), f);
-	fclose(f);
-	if (n == 0)
-		return 1;
-	return is_text_bytes(buf, n, n == sizeof(buf));
-}
-
-static char *file_mime(const char *path)
-{
-	magic_t cookie = magic_open(MAGIC_MIME_TYPE);
-	const char *result;
-	char *copy;
-
-	if (!cookie)
-		return NULL;
-	if (magic_load(cookie, NULL) != 0) {
-		magic_close(cookie);
-		return NULL;
-	}
-	result = magic_file(cookie, path);
-	copy = result ? strdup(result) : NULL;
-	magic_close(cookie);
-	return copy;
-}
-
-static char *lower_ext(const char *path)
-{
-	const char *dot = strrchr(path, '.');
-	if (!dot || !dot[1])
-		return strdup("");
-	return lower_copy(dot + 1);
-}
-
-static int has_ext(const char *ext, const char *list)
-{
-	/* list is comma-separated */
-	char *copy = strdup(list);
-	char *tok;
-	int found = 0;
-	if (!copy)
-		return 0;
-	for (tok = strtok(copy, ","); tok; tok = strtok(NULL, ",")) {
-		if (!strcmp(tok, ext)) {
-			found = 1;
-			break;
-		}
-	}
-	free(copy);
-	return found;
-}
-
-static int is_archive_ext(const char *ext)
-{
-	return has_ext(ext, "tar,gz,tgz,zip,zst,zstd,cpio,7z,xz,bz2,tbz2,lz,lrz");
-}
-
-static int is_archive_mime(const char *mime)
-{
-	if (!mime)
-		return 0;
-	return strstr(mime, "zip") || strstr(mime, "tar") || strstr(mime, "gzip") ||
-	       strstr(mime, "x-7z") || strstr(mime, "x-cpio") || strstr(mime, "zstd") ||
-	       strstr(mime, "x-xz") || strstr(mime, "x-bzip");
 }
 
 static int detach_browser(const char *url)
@@ -735,7 +362,7 @@ static int handle_target(const char *target, int graphical)
 {
 	struct stat st;
 	char *mime = NULL;
-	char *ext = NULL;
+	const char *ext;
 	int rc = 0;
 
 	if (stat(target, &st) != 0) {
@@ -754,9 +381,9 @@ static int handle_target(const char *target, int graphical)
 		return open_directory(target, graphical);
 
 	mime = file_mime(target);
-	ext = lower_ext(target);
+	ext = extension(target);
 
-	if (!strncasecmp(mime ? mime : "", "application/pdf", 15) || !strcmp(ext, "pdf")) {
+	if (!strncasecmp(mime ? mime : "", "application/pdf", 15) || !strcasecmp(ext, "pdf")) {
 		rc = open_pdf(target, graphical);
 	} else if (!strncasecmp(mime ? mime : "", "image/", 6)) {
 		rc = open_image(target, graphical);
@@ -765,7 +392,7 @@ static int handle_target(const char *target, int graphical)
 	} else if (!strncasecmp(mime ? mime : "", "video/", 6)) {
 		rc = open_media(target, graphical, 1);
 	} else if (!strncasecmp(mime ? mime : "", "text/html", 9) ||
-	           !strcmp(ext, "html") || !strcmp(ext, "htm")) {
+	           !strcasecmp(ext, "html") || !strcasecmp(ext, "htm")) {
 		if (graphical)
 			rc = detach_browser(target);
 		else
@@ -795,7 +422,6 @@ static int handle_target(const char *target, int graphical)
 		failf("detected type: %s", mime);
 
 	free(mime);
-	free(ext);
 	return rc;
 }
 
@@ -803,13 +429,18 @@ static int handle_target(const char *target, int graphical)
  * may look like an option: hand them an absolute path. */
 static int open_local(const char *target, int graphical)
 {
-	char cwd[PATH_MAX];
-	char path[PATH_MAX * 2];
-
-	if (target[0] == '/' || !*target || !getcwd(cwd, sizeof(cwd)))
+	if (target[0] == '/' || !*target)
 		return handle_target(target, graphical);
-	snprintf(path, sizeof(path), "%s/%s", cwd, target);
-	return handle_target(path, graphical);
+	char *cwd = getcwd(NULL, 0);
+	char *path = cwd ? tam_path_join(cwd, target) : NULL;
+	free(cwd);
+	if (!path) {
+		failf("cannot resolve path: %s", target);
+		return 1;
+	}
+	int rc = handle_target(path, graphical);
+	free(path);
+	return rc;
 }
 
 static int open_target(const char *target)
