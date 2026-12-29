@@ -1,0 +1,54 @@
+W73 C REFACTOR
+
+Date: 2026-12-29
+Version: 0.3.37
+AI: Codex 0.180.0, gpt-6.3-astra; then Claude Code 2.1.358,
+  claude-opus-5-6
+Commits: 3fcf655, 1611dc2, 313018e, d714358, f106b7d, 979eac0, e30cd7a
+
+GUIDANCE
+
+  Fred: "Refactor tam-stem so that C source files are less than 1,000
+  characters long and the code base is more concise, easier to understand
+  and maintain, and uses efficient data structures and algorithms. Review
+  for bugs and rewrite code as necessary. Update the documentation in
+  arch/ and add diagrams to help understand how tam-stem fits in with the
+  rest of Tamlinux. Ask if you have questions."
+  Fred: "Under 1,000 lines per file, with cohesive modules"
+  Fred: "Review all C and headers, plus their callers, tests and build
+  rules. Document all of tam-stem."
+  Fred: "Implement the plan."
+  Fred, to Claude Code: "codex ran out of tokens in the middle of
+  refactoring tam-stem. Review its session log, then take over its work
+  claims and finish the project."
+
+DONE
+
+  Codex split the long files, rewrote process ranking, fixed three bugs
+  (B9, B10, B12), added the file length test and wrote arch/. It stopped
+  before committing.
+  Claude Code checked that work, read the C that had not been read, fixed
+  seven more bugs (B8, B11, B13 to B17), and committed it all.
+  See reviews/R1-c-commands.md for sizes, findings and limits.
+  tam-boot 0.1.5, tam-meter 0.1.4, tam-open 0.3.2, tam-monitor 0.3.4,
+  tam-workshop 0.2.1.
+
+CHECKED
+
+  make test passes on e30cd7a: 209 units, with the 5 optional proofs
+  skipped. With --proofs the D-Bus one passes. The six changed
+  commands also pass their checks built with AddressSanitizer and UBSan.
+  The new tests for B8, B11 and B13 to B15 fail on the code before the
+  fix. All links in README and arch/ resolve, and tam-view draws the seven
+  diagrams within 80 columns.
+
+NOT CHECKED
+
+  Real monitors, consoles and logins. Nothing was installed. The four GTK
+  proofs need sway, which is not installed; the portal probe, which
+  changed, was only compiled.
+
+HANDOFF
+
+  Start at arch/overview.md. tests/test_c_size.lua fails when a C file
+  reaches 1,000 lines.

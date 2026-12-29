@@ -24,3 +24,7 @@ Claude Code 2.1.353 with claude-opus-5-5 routed commands in a
 Antigravity (agy) 1.6.1 with Gemini Helium (High) added merged-usr
 `/usr/bin/openrc` detection for Gentoo in
 [W50](work/W50-gentoo-openrc-detect) (0.3.15).
+
+Codex 0.180.0 with gpt-6.3-astra and Claude Code 2.1.358 with
+claude-opus-5-6 refactored and reviewed the C commands in
+[W73](work/W73-c-refactor) (0.3.37).

@@ -1,8 +1,13 @@
 WHATNOW
 
-Updated: 2026-12-29, with 0.3.36
+Updated: 2026-12-29, with 0.3.37
 
 STATE
+
+  0.3.37 on dev (W73): the C commands are reviewed (reviews/R1), ten bugs
+  are fixed (B8 to B17), and every C file is under 1,000 lines. arch/ has
+  diagrams; start at arch/overview.md. Not installed. Open: Fred tries
+  tam-boot -1, and tam-monitor keep on a real console.
 
   0.3.36 on dev (W72): Tamlinux supplies the Noto Emoji font, so terminals
   draw emoji on every rootstock. Pin it with tam-bud 0.123.0 and libtam

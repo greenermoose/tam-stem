@@ -99,3 +99,17 @@ IN THIS REPOSITORY
     B7-crash-capture-needs-systemd.md
                                      Crash Capture says enabled where no crash
                                      is announced
+    B8-boot-lookup.md                tam-boot cannot look up another boot
+    B9-boot-undated.md               tam-boot prints uninitialized text as a
+                                     date
+    B10-meter-guest-time.md          tam-meter counts guest time twice
+    B11-meter-rates.md               tam-meter divides by the wrong time
+    B12-open-long-editor.md          tam-open writes past an array with a long
+                                     EDITOR
+    B13-open-pager-quit.md           Leaving the pager early is reported as a
+                                     failure
+    B14-monitor-stale-socket.md      tam-monitor cannot start after its worker
+                                     was killed
+    B15-monitor-wake-json.md         wake --json can answer without JSON
+    B16-workshop-empty-name.md       tam-workshop reads past a word list
+    B17-make-finds-no-libtam.md      make in two commands cannot find libtam
