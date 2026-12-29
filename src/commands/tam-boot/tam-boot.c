@@ -61,6 +61,20 @@ int main(int argc, char **argv)
         {0, 0, 0, 0}
     };
 
+    /* A boot before this one, as in "tam-boot -1", is not an option: take it
+     * out of the words that getopt reads. */
+    const char *boot = NULL;
+    for (int i = arg_start; i < argc && strcmp(argv[i], "--") != 0; i++) {
+        if (strcmp(argv[i], "--top") == 0 || strcmp(argv[i], "-t") == 0) {
+            i++;
+        } else if (argv[i][0] == '-' && argv[i][1] >= '0' && argv[i][1] <= '9') {
+            boot = argv[i];
+            memmove(&argv[i], &argv[i + 1], (size_t)(argc - i) * sizeof *argv);
+            argc--;
+            i--;
+        }
+    }
+
     optind = arg_start;
     int opt;
     while ((opt = getopt_long(argc, argv, "jt:hv", long_opts, NULL)) != -1) {
@@ -83,8 +97,9 @@ int main(int argc, char **argv)
         }
     }
 
-    if (optind < argc) {
-        const char *arg = argv[optind];
+    if (!boot && optind < argc) boot = argv[optind];
+    if (boot) {
+        const char *arg = boot;
         if (strlen(arg) == 32) {
             boot_id = arg;
         } else {
@@ -119,7 +134,7 @@ int main(int argc, char **argv)
 
     tam_boot_analysis_t analysis;
     if (tam_boot_analyze(boot_index, boot_id, &analysis) != 0) {
-        fprintf(stderr, "tam-boot: failed to analyze boot\n");
+        fprintf(stderr, "tam-boot: the journal has nothing for that boot, or cannot be read\n");
         return 2;
     }
 

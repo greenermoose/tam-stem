@@ -13,6 +13,8 @@ LIBTAM_PREFIX ?= $(shell \
 	if $(PKG_CONFIG) --exists libtam 2>/dev/null; then :; \
 	elif test -f "$(HOME)/.local/lib/pkgconfig/libtam.pc"; then printf '%s' "$(HOME)/.local"; fi)
 
+# Once: the export below would make a second lookup answer differently.
+LIBTAM_PREFIX := $(LIBTAM_PREFIX)
 ifneq ($(strip $(LIBTAM_PREFIX)),)
 LIBTAM_CFLAGS = -I$(LIBTAM_PREFIX)/include
 LIBTAM_LIBS = -L$(LIBTAM_PREFIX)/lib -ltam

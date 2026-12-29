@@ -37,6 +37,12 @@ int main(void)
     expect(found_boot0, "found boot 0 in list");
     tam_boot_free_list(&list);
 
+    setenv("TAM_BOOT_LIST_FILE", "tests/fixtures/undated.txt", 1);
+    expect(tam_boot_get_list(&list) == 0 && list.count == 1 &&
+           !list.entries[0].date_str[0], "missing date stays empty");
+    tam_boot_free_list(&list);
+    setenv("TAM_BOOT_LIST_FILE", "tests/fixtures/boots_list.txt", 1);
+
     tam_boot_analysis_t an;
     expect(tam_boot_analyze(0, NULL, &an) == 0, "analyze boot 0");
     expect(strcmp(an.boot_id, "da1124bec34949f28d123f0baa0e224c") == 0, "boot_id matches");
@@ -62,17 +68,17 @@ int main(void)
     tam_str_t human = NULL;
     tam_boot_format_human(&an, 5, &human);
     expect(human != NULL, "human report not null");
-    expect(strstr(human, "Boot da1124be") != NULL, "report header boot id");
-    expect(strstr(human, "waiting for you (disk passphrase)") != NULL, "report passphrase wait line");
-    expect(strstr(human, "Machine time to text login: 22.6 s") != NULL, "machine time to text login summary");
+    expect(human && strstr(human, "Boot da1124be") != NULL, "report header boot id");
+    expect(human && strstr(human, "waiting for you (disk passphrase)") != NULL, "report passphrase wait line");
+    expect(human && strstr(human, "Machine time to text login: 22.6 s") != NULL, "machine time to text login summary");
     tam_str_free(human);
 
     tam_str_t j = NULL;
     tam_boot_format_json(&an, 5, &j);
     expect(j != NULL, "json report not null");
-    expect(strstr(j, "\"schema\": 1") != NULL, "json schema");
-    expect(strstr(j, "\"boot_id\": \"da1124bec34949f28d123f0baa0e224c\"") != NULL, "json boot id");
-    expect(strstr(j, "\"passphrase_wait_s\":") != NULL, "json passphrase wait field");
+    expect(j && strstr(j, "\"schema\": 1") != NULL, "json schema");
+    expect(j && strstr(j, "\"boot_id\": \"da1124bec34949f28d123f0baa0e224c\"") != NULL, "json boot id");
+    expect(j && strstr(j, "\"passphrase_wait_s\":") != NULL, "json passphrase wait field");
     tam_str_free(j);
 
     if (g_failures == 0) {

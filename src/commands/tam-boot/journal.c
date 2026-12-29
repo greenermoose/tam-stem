@@ -56,7 +56,7 @@ int tam_boot_get_list(tam_boot_list_t *out)
         if (*line && *line != 'I') { /* skip header 'IDX ...' */
             int idx = 0;
             char id[64];
-            char date[64];
+            char date[64] = "";
             if (sscanf(line, "%d %63s %63[^\n]", &idx, id, date) >= 2) {
                 if (out->count >= cap) {
                     cap *= 2;
@@ -351,7 +351,7 @@ int tam_boot_analyze(int boot_index, const char *boot_id_opt, tam_boot_analysis_
         return 0;
     }
 
-    char boot_arg[32];
+    char boot_arg[33];
     if (boot_id_opt && boot_id_opt[0]) {
         snprintf(boot_arg, sizeof(boot_arg), "%s", boot_id_opt);
     } else {
@@ -361,82 +361,29 @@ int tam_boot_analyze(int boot_index, const char *boot_id_opt, tam_boot_analysis_
     /* Run targeted journal queries */
     tam_str_t combined = tam_str_new("");
 
-    /* 1. Startup summary */
-    {
-        const char *const argv[] = {
-            "journalctl", "-b", boot_arg, "MESSAGE_ID=b07a249cd024414a82dd00cd181378ff", "-o", "export", "--no-pager", NULL
-        };
-        tam_exec_result_t res = tam_exec(argv, 4000);
-        if (res.exit_code == 0 && res.stdout_buf) {
-            combined = tam_str_cat(combined, res.stdout_buf);
-            combined = tam_str_cat(combined, "\n\n");
-        }
-        tam_exec_result_free(&res);
-    }
-
-    /* 2. Getty ready */
-    {
-        const char *const argv[] = {
-            "journalctl", "-b", boot_arg, "-u", "getty@tty1.service", "-o", "export", "--no-pager", NULL
-        };
-        tam_exec_result_t res = tam_exec(argv, 4000);
-        if (res.exit_code == 0 && res.stdout_buf) {
-            combined = tam_str_cat(combined, res.stdout_buf);
-            combined = tam_str_cat(combined, "\n\n");
-        }
-        tam_exec_result_free(&res);
-    }
-
-    /* 3. Logind sign-in */
-    {
-        const char *const argv[] = {
-            "journalctl", "-b", boot_arg, "MESSAGE_ID=8d45620c1a4348dbb17410da57c60c66", "-o", "export", "--no-pager", NULL
-        };
-        tam_exec_result_t res = tam_exec(argv, 4000);
-        if (res.exit_code == 0 && res.stdout_buf) {
-            combined = tam_str_cat(combined, res.stdout_buf);
-            combined = tam_str_cat(combined, "\n\n");
-        }
-        tam_exec_result_free(&res);
-    }
-
-    /* 4. User session target */
     char uid_arg[32];
-    unsigned int target_uid = (unsigned int)geteuid();
-    if (target_uid == 0) target_uid = 1000;
-    snprintf(uid_arg, sizeof(uid_arg), "_UID=%u", target_uid);
-    {
-        const char *const argv[] = {
-            "journalctl", "-b", boot_arg, uid_arg, "MESSAGE=Reached target Main User Target.", "-o", "export", "--no-pager", NULL
-        };
-        tam_exec_result_t res = tam_exec(argv, 4000);
-        if (res.exit_code == 0 && res.stdout_buf) {
-            combined = tam_str_cat(combined, res.stdout_buf);
-            combined = tam_str_cat(combined, "\n\n");
-        }
-        tam_exec_result_free(&res);
-    }
+    unsigned int uid = (unsigned int)geteuid();
+    snprintf(uid_arg, sizeof(uid_arg), "_UID=%u", uid ? uid : 1000);
 
-    /* 5. Graphical session target */
-    {
-        const char *const argv[] = {
-            "journalctl", "-b", boot_arg, uid_arg, "USER_UNIT=graphical-session.target", "-o", "export", "--no-pager", NULL
-        };
-        tam_exec_result_t res = tam_exec(argv, 4000);
+    /* Startup, getty, sign-in, user target, graphical target and kernel. */
+    const struct { int timeout; const char *argv[10]; } queries[] = {
+        {4000, {"journalctl", "-b", boot_arg, "-o", "export", "--no-pager",
+         "MESSAGE_ID=b07a249cd024414a82dd00cd181378ff"}},
+        {4000, {"journalctl", "-b", boot_arg, "-o", "export", "--no-pager", "-u", "getty@tty1.service"}},
+        {4000, {"journalctl", "-b", boot_arg, "-o", "export", "--no-pager",
+         "MESSAGE_ID=8d45620c1a4348dbb17410da57c60c66"}},
+        {4000, {"journalctl", "-b", boot_arg, "-o", "export", "--no-pager",
+         uid_arg, "MESSAGE=Reached target Main User Target."}},
+        {4000, {"journalctl", "-b", boot_arg, "-o", "export", "--no-pager",
+         uid_arg, "USER_UNIT=graphical-session.target"}},
+        {8000, {"journalctl", "-b", boot_arg, "-o", "export", "--no-pager",
+         "-k", "--output-fields=_SOURCE_MONOTONIC_TIMESTAMP,MESSAGE"}},
+    };
+    bool found = false;
+    for (size_t i = 0; i < sizeof queries / sizeof queries[0]; i++) {
+        tam_exec_result_t res = tam_exec(queries[i].argv, queries[i].timeout);
         if (res.exit_code == 0 && res.stdout_buf) {
-            combined = tam_str_cat(combined, res.stdout_buf);
-            combined = tam_str_cat(combined, "\n\n");
-        }
-        tam_exec_result_free(&res);
-    }
-
-    /* 6. Kernel messages */
-    {
-        const char *const argv[] = {
-            "journalctl", "-b", boot_arg, "-k", "-o", "export", "--output-fields=_SOURCE_MONOTONIC_TIMESTAMP,MESSAGE", "--no-pager", NULL
-        };
-        tam_exec_result_t res = tam_exec(argv, 8000);
-        if (res.exit_code == 0 && res.stdout_buf) {
+            found |= *res.stdout_buf != '\0';
             combined = tam_str_cat(combined, res.stdout_buf);
             combined = tam_str_cat(combined, "\n\n");
         }
@@ -446,5 +393,5 @@ int tam_boot_analyze(int boot_index, const char *boot_id_opt, tam_boot_analysis_
     parse_journal_export_stream(combined, tam_str_len(combined), out);
     tam_str_free(combined);
 
-    return 0;
+    return found ? 0 : -1;
 }
