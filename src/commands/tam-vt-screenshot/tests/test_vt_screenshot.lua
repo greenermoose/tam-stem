@@ -87,4 +87,12 @@ S.test("tam-fb-png encodes raw BGRX pixels to a valid PNG", function()
     end)
 end)
 
+S.test("rejects invalid geometry and short reads", function()
+    local bin = "./build/tam-fb-png"
+    for _, spec in ipairs({ "0x2:32", "16385x1:16", "1x1:32x" }) do
+        T.eq(P.run({ bin, "--raw", spec, "/dev/null" }).code, 2)
+    end
+    T.eq(P.run({ bin, "--raw", "1x1:24", "/dev/null" }).code, 1)
+end)
+
 return S

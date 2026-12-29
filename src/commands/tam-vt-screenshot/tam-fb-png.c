@@ -84,7 +84,7 @@ static int write_png_stdout(const uint8_t *fb, const struct fb_layout *lay)
 
 	uint32_t bytes_pp = lay->bpp / 8u;
 	for (uint32_t y = 0; y < lay->height; y++) {
-		const uint8_t *src = fb + (size_t)(y + lay->yoffset) * lay->line_length
+		const uint8_t *src = fb + ((size_t)y + lay->yoffset) * lay->line_length
 		                   + (size_t)lay->xoffset * bytes_pp;
 		for (uint32_t x = 0; x < lay->width; x++) {
 			const uint8_t *p = src + (size_t)x * bytes_pp;
@@ -114,7 +114,8 @@ static int write_png_stdout(const uint8_t *fb, const struct fb_layout *lay)
 static int parse_raw_spec(const char *spec, struct fb_layout *lay)
 {
 	unsigned int w = 0, h = 0, bpp = 0;
-	if (sscanf(spec, "%ux%u:%u", &w, &h, &bpp) != 3)
+	char extra;
+	if (sscanf(spec, "%ux%u:%u%c", &w, &h, &bpp, &extra) != 3)
 		return -1;
 	if (w == 0 || h == 0 || w > 16384 || h > 16384)
 		return -1;
@@ -136,6 +137,20 @@ static int parse_raw_spec(const char *spec, struct fb_layout *lay)
 		lay->blue = (struct fb_bitfield){ .offset = 0, .length = 8 };
 	}
 	return 0;
+}
+
+static size_t frame_size(const struct fb_layout *lay)
+{
+	size_t bytes = lay->bpp / 8u;
+	if (!lay->width || !lay->height || !bytes || !lay->line_length)
+		return 0;
+	size_t pixels = lay->line_length / bytes;
+	if (lay->xoffset > pixels || lay->width > pixels - lay->xoffset)
+		return 0;
+	size_t rows = SIZE_MAX / lay->line_length;
+	if (lay->yoffset > rows || lay->height > rows - lay->yoffset)
+		return 0;
+	return ((size_t)lay->yoffset + lay->height) * lay->line_length;
 }
 
 int main(int argc, char **argv)
@@ -191,14 +206,14 @@ int main(int argc, char **argv)
 		lay.blue = vinfo.blue;
 	}
 
-	if (lay.width == 0 || lay.height == 0 || lay.line_length < (lay.xoffset + lay.width) * (lay.bpp / 8u)) {
+	size_t total = frame_size(&lay);
+	if (!total) {
 		fprintf(stderr, "tam-fb-png: invalid framebuffer geometry\n");
 		if (path)
 			close(fd);
 		return 1;
 	}
 
-	size_t total = (size_t)(lay.yoffset + lay.height) * lay.line_length;
 	uint8_t *buf = malloc(total);
 	if (!buf) {
 		fprintf(stderr, "tam-fb-png: out of memory\n");
