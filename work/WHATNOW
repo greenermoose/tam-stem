@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-29, with 0.3.38
+Updated: 2026-12-29, with 0.3.39
 
 STATE
+
+  0.3.39 on dev (W75): the text workshop (tam-workshop 0.2.2) names its
+  modes tuple, mirror and wend, as the desktop and tam-balm do.
 
   0.3.38 on dev (W74): commands in ~/.local/bin come before the packaged
   ones. Needs libtam 0.56.1.

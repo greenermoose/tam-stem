@@ -67,5 +67,5 @@ static inline bool visible(const struct ws_pane *p)
 
 void text_start(struct text *v, struct ws_pane *p);
 void text_draw(struct text *v);
-static const char *const modes[] = { "set", "mirror", "separate" };
+static const char *const modes[] = { "tuple", "mirror", "wend" };
 void text_say(struct text *v, bool error, const char *text);

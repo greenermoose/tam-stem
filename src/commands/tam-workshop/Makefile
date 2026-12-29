@@ -3,7 +3,7 @@ LUA ?= lua
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -g
-VERSION := 0.2.1
+VERSION := 0.2.2
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -D_GNU_SOURCE \
 	-DTAM_WORKSHOP_VERSION='"$(VERSION)"' -MMD -MP
 

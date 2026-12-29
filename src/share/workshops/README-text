@@ -43,7 +43,7 @@ An item is a name, or an object when there is more to say about it.
                  goes there. {"item": "workspaces", "show": "programs"} adds
                  the name of each one's program. A name catches up when
                  something on the screen changes.
-  "mode"         set, mirror or separate. A click changes only the word.
+  "mode"         tuple, mirror or wend. A click changes only the word.
   "title"        the title of the program that has the keyboard
   "clock"        {"item": "clock", "format": "%a %H:%M"}, as in date(1). It
                  is drawn again each minute, so leave out the seconds.
