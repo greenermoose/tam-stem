@@ -277,4 +277,18 @@ suite.test("human output", function()
   T.contains(p.stdout, "no display state changed")
 end)
 
+suite.test("wake reports a failed discovery as JSON when asked", function()
+  T.with_tempdir(function(tmp)
+    local env = H.ambient_env()
+    env.TAM_MONITOR_FIXTURE_DRM = tmp .. "/none"
+    env.TAM_MONITOR_FIXTURE_VT = "1"
+    env.TAM_MONITOR_RUNTIME_DIR = tmp
+    local p = run_cli({ "wake", "DP-1", "--json" }, { env = env })
+    T.eq(p.code, 1)
+    local data = json.decode(p.stdout)
+    T.eq(data.ok, false)
+    T.contains(data.error, "/none")
+  end)
+end)
+
 return suite

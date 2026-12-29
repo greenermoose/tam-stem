@@ -48,7 +48,7 @@ build/.native-flags: FORCE | build
 
 # API check runs first even when the development package is missing. The
 # archive and generated header dependencies also invalidate existing clients.
-NATIVE_SRCS = native.c native-console.c native-hw.c native-preview.c native-tui.c native-events.c
+NATIVE_SRCS = native.c native-console.c native-hw.c native-preview.c worker.c supervisor.c blank-guard.c native-tui.c native-events.c
 NATIVE_OBJS = $(patsubst %.c,build/%.o,$(NATIVE_SRCS))
 SESSION_ARCHIVE = $(dir $(DISPLAY_ARCHIVE))libtam-display-session.a
 build/%.o: %.c build/.native-flags | display-api
