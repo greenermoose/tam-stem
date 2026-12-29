@@ -34,11 +34,11 @@ static bool known(struct reader *r, const tam_jtree *object, const char *where,
 	tam_jtree *value;
 	for (size_t i = 0; tam_jtree_member_at(object, i, &key, &value); i++) {
 		size_t len = strlen(key);
-		const char *at = words;
-		while ((at = strstr(at, key)) && !((at == words || at[-1] == ' ') &&
+		const char *at = len ? words : NULL;
+		while (at && (at = strstr(at, key)) && !((at == words || at[-1] == ' ') &&
 				(at[len] == ' ' || !at[len])))
 			at++;
-		if (!len || !at)
+		if (!at)
 			return bad(r, "%s does not take \"%s\", only: %s", where, key,
 				words);
 	}
