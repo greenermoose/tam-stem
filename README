@@ -39,7 +39,7 @@ WHERE THINGS ARE
   tools/           desktop and QML runtime audit scripts
   tests/           command, tool, install, and headless desktop suites
   playpen/         interactive demos and sample inputs
-  arch/            architecture documents
+  arch/            start with arch/overview.md for the system diagrams
   bugs/            defect records (B1, B2, ...)
   ideas/           ideas from other projects
   keys/            keybinding pointer (tam-idol/keys/keybindings.md)

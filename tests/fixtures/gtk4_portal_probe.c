@@ -8,7 +8,7 @@ static gboolean report(gpointer unused) {
     gtk_style_context_get_color(gtk_widget_get_style_context(label), &color);
     gtk_style_context_get_color(gtk_widget_get_style_context(gtk_button_get_child(GTK_BUTTON(suggested))), &suggested_color);
     gtk_style_context_get_color(gtk_widget_get_style_context(gtk_button_get_child(GTK_BUTTON(destructive))), &destructive_color);
-    graphene_rect_t v, s, d;
+    graphene_rect_t v = {0}, s = {0}, d = {0};
     gboolean positioned = gtk_widget_compute_bounds(view, window, &v) &&
         gtk_widget_compute_bounds(suggested, window, &s) &&
         gtk_widget_compute_bounds(destructive, window, &d);
