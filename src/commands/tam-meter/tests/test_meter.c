@@ -22,6 +22,21 @@ static void expect(int cond, const char *msg)
 
 int main(void)
 {
+    tam_meter_proc_tick_t before[] = {
+        {.pid=3, .ticks=100}, {.pid=1, .ticks=10}, {.pid=2, .ticks=1}
+    };
+    tam_meter_proc_tick_t after[] = {
+        {.pid=2, .ticks=50, .started=1}, {.pid=3, .ticks=1},
+        {.pid=4, .ticks=11}, {.pid=1, .ticks=21}
+    };
+    tam_meter_ticks_t old = {before, 3, 3}, now = {after, 4, 4};
+    meter_rank_t top[3] = {0};
+    expect(meter_rank(&old, &now, top, 3, false) == 1 &&
+           top[0].proc->pid == 1 && top[0].delta == 11, "report excludes new and reused PIDs");
+    expect(meter_rank(&old, &now, top, 2, true) == 2 &&
+           top[0].delta == 50 && top[1].proc->pid == 1, "live limit, tie and reuse");
+    expect(counter_delta(2, 9) == 0, "counter reset");
+
     tam_meter_sensors_t s;
     const char *fix_sys = "tests/fixtures/sysfs";
     const char *fix_proc = "tests/fixtures/procfs";
@@ -65,9 +80,9 @@ int main(void)
     tam_str_t disp = NULL;
     expect(tam_meter_read_displays(&s, &disp) == 0, "read displays");
     expect(disp != NULL, "displays not null");
-    expect(strstr(disp, "DP-1 on") != NULL, "DP-1 on");
-    expect(strstr(disp, "DP-2 on") != NULL, "DP-2 on");
-    expect(strstr(disp, "HDMI-A-1 off") != NULL, "HDMI-A-1 off");
+    expect(disp && strstr(disp, "DP-1 on") != NULL, "DP-1 on");
+    expect(disp && strstr(disp, "DP-2 on") != NULL, "DP-2 on");
+    expect(disp && strstr(disp, "HDMI-A-1 off") != NULL, "HDMI-A-1 off");
     tam_str_free(disp);
 
     double avail_gib = 0.0, swap_gib = 0.0;
@@ -127,18 +142,18 @@ int main(void)
 
     tam_str_t md = NULL;
     tam_meter_format_markdown(&rep, &md);
-    expect(strstr(md, "### Energy reading (D170)") != NULL, "md header");
-    expect(strstr(md, "tam-meter " TAM_METER_VERSION) != NULL, "md tool");
-    expect(strstr(md, "APU power (amdgpu PPT):** mean 4.0 W, median 3.0 W") != NULL, "md power stats");
-    expect(strstr(md, "quickshell 3.1 s, Hyprland 2.4 s.") != NULL, "md top procs");
-    expect(strstr(md, "RAPL package energy (root-only)") != NULL, "md rapl");
+    expect(md && strstr(md, "### Energy reading (D170)") != NULL, "md header");
+    expect(md && strstr(md, "tam-meter " TAM_METER_VERSION) != NULL, "md tool");
+    expect(md && strstr(md, "APU power (amdgpu PPT):** mean 4.0 W, median 3.0 W") != NULL, "md power stats");
+    expect(md && strstr(md, "quickshell 3.1 s, Hyprland 2.4 s.") != NULL, "md top procs");
+    expect(md && strstr(md, "RAPL package energy (root-only)") != NULL, "md rapl");
     tam_str_free(md);
 
     tam_str_t j = NULL;
     tam_meter_format_json(&rep, &j);
-    expect(strstr(j, "\"schema\": 1") != NULL, "json schema");
-    expect(strstr(j, "\"mean_w\": 4.00") != NULL, "json mean");
-    expect(strstr(j, "\"name\": \"quickshell\"") != NULL, "json proc name");
+    expect(j && strstr(j, "\"schema\": 1") != NULL, "json schema");
+    expect(j && strstr(j, "\"mean_w\": 4.00") != NULL, "json mean");
+    expect(j && strstr(j, "\"name\": \"quickshell\"") != NULL, "json proc name");
     tam_str_free(j);
 
     if (g_failures == 0) {

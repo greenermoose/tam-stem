@@ -13,6 +13,8 @@ LIBTAM_PREFIX ?= $(shell \
 	if $(PKG_CONFIG) --exists libtam 2>/dev/null; then :; \
 	elif test -f "$(HOME)/.local/lib/pkgconfig/libtam.pc"; then printf '%s' "$(HOME)/.local"; fi)
 
+# Once: the export below would make a second lookup answer differently.
+LIBTAM_PREFIX := $(LIBTAM_PREFIX)
 ifneq ($(strip $(LIBTAM_PREFIX)),)
 LIBTAM_CFLAGS = -I$(LIBTAM_PREFIX)/include
 LIBTAM_LIBS = -L$(LIBTAM_PREFIX)/lib -ltam
@@ -23,7 +25,7 @@ LIBTAM_CFLAGS = $(shell $(PKG_CONFIG) --cflags libtam)
 LIBTAM_LIBS = $(shell $(PKG_CONFIG) --libs libtam)
 endif
 
-SRCS = tam-meter.c sensors.c stats.c report.c live.c
+SRCS = tam-meter.c sensors.c process.c stats.c report.c live.c
 OBJS = $(patsubst %.c,build/%.o,$(SRCS))
 
 .PHONY: all check install clean
@@ -41,9 +43,9 @@ build/tam-meter: $(OBJS)
 
 -include $(OBJS:.o=.d)
 
-build/test_meter: tests/test_meter.c sensors.c stats.c report.c | build
+build/test_meter: tests/test_meter.c sensors.c process.c stats.c report.c sensors.h stats.h report.h | build
 	$(CC) $(CPPFLAGS) $(CFLAGS) $(LIBTAM_CFLAGS) -I. \
-		tests/test_meter.c sensors.c stats.c report.c $(LIBTAM_LIBS) -lm -o $@
+		tests/test_meter.c sensors.c process.c stats.c report.c $(LIBTAM_LIBS) -lm -o $@
 
 check: build/tam-meter build/test_meter
 	./build/test_meter

@@ -12,7 +12,7 @@ static int compare_double(const void *a, const void *b)
     return 0;
 }
 
-int tam_meter_calc_stats(const double *samples, size_t count, tam_meter_stats_t *out)
+int tam_meter_calc_stats(double *samples, size_t count, tam_meter_stats_t *out)
 {
     if (!samples || count == 0 || !out) return -1;
     memset(out, 0, sizeof(*out));
@@ -33,20 +33,13 @@ int tam_meter_calc_stats(const double *samples, size_t count, tam_meter_stats_t 
     out->max = max_v;
     out->mean = sum / (double)count;
 
-    double *sorted = malloc(count * sizeof(double));
-    if (!sorted) {
-        out->median = out->mean;
-        return 0;
-    }
-    memcpy(sorted, samples, count * sizeof(double));
-    qsort(sorted, count, sizeof(double), compare_double);
+    qsort(samples, count, sizeof(double), compare_double);
 
     if (count % 2 == 1) {
-        out->median = sorted[count / 2];
+        out->median = samples[count / 2];
     } else {
-        out->median = (sorted[(count / 2) - 1] + sorted[count / 2]) / 2.0;
+        out->median = (samples[(count / 2) - 1] + samples[count / 2]) / 2.0;
     }
-    free(sorted);
 
     return 0;
 }

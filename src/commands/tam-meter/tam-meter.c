@@ -26,7 +26,7 @@ static double opt_num(const char *s)
 {
     double v = 0;
     if (!s || tam_parse_f64(s, strlen(s), 0, &v) != 0) return -1;
-    return v;
+    return v >= 0 && v <= INT_MAX ? v : -1;
 }
 
 static void safe_strcpy(char *dest, const char *src, size_t dest_size)
@@ -70,18 +70,11 @@ static void precise_sleep(double seconds)
     nanosleep(&req, NULL);
 }
 
-typedef struct {
-    char name[64];
-    unsigned long long diff_ticks;
-} proc_diff_item_t;
-
-static int compare_proc_diff_items(const void *a, const void *b)
+static double monotonic_seconds(void)
 {
-    const proc_diff_item_t *ia = (const proc_diff_item_t *)a;
-    const proc_diff_item_t *ib = (const proc_diff_item_t *)b;
-    if (ia->diff_ticks > ib->diff_ticks) return -1;
-    if (ia->diff_ticks < ib->diff_ticks) return 1;
-    return 0;
+    struct timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
 }
 
 static int do_reading(const tam_meter_sensors_t *sensors, int settle, double minutes, double interval, bool json)
@@ -98,6 +91,7 @@ static int do_reading(const tam_meter_sensors_t *sensors, int settle, double min
         precise_sleep((double)settle);
     }
 
+    double start_mono = monotonic_seconds();
     tam_meter_stat_t stat_start;
     tam_meter_read_stat(sensors, &stat_start);
 
@@ -106,23 +100,23 @@ static int do_reading(const tam_meter_sensors_t *sensors, int settle, double min
 
     double self_start = tam_meter_read_self_cpu_seconds(sensors);
 
-    size_t est_samples = (size_t)((minutes * 60.0) / interval) + 10;
+    double estimate = minutes * 60.0 / interval;
+    if (!(estimate < SIZE_MAX / sizeof(double) - 16)) goto unavailable;
+    size_t est_samples = (size_t)estimate + 10;
     if (est_samples < 16) est_samples = 16;
     double *power_samples = malloc(est_samples * sizeof(double));
     double *temp_samples = malloc(est_samples * sizeof(double));
+    if (!power_samples || !temp_samples) {
+        free(power_samples);
+        free(temp_samples);
+        goto unavailable;
+    }
     size_t sample_count = 0;
     size_t temp_count = 0;
 
-    double end_time = 0.0;
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    double start_mono = (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-    end_time = start_mono + (minutes * 60.0);
+    double end_time = start_mono + minutes * 60.0;
 
-    while (1) {
-        clock_gettime(CLOCK_MONOTONIC, &ts);
-        double now_mono = (double)ts.tv_sec + (double)ts.tv_nsec / 1e9;
-        if (now_mono >= end_time) break;
+    while (monotonic_seconds() < end_time) {
 
         double pw = 0.0;
         if (tam_meter_read_power_w(sensors, &pw) == 0) {
@@ -138,10 +132,13 @@ static int do_reading(const tam_meter_sensors_t *sensors, int settle, double min
             }
         }
 
-        precise_sleep(interval);
+        /* The last wait ends with the window, not an interval past it. */
+        double left = end_time - monotonic_seconds();
+        precise_sleep(interval < left ? interval : left);
     }
 
     tam_meter_stat_t stat_end;
+    double duration_secs = monotonic_seconds() - start_mono;
     tam_meter_read_stat(sensors, &stat_end);
 
     tam_meter_ticks_t ticks_end = {0, 0, 0};
@@ -185,9 +182,6 @@ static int do_reading(const tam_meter_sensors_t *sensors, int settle, double min
     free(temp_samples);
 
     /* Wakeups */
-    double duration_secs = minutes * 60.0;
-    if (duration_secs <= 0) duration_secs = 1.0;
-
     unsigned long long intr_diff = (stat_end.intr > stat_start.intr) ? (stat_end.intr - stat_start.intr) : 0;
     unsigned long long ctxt_diff = (stat_end.ctxt > stat_start.ctxt) ? (stat_end.ctxt - stat_start.ctxt) : 0;
     rep.interrupts_per_sec = (double)intr_diff / duration_secs;
@@ -201,38 +195,12 @@ static int do_reading(const tam_meter_sensors_t *sensors, int settle, double min
     long hz = sysconf(_SC_CLK_TCK);
     if (hz <= 0) hz = 100;
 
-    proc_diff_item_t *diff_items = calloc(ticks_end.count, sizeof(proc_diff_item_t));
-    size_t diff_count = 0;
-
-    for (size_t i = 0; i < ticks_end.count; i++) {
-        int pid = ticks_end.items[i].pid;
-        unsigned long long end_t = ticks_end.items[i].ticks;
-        unsigned long long start_t = 0;
-        bool found = false;
-
-        for (size_t j = 0; j < ticks_start.count; j++) {
-            if (ticks_start.items[j].pid == pid) {
-                start_t = ticks_start.items[j].ticks;
-                found = true;
-                break;
-            }
-        }
-
-        if (found && end_t > start_t) {
-            safe_strcpy(diff_items[diff_count].name, ticks_end.items[i].comm, sizeof(diff_items[diff_count].name));
-            diff_items[diff_count].diff_ticks = end_t - start_t;
-            diff_count++;
-        }
-    }
-
-    qsort(diff_items, diff_count, sizeof(proc_diff_item_t), compare_proc_diff_items);
-
-    rep.top_proc_count = (diff_count < 3) ? diff_count : 3;
+    meter_rank_t top[3];
+    rep.top_proc_count = meter_rank(&ticks_start, &ticks_end, top, 3, false);
     for (size_t i = 0; i < rep.top_proc_count; i++) {
-        safe_strcpy(rep.top_procs[i].name, diff_items[i].name, sizeof(rep.top_procs[i].name));
-        rep.top_procs[i].cpu_seconds = (double)diff_items[i].diff_ticks / (double)hz;
+        safe_strcpy(rep.top_procs[i].name, top[i].proc->comm, sizeof(rep.top_procs[i].name));
+        rep.top_procs[i].cpu_seconds = (double)top[i].delta / (double)hz;
     }
-    free(diff_items);
 
     tam_meter_free_ticks(&ticks_start);
     tam_meter_free_ticks(&ticks_end);
@@ -260,6 +228,11 @@ static int do_reading(const tam_meter_sensors_t *sensors, int settle, double min
     }
 
     return 0;
+unavailable:
+    tam_meter_free_ticks(&ticks_start);
+    if (disp_start) tam_str_free(disp_start);
+    fprintf(stderr, "tam-meter: cannot allocate samples\n");
+    return 1;
 }
 
 static int do_now(const tam_meter_sensors_t *sensors, bool json)
@@ -281,8 +254,8 @@ static int do_now(const tam_meter_sensors_t *sensors, bool json)
     unsigned long long busy_d = (s1.busy > s0.busy) ? (s1.busy - s0.busy) : 0;
     double busy_pct = 100.0 * (double)busy_d / (double)total_d;
 
-    double intr_s = (double)(s1.intr - s0.intr);
-    double ctxt_s = (double)(s1.ctxt - s0.ctxt);
+    double intr_s = (double)counter_delta(s1.intr, s0.intr);
+    double ctxt_s = (double)counter_delta(s1.ctxt, s0.ctxt);
 
     double power_val = (p1 > 0.0) ? p1 : p0;
     double temp_val = (t1 > 0.0) ? t1 : t0;
@@ -419,6 +392,7 @@ int main(int argc, char **argv)
                     return 1;
             }
         }
+        if (interval > INT_MAX / 1000.0) return bad_opt("--interval", "too large");
         if (interval < 0.2) interval = 0.2;
         return tam_meter_run_top(&sensors, interval);
     }

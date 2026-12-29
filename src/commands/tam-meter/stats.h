@@ -11,6 +11,7 @@ typedef struct {
     size_t count;
 } tam_meter_stats_t;
 
-int tam_meter_calc_stats(const double *samples, size_t count, tam_meter_stats_t *out);
+/* Sort the caller's samples in place to find the median. */
+int tam_meter_calc_stats(double *samples, size_t count, tam_meter_stats_t *out);
 
 #endif

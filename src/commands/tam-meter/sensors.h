@@ -31,7 +31,7 @@ typedef struct {
 typedef struct {
     int pid;
     char comm[64];
-    unsigned long long ticks;
+    unsigned long long ticks, started;
 } tam_meter_proc_tick_t;
 
 typedef struct {
@@ -39,6 +39,20 @@ typedef struct {
     size_t count;
     size_t capacity;
 } tam_meter_ticks_t;
+
+typedef struct {
+    const tam_meter_proc_tick_t *proc;
+    unsigned long long delta;
+} meter_rank_t;
+
+static inline unsigned long long counter_delta(unsigned long long now, unsigned long long old)
+{
+    return now > old ? now - old : 0;
+}
+
+/* Sort both samples in place. Results borrow entries from now. */
+size_t meter_rank(tam_meter_ticks_t *old, tam_meter_ticks_t *now,
+                  meter_rank_t *top, size_t limit, bool live);
 
 int    tam_meter_init_sensors(tam_meter_sensors_t *s, const char *sysfs_override, const char *proc_override);
 int    tam_meter_read_power_w(const tam_meter_sensors_t *s, double *out_w);

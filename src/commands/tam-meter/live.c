@@ -75,22 +75,6 @@ static const char *sparkline_char(double val, double min_v, double max_v)
     return bars[idx];
 }
 
-typedef struct {
-    int pid;
-    char comm[64];
-    double cpu_pct;
-    double total_time_s;
-} proc_diff_t;
-
-static int compare_proc_diff(const void *a, const void *b)
-{
-    const proc_diff_t *pa = (const proc_diff_t *)a;
-    const proc_diff_t *pb = (const proc_diff_t *)b;
-    if (pa->cpu_pct > pb->cpu_pct) return -1;
-    if (pa->cpu_pct < pb->cpu_pct) return 1;
-    return 0;
-}
-
 int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_seconds)
 {
     if (enable_raw_mode() != 0) {
@@ -112,6 +96,7 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
     tam_meter_ticks_t prev_ticks = {0, 0, 0};
     tam_key_parser_t keys;
     tam_key_init(&keys);
+    int64_t prev_ms = tam_monotonic_ms();
     tam_meter_read_stat(sensors, &prev_stat);
     tam_meter_read_ticks(sensors, &prev_ticks);
 
@@ -128,6 +113,13 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
         tam_meter_ticks_t curr_ticks = {0, 0, 0};
         tam_meter_read_stat(sensors, &curr_stat);
         tam_meter_read_ticks(sensors, &curr_ticks);
+
+        /* Rates use the time that passed: a key ends the wait early. The
+         * floor keeps the coarse counters of a very short one readable. */
+        int64_t curr_ms = tam_monotonic_ms();
+        double elapsed = (double)(curr_ms - prev_ms) / 1000.0;
+        if (elapsed < 0.1) elapsed = 0.1;
+        prev_ms = curr_ms;
 
         double avail_gib = 0.0, swap_gib = 0.0;
         tam_meter_read_meminfo(sensors, &avail_gib, &swap_gib);
@@ -149,38 +141,10 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
         unsigned long long busy_delta = (curr_stat.busy > prev_stat.busy) ? (curr_stat.busy - prev_stat.busy) : 0;
         double cpu_busy_pct = 100.0 * (double)busy_delta / (double)total_delta;
 
-        double intr_rate = (double)(curr_stat.intr - prev_stat.intr) / interval_seconds;
-        double ctxt_rate = (double)(curr_stat.ctxt - prev_stat.ctxt) / interval_seconds;
-        if (intr_rate < 0) intr_rate = 0;
-        if (ctxt_rate < 0) ctxt_rate = 0;
-
-        /* Calculate process differences */
-        proc_diff_t *diffs = calloc(curr_ticks.count, sizeof(proc_diff_t));
-        size_t diff_count = 0;
-
-        for (size_t i = 0; i < curr_ticks.count; i++) {
-            int pid = curr_ticks.items[i].pid;
-            unsigned long long cur_t = curr_ticks.items[i].ticks;
-            unsigned long long prev_t = 0;
-
-            for (size_t j = 0; j < prev_ticks.count; j++) {
-                if (prev_ticks.items[j].pid == pid) {
-                    prev_t = prev_ticks.items[j].ticks;
-                    break;
-                }
-            }
-
-            unsigned long long d_ticks = (cur_t > prev_t) ? (cur_t - prev_t) : 0;
-            double pct = 100.0 * ((double)d_ticks / (double)hz) / interval_seconds;
-
-            diffs[diff_count].pid = pid;
-            strncpy(diffs[diff_count].comm, curr_ticks.items[i].comm, sizeof(diffs[diff_count].comm) - 1);
-            diffs[diff_count].cpu_pct = pct;
-            diffs[diff_count].total_time_s = (double)cur_t / (double)hz;
-            diff_count++;
-        }
-
-        qsort(diffs, diff_count, sizeof(proc_diff_t), compare_proc_diff);
+        double intr_rate = counter_delta(curr_stat.intr, prev_stat.intr) / elapsed;
+        double ctxt_rate = counter_delta(curr_stat.ctxt, prev_stat.ctxt) / elapsed;
+        meter_rank_t top[12];
+        size_t show_count = meter_rank(&prev_ticks, &curr_ticks, top, 12, true);
 
         /* Render */
         tam_str_t scr = tam_str_new("\033[H");
@@ -224,17 +188,16 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
         scr = tam_str_cat(scr, "────────────────────────────────────────────────────────────────────────────\033[K\r\n");
         scr = tam_str_cat(scr, "\033[1m  PID    COMMAND                   CPU %     TIME\033[0m\033[K\r\n");
 
-        size_t show_count = (diff_count < 12) ? diff_count : 12;
         for (size_t i = 0; i < show_count; i++) {
             scr = tam_str_cat_printf(scr, "%6d   %-24.24s  %6.1f%%   %7.1f s\033[K\r\n",
-                diffs[i].pid, diffs[i].comm, diffs[i].cpu_pct, diffs[i].total_time_s);
+                top[i].proc->pid, top[i].proc->comm,
+                100.0 * top[i].delta / hz / elapsed, (double)top[i].proc->ticks / hz);
         }
         scr = tam_str_cat(scr, "\033[J");
 
         (void)write(STDOUT_FILENO, scr, tam_str_len(scr));
         tam_str_free(scr);
         if (displays) tam_str_free(displays);
-        free(diffs);
 
         /* Move current to prev */
         prev_stat = curr_stat;
