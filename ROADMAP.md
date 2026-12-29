@@ -1,6 +1,6 @@
 # Roadmap
 
-- **Current version:** `0.3.37`
+- **Current version:** `0.3.38`
 
 ## Phase summary
 

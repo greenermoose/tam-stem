@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-29, with 0.3.37
+Updated: 2026-12-29, with 0.3.38
 
 STATE
+
+  0.3.38 on dev (W74): commands in ~/.local/bin come before the packaged
+  ones. Needs libtam 0.56.1.
 
   0.3.37 on dev (W73): the C commands are reviewed (reviews/R1), ten bugs
   are fixed (B8 to B17), and every C file is under 1,000 lines. arch/ has

@@ -29,6 +29,13 @@ if [ -z "${LANG:-}" ]; then
 fi
 
 case ":$PATH:" in
-  *":$HOME/.local/bin:"*) ;;
-  *) export PATH="$PATH:$HOME/.local/bin" ;;
+  ":$HOME/.local/bin:"*) ;;
+  *)
+    # Move it to the front when a login put it further back.
+    PATH=":${PATH:-}:"
+    PATH="${PATH//:$HOME\/.local\/bin:/:}"
+    PATH="${PATH#:}"
+    PATH="$HOME/.local/bin:${PATH%:}"
+    ;;
 esac
+export PATH

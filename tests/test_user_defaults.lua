@@ -66,7 +66,8 @@ T("skeleton bashrc gets blocks once and loads defaults", function()
   -- Non-interactive shells (SSH commands) pass the env block before the
   -- skeleton returns; interactive shells also load rc after the skeleton.
   local quiet = bash({ "-c", ". ~/.bashrc; printf %s \"$PATH\"" })
-  H.contains((":" .. quiet.out .. ":"), ":" .. S.home .. "/.local/bin:")
+  -- First, so a program put there is used until it is removed.
+  H.eq(quiet.out:match("^[^:]*"), S.home .. "/.local/bin")
   local interactive = bash({ "-i", "-c", 'printf \'%s|%s|%s\' "$EDITOR" "$HISTSIZE" "$(alias ..)"' })
   H.eq(interactive.code, 0, interactive.err)
   local hi = bash({ "-i", "-c", "alias hi" })

@@ -4,10 +4,10 @@
 #include <tam.h>
 
 /* tam_install_guard and the JSON, process and key helpers: libtam 0.11.0. */
-/* Built and tested against libtam 0.20.7 (libtam work/W36). */
-#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 20 || \
-    (TAM_VERSION_MINOR == 20 && TAM_VERSION_PATCH < 7))
-#error "this command needs libtam 0.20.7 or later"
+/* tam_command: libtam 0.56.1 (libtam work/W99). */
+#if TAM_VERSION_MAJOR == 0 && (TAM_VERSION_MINOR < 56 || \
+    (TAM_VERSION_MINOR == 56 && TAM_VERSION_PATCH < 1))
+#error "this command needs libtam 0.56.1 or later"
 #endif
 #include <errno.h>
 #include <fcntl.h>
@@ -15,14 +15,6 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
-
-static char *program(const char *directory, const char *name) {
-    if (!directory || directory[0] != '/') return NULL;
-    tam_str_t path = tam_str_new(directory);
-    path = tam_str_cat_printf(path, "/%s", name);
-    char *result = strdup(path); tam_str_free(path);
-    return result;
-}
 
 int main(int argc, char **argv) {
     if (argc > 4) { fputs("Usage: tam-launch-journal [add] [--date YYYY-MM-DD]\n", stderr); return 2; }
@@ -37,14 +29,10 @@ int main(int argc, char **argv) {
         } else return 2;
     }
     if (tam_install_guard("tam-launch-journal") != 0) return 1;
-    const char *bin = getenv("TAMLINUX_BIN"), *home = getenv("HOME");
-    char *fallback = home ? program(home, ".local/bin") : NULL;
-    if (!bin || !*bin) bin = fallback;
-    char *launcher = program(bin, "tam-launch-tui"), *journal = program(bin, "tam-journal");
-    if (!journal || access(journal, X_OK)) { free(journal); journal = program(fallback, "tam-journal"); }
-    if (!launcher || !journal || access(launcher, X_OK) || access(journal, X_OK)) {
-        fputs("tam-launch-journal: the selected package needs tam-journal and tam-launch-tui.\n", stderr);
-        free(fallback); free(launcher); free(journal); return 1;
+    char *launcher = tam_command("tam-launch-tui"), *journal = tam_command("tam-journal");
+    if (!launcher || !journal) {
+        fputs("tam-launch-journal: needs tam-journal and tam-launch-tui.\n", stderr);
+        free(launcher); free(journal); return 1;
     }
     char *args[9] = {launcher, "--app-id=org.tamlinux.journal", journal};
     for (int i = 1; i < argc; ++i) args[i+2] = argv[i];
@@ -52,7 +40,7 @@ int main(int argc, char **argv) {
      * init; an exec failure comes back as errno. */
     int rc = tam_spawn_detached((const char *const *)args);
     int error = errno;
-    free(fallback); free(launcher); free(journal);
+    free(launcher); free(journal);
     if (rc < 0) { fprintf(stderr, "tam-launch-journal: launch failed: %s\n", strerror(error)); return 1; }
     return 0;
 }
