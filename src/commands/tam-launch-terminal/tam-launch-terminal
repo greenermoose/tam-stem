@@ -118,7 +118,11 @@ if ((force_tam_last == 0)); then
   desktop_id=$(selected_desktop_id)
 fi
 
+# What tam-app calls the window while it opens; its command may be env.
+export TAM_LAUNCH_NAME=${desktop_id%.desktop} TAM_LAUNCH_LABEL=${title:-Terminal}
+
 if [[ $desktop_id == tamlinux-tam-last.desktop ]]; then
+  TAM_LAUNCH_NAME=tam-last
   shell=$(resolve_tam_bin tam-clam)
   env_shell=$(resolve_env_shell)
   terminal=$(resolve_tam_bin tam-last)

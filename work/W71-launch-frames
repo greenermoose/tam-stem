@@ -1,0 +1,25 @@
+W71 LAUNCH FRAMES
+
+Date: 2026-12-29
+Version: 0.3.35
+AI: Claude Code 2.1.358, claude-opus-5-6
+
+GUIDANCE
+
+  Fred: "Each host should have the ability to measure the time between
+  launching a program and rendering it in a window."
+  Fred, of the plan: "Start the plan"
+
+DONE
+
+  tam-launch-times lists the times that tam-pane records, slowest first.
+  tam-launch-browser and tam-launch-webapp ask for the window's frame before
+  they look up the default browser. tam-launch-terminal names its terminal.
+  tam-launch-browser started the browser twice: first with --help, to learn
+  its option for a private window. Now it asks only for --private.
+
+CHECKED
+
+  The checks of the five commands, check-install, check-tools, and the files
+  in tests/ one by one. test_native_defaults fails in this checkout because
+  a file has mode 0664 on disk since 2026-12-01; the commit has 0644.

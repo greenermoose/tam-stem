@@ -1,0 +1,124 @@
+#!/usr/bin/env lua
+-- SPDX-License-Identifier: GPL-3.0-or-later
+-- tam-launch-times — how long programs take to open a window on this host.
+
+local USAGE = [[
+Usage: tam-launch-times [PROGRAM...]
+
+How long programs take on this host, from the launch to the first drawing in
+the window. The slowest come first. Name programs to see each of their times.
+
+tam-pane measures every launch and keeps the last 10 of each program. When a
+program usually takes longer than launch_message_after_ms (1000 at first), its
+window says so while it opens. Set that in ~/.config/tam-pane/init.lua:
+
+  tp.config{ launch_message_after_ms = 2000 }
+
+0 always shows the message. The frame opens at once either way.
+
+  -h, --help     show this help
+
+The times are in ~/.local/state/tamlinux/launch-times. Remove the file and
+log out to start again.
+]]
+local KEEP = 10
+
+local function state_file()
+  local state = os.getenv("XDG_STATE_HOME") or ""
+  if state:sub(1, 1) ~= "/" then state = (os.getenv("HOME") or "") .. "/.local/state" end
+  return state .. "/tamlinux/launch-times"
+end
+
+local function read_programs(path)
+  local file, err, code = io.open(path)
+  if not file then
+    if code == 2 then return {} end
+    io.stderr:write("tam-launch-times: ", err, "\n")
+    os.exit(1)
+  end
+  local list, by_name = {}, {}
+  for line in file:lines() do
+    local ms, name, exe, app_id, label, when =
+      line:match("^(%d+)\t([^\t]+)\t([^\t]*)\t([^\t]*)\t([^\t]*)\t(%-?%d+)$")
+    if ms then
+      local p = by_name[name]
+      if not p then
+        p = { name = name, times = {} }
+        by_name[name], list[#list + 1] = p, p
+      end
+      if label ~= "" then p.label = label end
+      p.exe, p.app_id = exe, app_id
+      p.times[#p.times + 1] = { ms = tonumber(ms), when = tonumber(when) }
+      if #p.times > KEEP then table.remove(p.times, 1) end
+    end
+  end
+  file:close()
+  for _, p in ipairs(list) do
+    local sorted = {}
+    for i, t in ipairs(p.times) do sorted[i] = t.ms end
+    table.sort(sorted)
+    local middle = #sorted // 2
+    p.usual = #sorted % 2 == 1 and sorted[middle + 1] or (sorted[middle] + sorted[middle + 1]) // 2
+  end
+  table.sort(list, function(a, b)
+    if a.usual ~= b.usual then return a.usual > b.usual end
+    return a.name < b.name
+  end)
+  return list
+end
+
+local function seconds(ms) return ("%.2f s"):format(ms / 1000) end
+-- No control characters reach the terminal: names come from programs.
+local function plain(text) return (text:gsub("%c", "?")) end
+
+local wanted = {}
+local options = true
+for _, a in ipairs(arg) do
+  if options and (a == "-h" or a == "--help") then
+    io.write(USAGE)
+    os.exit(0)
+  elseif options and a == "--" then
+    options = false
+  elseif options and a:sub(1, 1) == "-" then
+    io.stderr:write("tam-launch-times: unknown option ", a, " (see --help)\n")
+    os.exit(2)
+  else
+    wanted[#wanted + 1] = a
+  end
+end
+
+local programs = read_programs(state_file())
+if #wanted > 0 then
+  local status = 0
+  for _, name in ipairs(wanted) do
+    local found = false
+    for _, p in ipairs(programs) do
+      if p.name == name or p.exe == name or p.app_id == name then
+        found = true
+        print(("%s (%s), usually %s"):format(plain(p.label or p.name), plain(p.name), seconds(p.usual)))
+        for i = #p.times, 1, -1 do
+          print(("  %s  %s"):format(os.date("%Y-%m-%d %H:%M", p.times[i].when), seconds(p.times[i].ms)))
+        end
+      end
+    end
+    if not found then
+      io.stderr:write("tam-launch-times: no launch of ", plain(name), " was measured\n")
+      status = 1
+    end
+  end
+  os.exit(status)
+end
+if #programs == 0 then
+  print("No launches were measured yet. tam-pane 0.9.30 or later measures them.")
+  os.exit(0)
+end
+local width = #"PROGRAM"
+for _, p in ipairs(programs) do width = math.max(width, utf8.len(plain(p.name)) or #p.name) end
+local function row(name, usual, last, count)
+  print(name .. (" "):rep(width - (utf8.len(name) or #name)) ..
+    ("  %8s  %8s  %8s"):format(usual, last, count))
+end
+row("PROGRAM", "USUAL", "LAST", "LAUNCHES")
+for _, p in ipairs(programs) do
+  row(plain(p.name), seconds(p.usual), seconds(p.times[#p.times].ms), #p.times)
+end
