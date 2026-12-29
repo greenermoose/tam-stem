@@ -23,3 +23,14 @@ theme's foreground and selection colors.
 The retained glyph outlines are renamed to `Tamlinux Icons` at build time.
 The source font is historical input, never installed under its old identity.
 Source: Omarchy 4.0.4, MIT; third-party marks retain their documented origins.
+
+# Noto Emoji
+
+`NotoEmoji-Regular.ttf` is Noto Emoji 3.006 by Google, the one-colour outline
+font, unmodified. Terminals draw emoji with it, because libtam draws outlines
+and Noto Color Emoji holds bitmaps. Its licence, the SIL Open Font License
+1.1, is in `OFL-NotoEmoji.txt`.
+
+- Source: the static Regular font of <https://fonts.google.com/noto/specimen/Noto+Emoji>,
+  release v65, downloaded 2026-12-29
+- SHA-256: `24aaa2a20c9c06ffe9bf04284bfd1f14376a329d10122f902abe2770817eb504`

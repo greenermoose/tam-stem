@@ -45,7 +45,11 @@ T("native payload", function()
   H.eq(H.read(root .. "/share/tamlinux/README"), H.read(ROOT .. "/src/desktop/README"))
   H.eq(#H.find(root .. "/share/tamlinux", "README.md"), 0)
   H.ok(not H.exists(root .. "/share/tamlinux/assets/fonts/source.ttf"))
-  H.ok(H.isfile(root .. "/share/fonts/truetype/TamlinuxIcons.ttf"))
+  for _, font in ipairs({ "TamlinuxIcons.ttf", "NotoEmoji-Regular.ttf" }) do
+    H.ok(H.isfile(root .. "/share/fonts/truetype/" .. font), font)
+    H.ok(not H.exists(root .. "/share/tamlinux/assets/fonts/" .. font), font)
+  end
+  H.contains(H.read(root .. "/share/tamlinux/assets/fonts/OFL-NotoEmoji.txt"), "SIL Open Font License")
   H.eq(#H.find(root .. "/share/tamlinux", "*.pyc"), 0)
   H.eq(#H.find(root .. "/share/tamlinux/assets/themes", "vscode.json"), 0)
   H.eq((H.read(root .. "/share/tamlinux/version"):gsub("%s+$", "")), "0.7.27")

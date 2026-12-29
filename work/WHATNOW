@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-29, with 0.3.35
+Updated: 2026-12-29, with 0.3.36
 
 STATE
+
+  0.3.36 on dev (W72): Tamlinux supplies the Noto Emoji font, so terminals
+  draw emoji on every rootstock. Pin it with tam-bud 0.123.0 and libtam
+  0.55.2. No full installation has used it yet.
 
   0.3.35 on dev (W71): the browser, web app and terminal launchers show
   their window's frame at once, and tam-launch-times lists how long programs

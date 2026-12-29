@@ -118,9 +118,12 @@ local function install(options)
     write(data .. "/version", version .. "\n")
     write(data .. "/cultivar", cultivar .. "\n")
     write(data .. "/assets/version", version .. "\n")
-    file("src/desktop/assets/fonts/TamlinuxIcons.ttf", "share/fonts/truetype/TamlinuxIcons.ttf")
+    -- Grow moves these two to /usr/share/fonts/tamlinux.
+    for _, font in ipairs({ "TamlinuxIcons.ttf", "NotoEmoji-Regular.ttf" }) do
+        file("src/desktop/assets/fonts/" .. font, "share/fonts/truetype/" .. font)
+        assert(os.remove(data .. "/assets/fonts/" .. font))
+    end
     assert(os.remove(data .. "/assets/fonts/source.ttf"))
-    assert(os.remove(data .. "/assets/fonts/TamlinuxIcons.ttf"))
     file("src/desktop/assets/LICENSE-omarchy", "share/tamlinux/assets/fonts/LICENSE")
     run("/usr/bin/find", data .. "/assets/themes", "-name", "vscode.json", "-delete")
     file("src/desktop/assets/icons/tamlinux-discord.png",

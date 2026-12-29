@@ -1,0 +1,28 @@
+W72 EMOJI FONT
+
+Date: 2026-12-29
+Version: 0.3.36
+AI: Claude Code 2.1.358, claude-opus-5-6
+
+GUIDANCE
+
+  Fred, after terminals drew a box for the paperclip that agy prints:
+  "Have Tamlinux supply the font file itself"
+
+DONE
+
+  Tamlinux supplies Noto Emoji 3.006, the one-colour outline font, as
+  share/fonts/truetype/NotoEmoji-Regular.ttf (887 kB). No rootstock's Noto
+  package has it. It comes from Google Fonts, unmodified. ATTRIBUTION.md
+  has its source and checksum, and its licence is installed with the assets.
+  tam-bud 0.123.0 moves it to /usr/share/fonts/tamlinux, where libtam
+  0.55.2 looks for it. Pin the three together.
+
+CHECKED
+
+  make test passes. In a staged copy, Grow's layout step put the font in
+  place, and libtam drew the paperclip from that file alone.
+
+NOT CHECKED
+
+  A full build and installation, or any rootstock other than Arch.
