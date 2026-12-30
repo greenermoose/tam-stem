@@ -9,7 +9,7 @@ int run_pipeline(char *const first[], char *const second[]);
 int detach_spawn(char *const argv[]);
 int run_terminal(char *const argv[]);
 int run_tool(const char *tool, const char *target);
-int run_viewer(const char *target);
+int run_either(const char *tool, const char *target);
 int run_editor(const char *target);
 int is_url(const char *s);
 char *file_url_path(const char *url);

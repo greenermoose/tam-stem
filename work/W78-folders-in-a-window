@@ -1,0 +1,25 @@
+W78 OPEN FOLDERS IN A WINDOW (0.3.42)
+
+Date: 2026-12-30
+AI harness: Claude Code 2.1.358
+AI model: claude-opus-5-6
+Commits: this one
+
+GUIDANCE
+
+  The plan Fred approved for text and windows (W77). tam-file is the
+  second program with a window of its own.
+
+DONE
+
+  - tam-open 0.3.4: with no terminal of its own on the desktop, it starts
+    tam-file --gui for a folder, as W77 does with tam-view for text.
+
+CHECKED
+
+  - make check in src/commands/tam-open (35 tests).
+
+HANDOFF
+
+  - tam-dump still gets a terminal window.
+  - Needs tam-file 0.3.18: an older one refuses --gui. Install both together.

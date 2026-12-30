@@ -1,8 +1,11 @@
 WHATNOW
 
-Updated: 2026-12-30, with 0.3.41
+Updated: 2026-12-30, with 0.3.42
 
 STATE
+
+  0.3.42 on dev (W78): tam-open 0.3.4 does the same for a folder, in a
+  tam-file window. Needs tam-file 0.3.18.
 
   0.3.41 on dev (W77): tam-open 0.3.3 opens text files in a tam-view
   window when the desktop starts it without a terminal. Needs tam-view

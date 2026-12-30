@@ -92,7 +92,7 @@ static int run_terminal_browser(const char *url)
 static int open_directory(const char *target, int graphical)
 {
 	if (tool_exists("tam-file"))
-		return run_tool("tam-file", target);
+		return run_either("tam-file", target);
 	if (graphical) {
 		char *argv[4];
 		if (tool_exists("tam-launch-nautilus")) {
@@ -401,7 +401,7 @@ static int handle_target(const char *target, int graphical)
 		rc = open_archive(target);
 	} else if (file_is_text(target, mime)) {
 		if (!want_edit && tool_exists("tam-view"))
-			rc = run_viewer(target);
+			rc = run_either("tam-view", target);
 		else
 			rc = run_editor(target);
 	} else {

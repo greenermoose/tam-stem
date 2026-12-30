@@ -207,15 +207,16 @@ int run_tool(const char *tool, const char *target)
 	return run_terminal(argv);
 }
 
-/* tam-view shows itself as text or in a window. In a terminal it decides, by
- * where it runs and what started us. Without one it needs a window. */
-int run_viewer(const char *target)
+/* For our tools that show themselves as text or in a window. In a terminal
+ * they decide, by where they run and what started us. Without one they need a
+ * window. */
+int run_either(const char *tool, const char *target)
 {
 	const char *wayland = getenv("WAYLAND_DISPLAY");
-	char *argv[] = { "tam-view", "--gui", "--", (char *)target, NULL };
+	char *argv[] = { (char *)tool, "--gui", "--", (char *)target, NULL };
 
 	if (have_terminal() || !wayland || !*wayland)
-		return run_tool("tam-view", target);
+		return run_tool(tool, target);
 	return detach_spawn(argv);
 }
 

@@ -14,9 +14,9 @@ other documents go to their application. Web addresses, HTML, images, sound,
 video and archives go to the browser, viewers and listers.
 
 GUI tools detach; terminal tools run in the foreground. When the desktop starts
-tam-open without a terminal, tam-view opens its own window and other terminal
-tools get a new terminal window. In a terminal, tam-view chooses between text
-and a window as it does when you type its name. It does not require XDG for its
+tam-open without a terminal, tam-view and tam-file open their own windows and
+other terminal tools get a new terminal window. In a terminal, those two choose
+between text and a window as they do when you type their names. It does not require XDG for its
 built-in handlers.
 
 With TAM_OPEN_HOLD=1 in the environment, tam-open waits for Enter after a
