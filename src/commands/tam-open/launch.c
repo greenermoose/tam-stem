@@ -220,6 +220,15 @@ int run_either(const char *tool, const char *target)
 	return detach_spawn(argv);
 }
 
+/* tam-edit shows itself as text or in a window. With options of the user's
+ * own in EDITOR it gets those instead. */
+static bool either(char *const argv[], int words)
+{
+	const char *base = strrchr(argv[0], '/');
+
+	return words == 1 && !strcmp(base ? base + 1 : argv[0], "tam-edit");
+}
+
 int run_editor(const char *target)
 {
 	const char *editor_env = getenv("EDITOR");
@@ -236,14 +245,17 @@ int run_editor(const char *target)
 			argv[i] = (char *)target;
 			argv[i + 1] = NULL;
 			if (i > 0 && tool_exists(argv[0])) {
-				int rc = run_terminal(argv);
+				int rc = either(argv, i) ? run_either(argv[0], target) :
+					run_terminal(argv);
 				free(copy);
 				return rc;
 			}
 			free(copy);
 		}
 	}
-	argv[0] = tool_exists("tam-edit") ? "tam-edit" : "micro";
+	if (tool_exists("tam-edit"))
+		return run_either("tam-edit", target);
+	argv[0] = "micro";
 	argv[1] = (char *)target;
 	argv[2] = NULL;
 	if (!tool_exists(argv[0])) {

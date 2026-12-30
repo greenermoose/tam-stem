@@ -62,7 +62,17 @@ if ! tam-cmd-present "$editor_bin"; then
 fi
 
 case "${editor##*/}" in
-nvim | vim | nano | micro | tam-edit | hx | helix | fresh)
+tam-edit)
+  # It has a window of its own on the desktop.
+  if [[ $inline == "true" ]]; then
+    exec "$editor" "$@"
+  elif [[ -n ${WAYLAND_DISPLAY:-} ]]; then
+    exec setsid tam-app -- "$editor" --gui "$@"
+  else
+    exec tam-launch-tui "$editor" "$@"
+  fi
+  ;;
+nvim | vim | nano | micro | hx | helix | fresh)
   if [[ $inline == "true" ]]; then
     exec "$editor" "$@"
   else

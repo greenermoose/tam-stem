@@ -77,7 +77,7 @@ suite.test("version", function()
   with_fixture(function(f)
     local p = f.run({ "--version" })
     T.eq(p.code, 0)
-    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.4")
+    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.5")
   end)
 end)
 
@@ -404,6 +404,25 @@ suite.test("--edit edits text instead of viewing it", function()
     T.eq(p.code, 0, p.stderr)
     T.eq(H.read(f.marker), "tam-edit\n" .. path .. "\n")
   end)
+end)
+
+suite.test("--edit on the desktop opens tam-edit in a window", function()
+  for editor, expect in pairs({
+    [""] = "tam-edit\n--gui\n--\n", ["tam-edit"] = "tam-edit\n--gui\n--\n",
+    ["tam-edit --tui"] = "tam-launch-tui\ntam-edit\n--tui\n",
+  }) do
+    with_fixture(function(f)
+      viewers(f, { "tam-view", "tam-edit" })
+      make_tool(f.bindir, "tam-launch-tui",
+        'printf "%s\\n" tam-launch-tui "$@" > "' .. f.marker .. '"')
+      local path = samples(f).text
+      local p = f.run({ "--edit", path }, f.copy_env({ WAYLAND_DISPLAY = "wayland-1", EDITOR = editor }))
+      T.eq(p.code, 0, p.stderr)
+      T.ok(wait_for_file(f.marker), editor)
+      P.sleep(0.05)
+      T.eq(H.read(f.marker), expect .. path .. "\n", editor)
+    end)
+  end
 end)
 
 suite.test("relative names are handed on in full", function()
