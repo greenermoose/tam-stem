@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-30, with 0.3.44
+Updated: 2026-12-30, with W81
 
 STATE
+
+  0.3.46 on dev (W81)
+  Standalone installs leave the product version, cultivar and
+  versioned greeting alone. Grow supplies the version for a delivery.
 
   0.3.44 on dev (W79): tam-open 0.3.5 and tam-launch-editor open tam-edit
   in its own window on the desktop. Needs tam-edit 1.7.1.

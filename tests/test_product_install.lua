@@ -20,6 +20,21 @@ local function payload_install(tmp)
   return tmp .. CURRENT
 end
 
+T("standalone stem does not publish a product version", function()
+  local tmp = H.tmpdir("stem-component")
+  local share = tmp .. CURRENT .. "/share/tamlinux"
+  local r = install(CURRENT, tmp, "", "")
+  H.eq(r.code, 0, r.err)
+  for _, file in ipairs({ "version", "cultivar", "assets/version" }) do
+    H.ok(not H.exists(share .. "/" .. file), file)
+  end
+  payload_install(tmp)
+  r = install(CURRENT, tmp, "", "")
+  H.eq(r.code, 0, r.err)
+  H.eq(H.read(share .. "/version"), "0.7.27\n")
+  H.eq(H.read(share .. "/cultivar"), "Northern Torch\n")
+end)
+
 T("native payload", function()
   local tmp = H.tmpdir("stem-payload")
   local root = payload_install(tmp)

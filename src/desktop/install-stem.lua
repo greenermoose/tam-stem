@@ -76,10 +76,9 @@ local function install(options)
     local script = capture("/usr/bin/realpath", "--", arg[0]):sub(1, -2)
     local source = assert(script:match("^(.*)/src/desktop/[^/]+$"))
     local version = trim(options["cultivar-version"] or os.getenv("CULTIVAR_VERSION") or "")
-    if version == "" then version = trim(read(source .. "/VERSION")) end
     local cultivar = trim(options["cultivar-name"] or os.getenv("CULTIVAR_NAME") or "")
     if cultivar == "" then cultivar = "Development" end
-    validate(version, cultivar)
+    if version ~= "" then validate(version, cultivar) end
 
     local destdir = options.destdir or ""
     local root = destdir .. prefix
@@ -115,9 +114,13 @@ local function install(options)
     end
     file("src/desktop/session/desktop", "bin/tam-desktop", "0755")
 
-    write(data .. "/version", version .. "\n")
-    write(data .. "/cultivar", cultivar .. "\n")
-    write(data .. "/assets/version", version .. "\n")
+    -- Only the assembly supplies a Tamlinux version. A standalone component
+    -- installation must leave any delivery metadata alone.
+    if version ~= "" then
+        write(data .. "/version", version .. "\n")
+        write(data .. "/cultivar", cultivar .. "\n")
+        write(data .. "/assets/version", version .. "\n")
+    end
     -- Grow moves these two to /usr/share/fonts/tamlinux.
     for _, font in ipairs({ "TamlinuxIcons.ttf", "NotoEmoji-Regular.ttf" }) do
         file("src/desktop/assets/fonts/" .. font, "share/fonts/truetype/" .. font)
@@ -141,8 +144,10 @@ local function install(options)
     local welcome = source .. "/src/desktop/session/console-welcome.lua"
     local interpreter = os.getenv("LUA") or "/usr/bin/lua5.5"
     write(data .. "/console/welcome-generic.issue", capture(interpreter, "-E", welcome))
-    write(data .. "/console/welcome.issue",
-        capture(interpreter, "-E", welcome, "--version", version, "--cultivar", cultivar))
+    if version ~= "" then
+        write(data .. "/console/welcome.issue",
+            capture(interpreter, "-E", welcome, "--version", version, "--cultivar", cultivar))
+    end
 
     for _, scope in ipairs({ "user", "system" }) do
         local templates = source .. "/src/desktop/systemd/" .. scope
