@@ -401,7 +401,7 @@ static int handle_target(const char *target, int graphical)
 		rc = open_archive(target);
 	} else if (file_is_text(target, mime)) {
 		if (!want_edit && tool_exists("tam-view"))
-			rc = run_tool("tam-view", target);
+			rc = run_viewer(target);
 		else
 			rc = run_editor(target);
 	} else {

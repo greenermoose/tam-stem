@@ -169,6 +169,12 @@ int detach_spawn(char *const argv[])
 	return 0;
 }
 
+/* Whether someone sees what a terminal tool shows here. */
+static int have_terminal(void)
+{
+	return isatty(STDIN_FILENO) || isatty(STDOUT_FILENO);
+}
+
 /* Run a terminal viewer or editor where it can be seen. On the desktop
  * with no terminal of our own (opened by another program), it gets a new
  * terminal window through tam-launch-tui. */
@@ -177,7 +183,7 @@ int run_terminal(char *const argv[])
 	char *window[12];
 	int i;
 
-	if (!is_graphical() || isatty(STDIN_FILENO) || isatty(STDOUT_FILENO))
+	if (!is_graphical() || have_terminal())
 		return run_foreground(argv);
 	if (!tool_exists("tam-launch-tui")) {
 		failf("no terminal to show %s in: tam-launch-tui is missing",
@@ -199,6 +205,18 @@ int run_tool(const char *tool, const char *target)
 	argv[1] = (char *)target;
 	argv[2] = NULL;
 	return run_terminal(argv);
+}
+
+/* tam-view shows itself as text or in a window. In a terminal it decides, by
+ * where it runs and what started us. Without one it needs a window. */
+int run_viewer(const char *target)
+{
+	const char *wayland = getenv("WAYLAND_DISPLAY");
+	char *argv[] = { "tam-view", "--gui", "--", (char *)target, NULL };
+
+	if (have_terminal() || !wayland || !*wayland)
+		return run_tool("tam-view", target);
+	return detach_spawn(argv);
 }
 
 int run_editor(const char *target)
