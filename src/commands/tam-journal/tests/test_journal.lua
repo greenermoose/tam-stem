@@ -6,7 +6,7 @@ local suite = T.suite("tam-journal")
 
 local BIN = os.getenv("TAM_JOURNAL_TEST_BIN") or "./build/tam-journal"
 
-local FAKE_EDITOR = [=[#!/usr/bin/env lua
+local FAKE_EDITOR = [=[#!/usr/bin/env lua5.5
 local ffi = require("ffi")
 ffi.cdef[[
 struct ts { long sec, nsec; };

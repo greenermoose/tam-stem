@@ -499,7 +499,7 @@ suite.test("timeout kills helper descendants", function()
     H.write(drm .. "/card1-DP-1/status", "connected")
     H.write(drm .. "/card1-DP-1/enabled", "enabled")
     local ddc = bindir .. "/tam-brightness-display-ddc"
-    H.write(ddc, "#!/usr/bin/env lua\n"
+    H.write(ddc, "#!/usr/bin/env lua5.5\n"
       .. "local ffi = require('ffi')\n"
       .. "ffi.cdef[[ int fork(void); struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
       .. "local pid = ffi.C.fork()\n"

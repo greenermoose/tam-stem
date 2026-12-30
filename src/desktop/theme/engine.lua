@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Owned theme, font and branding writers. No inherited fallback.
 --
 -- Generated themes are published only after validation. Private journals preserve

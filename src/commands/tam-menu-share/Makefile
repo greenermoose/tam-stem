@@ -1,6 +1,6 @@
 include ../script.mk
 
-LUA ?= lua
+LUA ?= lua5.5
 
 .PHONY: check-share
 check: check-share

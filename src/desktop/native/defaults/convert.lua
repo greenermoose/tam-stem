@@ -1,4 +1,4 @@
-#!/usr/bin/lua
+#!/usr/bin/lua5.5
 -- Explicit, checkpointed native defaults. Never run from a package hook.
 --
 -- The CLI uses fixed host paths and requires root. Stop configuration writers

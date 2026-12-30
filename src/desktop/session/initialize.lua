@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Publish absent application/session defaults. Existing files and links win.
 
 do

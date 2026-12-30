@@ -1,6 +1,6 @@
 PREFIX ?= $(HOME)/.local
 MANDIR ?= $(PREFIX)/share/man
-LUA ?= lua
+LUA ?= lua5.5
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -Wall -Wextra -Wpedantic -std=c17 -g

@@ -13,7 +13,7 @@ local COMMANDS = posix.realpath("..")
 local LUA_ROOT = posix.realpath("../../../../libtam/lua")
   or (HOME ~= "" and posix.realpath(HOME .. "/.local/share/tamlinux/lua"))
   or posix.realpath("/usr/share/tamlinux/lua")
-local LUA = os.getenv("LUA") or "lua"
+local LUA = os.getenv("LUA") or "lua5.5"
 
 local function with_preflight(fn)
   T.with_tempdir(function(root)

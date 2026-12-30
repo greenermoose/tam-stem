@@ -17,7 +17,7 @@ local function fixture(fn)
     end
     local here = C.checked({ "realpath", "../../../tests" }):gsub("\n+$", "")
     local modules = here .. "/lua/?.lua;" .. here .. "/vendor/?.lua;" .. here .. "/vendor/?/init.lua;"
-    local interpreter = assert(H.which(os.getenv("LUA") or "lua"))
+    local interpreter = assert(H.which(os.getenv("LUA") or "lua5.5"))
     P.write(bin .. "/busctl", "#!" .. interpreter .. "\npackage.path = " .. ("%q"):format(modules)
       .. " .. package.path\n" .. [[
 local H = require("harness")

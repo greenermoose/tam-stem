@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Observe the running desktop without changing units, settings or applications.
 --
 -- The report distinguishes mapped files from configured resources and Fontconfig

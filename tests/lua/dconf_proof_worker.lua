@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Opt-in theme recovery proof worker: runs inside dbus-run-session with a
 -- private D-Bus and dconf profile. Paths come from the environment.
 

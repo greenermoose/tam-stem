@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Start the installed desktop only from an authenticated foreground text VT.
 
 do

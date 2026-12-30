@@ -1,4 +1,4 @@
-#!/usr/bin/lua
+#!/usr/bin/lua5.5
 -- Fixed native browser-color endpoint with explicit, preserving recovery.
 --
 -- Other managed policy files must be inspectable as bounded JSON, including

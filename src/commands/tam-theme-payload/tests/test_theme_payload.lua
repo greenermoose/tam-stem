@@ -678,8 +678,8 @@ suite.test("an oversize file is never read past the limit", function()
     ]], fifo, LIMIT))
     local pid = ffi.C.fork()
     if pid == 0 then
-      local argv = ffi.new("const char*[3]", { "lua", feeder, nil })
-      ffi.C.execvp("lua", ffi.cast("char* const*", argv))
+      local argv = ffi.new("const char*[3]", { "lua5.5", feeder, nil })
+      ffi.C.execvp("lua5.5", ffi.cast("char* const*", argv))
       ffi.C._exit(127)
     end
     local ok, err = pcall(function()

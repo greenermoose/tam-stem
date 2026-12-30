@@ -139,7 +139,7 @@ local function install(options)
         '{"asdcontrol": "/usr/lib/tamlinux/asdcontrol", "tensaku": "/usr/bin/tensaku"}\n')
 
     local welcome = source .. "/src/desktop/session/console-welcome.lua"
-    local interpreter = os.getenv("LUA") or "/usr/bin/lua"
+    local interpreter = os.getenv("LUA") or "/usr/bin/lua5.5"
     write(data .. "/console/welcome-generic.issue", capture(interpreter, "-E", welcome))
     write(data .. "/console/welcome.issue",
         capture(interpreter, "-E", welcome, "--version", version, "--cultivar", cultivar))

@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Refresh existing default browser profiles without starting a closed browser.
 
 local bit = require("bit")

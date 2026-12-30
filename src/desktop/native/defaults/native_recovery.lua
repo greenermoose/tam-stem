@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Finite user-settings checkpoints; preserve later writes before restoring.
 --
 -- Stop settings writers before preserve/restore. Links are saved without following

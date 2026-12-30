@@ -30,7 +30,7 @@ T("launcher preserves argv and editor lifetime", function()
   H.write(journal, "#!/bin/sh\nexit 0\n")
   H.chmod("755", journal)
   local launcher = bindir .. "/tam-launch-tui"
-  H.write(launcher, "#!/usr/bin/env lua\n"
+  H.write(launcher, "#!/usr/bin/env lua5.5\n"
     .. "local ffi = require('ffi')\n"
     .. "ffi.cdef[[ int getpid(void); int getsid(int); struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
     .. "local args = {}\n"

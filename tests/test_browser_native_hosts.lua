@@ -154,7 +154,7 @@ T("truncated oversized and invalid frames do not call tools", function()
   }
   local origin = m.ORIGINS.copy
   for i, data in ipairs(cases) do
-    local r = H.run({ "lua", "-E", HOST, "copy", origin },
+    local r = H.run({ "lua5.5", "-E", HOST, "copy", origin },
       { input = data, timeout = 10 })
     H.eq(r.code, 0, "case " .. i .. ": " .. r.err)
     local n = r.out:byte(1) + r.out:byte(2) * 256
@@ -165,7 +165,7 @@ T("truncated oversized and invalid frames do not call tools", function()
 end)
 
 T("wrong origin is refused before reading stdin", function()
-  local r = H.run({ "lua", "-E", HOST, "download", m.ORIGINS.copy },
+  local r = H.run({ "lua5.5", "-E", HOST, "download", m.ORIGINS.copy },
     { input = frame({ url = "https://example.org" }), timeout = 5 })
   H.ne(r.code, 0)
   H.eq(r.out, "")

@@ -1,5 +1,5 @@
 PREFIX ?= $(HOME)/.local
-LUA ?= lua
+LUA ?= lua5.5
 CC ?= cc
 PKG_CONFIG ?= pkg-config
 CFLAGS ?= -O2 -g

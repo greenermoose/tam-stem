@@ -336,7 +336,7 @@ function M.main(repo, args)
       env.LIBTAM_PREFIX = prefix
       env.PKG_CONFIG_PATH = prefix .. "/lib/pkgconfig" .. (env.PKG_CONFIG_PATH and ":" .. env.PKG_CONFIG_PATH or "")
     end
-    local lua_bin = env.LUA or (arg and arg[-1]) or "lua"
+    local lua_bin = env.LUA or (arg and arg[-1]) or "lua5.5"
     env.LUA = lua_bin
     return { full, execute(discover(clone, lua_bin), env, opts.jobs) }
   end)

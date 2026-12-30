@@ -29,7 +29,7 @@ local NAMES = {
   "tam-notification-send", "tam-settings-preserve",
 }
 
-local RECORDER = [=[#!/usr/bin/env lua
+local RECORDER = [=[#!/usr/bin/env lua5.5
 package.path = ]=] .. string.format("%q", LUA_ROOT .. "/?.lua") .. [=[ .. ";" .. package.path
 local ffi = require("ffi")
 local json = require("tam.json")
@@ -155,7 +155,7 @@ local function with_fixture(fn)
       BROWSER = "must-be-unset",
       LANG = "C",
     }
-    for _, name in ipairs({ "lua", "bash", "env", "jq", "grep", "date", "basename", "head", "awk" }) do
+    for _, name in ipairs({ "lua5.5", "bash", "env", "jq", "grep", "date", "basename", "head", "awk" }) do
       local prog = assert(posix.which(name), "missing " .. name)
       H.symlink(prog, bindir .. "/" .. name)
     end

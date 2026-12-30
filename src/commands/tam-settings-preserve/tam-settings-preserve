@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Preserve selected user files/observations before a settings mutation.
 -- Print the private snapshot directory only after every requested item is saved.
 

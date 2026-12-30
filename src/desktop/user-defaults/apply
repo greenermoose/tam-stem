@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Give this user the Tamlinux bash defaults and GnuPG keyserver list, once.
 --
 -- ~/.bashrc: a regular file gets two marked blocks (env first, so SSH and

@@ -1,4 +1,4 @@
-LUA ?= lua
+LUA ?= lua5.5
 CC ?= cc
 CFLAGS ?= -O2 -g
 override CFLAGS += -std=c17 -Wall -Wextra -Wpedantic -Wshadow -Wvla

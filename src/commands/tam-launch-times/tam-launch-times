@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- tam-launch-times — how long programs take to open a window on this host.
 

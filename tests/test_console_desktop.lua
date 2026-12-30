@@ -6,7 +6,7 @@ local H = require("harness")
 local ROOT = H.ROOT
 local SOURCE = ROOT .. "/src/desktop/session"
 local console = assert(loadfile(SOURCE .. "/console.lua"))()
-local LUA = os.getenv("LUA") or "lua"
+local LUA = os.getenv("LUA") or "lua5.5"
 
 ffi.cdef[[
 int tcd_openpty(int *m, int *s, char *name, const void *t, const void *w) __asm__("openpty");
@@ -272,7 +272,7 @@ end)
 T("console is held through desktop exit and unknown cleanup", function()
   local root = H.tmpdir("console guard ")
   local endpoint = root .. "/desktop"
-  H.write(endpoint, "#!/usr/bin/env lua\n"
+  H.write(endpoint, "#!/usr/bin/env lua5.5\n"
     .. "local ffi = require('ffi')\n"
     .. "ffi.cdef[[ struct ts { long s, n; }; int nanosleep(const struct ts *, struct ts *); ]]\n"
     .. ("local root = %q\n"):format(root)

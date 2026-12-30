@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Staged pty driver for interactive micro sessions.
 -- Usage: lua -E micro_session.lua spec.json
 -- spec: {"argv": [...], "env": {...}, "timeout": seconds,

@@ -36,7 +36,7 @@ local function setup()
 end
 
 local function manage(args, opts)
-  local argv = { "lua", "-E", MANAGE }
+  local argv = { "lua5.5", "-E", MANAGE }
   for _, a in ipairs(args) do argv[#argv + 1] = a end
   return H.run(argv, { timeout = 60 })
 end

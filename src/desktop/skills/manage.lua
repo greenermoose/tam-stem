@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Register and verify the two delivered agent skills; preserve personal entries.
 
 do

@@ -10,7 +10,7 @@ local function staged(fn)
     local bin = prefix .. "/bin"
     local recorder = bin .. "/tam-launch-webapp"
     -- Resolve the current LuaJIT from the test interpreter, before narrowing PATH.
-    local lua = H.which(os.getenv("LUA") or "lua")
+    local lua = H.which(os.getenv("LUA") or "lua5.5")
     T.ok(lua, "LuaJIT path missing")
     local helper_dir = C.checked({ "realpath", "../../../tests/lua" }):gsub("\n+$", "")
     local vendor = C.checked({ "realpath", "../../../tests/vendor" }):gsub("\n+$", "")

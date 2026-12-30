@@ -11,7 +11,7 @@ local work = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work")
 
 local SCRIPT = posix.realpath("tam-work")
-local LUA = os.getenv("LUA") or "lua"
+local LUA = os.getenv("LUA") or "lua5.5"
 
 local function with_repo(fn)
   T.with_tempdir(function(ws)

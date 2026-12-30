@@ -7,7 +7,7 @@ local CURRENT = "/usr/lib/tamlinux/current"
 local T = H.suite("test_product_install")
 
 local function install(prefix, stage, version, name)
-  local lua = os.getenv("LUA") or "lua"
+  local lua = os.getenv("LUA") or "lua5.5"
   return H.run({ lua, "-E", ROOT .. "/src/desktop/install-stem.lua",
     "--prefix", prefix, "--destdir", stage, "--cultivar-version", version,
     "--cultivar-name", name }, { cwd = "/", timeout = 120,

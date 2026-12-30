@@ -10,7 +10,7 @@ local tam_work = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work defaults")
 
 local SCRIPT = posix.realpath("tam-work")
-local LUA = os.getenv("LUA") or "lua"
+local LUA = os.getenv("LUA") or "lua5.5"
 
 suite.test("d1 defaults", function()
   local r, w = tam_work.resolve_paths(nil, nil, {}, "/h")

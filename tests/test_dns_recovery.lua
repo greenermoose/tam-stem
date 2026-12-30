@@ -240,7 +240,7 @@ end)
 T("non root cli cannot enable fixture overrides or mutate native state", function()
   if uid() == 0 then H.skip("Requires an unprivileged caller") end
   setup()
-  local r = H.run({ "lua", "-E", SOURCE, "preserve" }, {
+  local r = H.run({ "lua5.5", "-E", SOURCE, "preserve" }, {
     env = H.full_env({ TAMLINUX_NETWORK_RECOVERY = S.base }), timeout = 30 })
   H.ne(r.code, 0)
   H.contains(r.err, "root authorization")

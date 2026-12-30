@@ -444,7 +444,7 @@ end)
 
 local function fake_dconf(fx)
   local path = fx.bin .. "/dconf"
-  H.write(path, "#!/usr/bin/env lua\npackage.path = " .. string.format("%q", ROOT .. "/../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
+  H.write(path, "#!/usr/bin/env lua5.5\npackage.path = " .. string.format("%q", ROOT .. "/../libtam/lua/?.lua;/usr/share/tamlinux/lua/?.lua") .. ' .. ";" .. package.path\n' .. [==[
 local json = require("tam.json")
 local P = require("tam.posix")
 local path = os.getenv("TEST_DCONF")

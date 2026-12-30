@@ -1,4 +1,4 @@
-#!/usr/bin/env lua
+#!/usr/bin/env lua5.5
 -- Single-request Chromium native messaging endpoints. GPL-3.0-or-later.
 
 do

@@ -1,4 +1,4 @@
-#!/usr/bin/lua
+#!/usr/bin/lua5.5
 -- Apply or reverse the reviewed 0.4.4g SDDM PAM hook cleanup.
 --
 -- The tool is deliberately narrow: it knows the two SDDM files and exact

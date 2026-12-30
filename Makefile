@@ -1,4 +1,4 @@
-LUA ?= lua
+LUA ?= lua5.5
 PREFIX ?= $(HOME)/.local
 CULTIVAR_VERSION ?=
 CULTIVAR_NAME ?=

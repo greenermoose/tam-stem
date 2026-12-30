@@ -61,7 +61,7 @@ local function setup()
 end
 
 local function cli(...)
-  local argv = { "/usr/bin/lua", "-E", SCRIPT }
+  local argv = { "/usr/bin/lua5.5", "-E", SCRIPT }
   for _, a in ipairs({ ... }) do argv[#argv + 1] = a end
   return H.run(argv, { timeout = 30 })
 end

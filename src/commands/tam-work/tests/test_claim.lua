@@ -10,7 +10,7 @@ local claim = assert(loadfile("tam-work"))()
 local suite = T.suite("tam-work claim")
 
 local SCRIPT = posix.realpath("tam-work")
-local LUA = os.getenv("LUA") or "lua"
+local LUA = os.getenv("LUA") or "lua5.5"
 
 local function with_reg(fn)
   T.with_tempdir(function(reg)
