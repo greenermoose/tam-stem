@@ -122,10 +122,28 @@ local function default_tcsetattr(fd, action, t)
   if C.tcsetattr(fd, action, t) ~= 0 then error("tcsetattr failed: " .. posix.strerror(), 0) end
 end
 
+local function parse_fd_env(env, name)
+  local raw = env and env[name]
+  if type(raw) ~= "string" or not raw:match("^%d+$") then return nil end
+  local fd = tonumber(raw)
+  if not fd or fd < 3 then return nil end
+  return fd
+end
+
+local function set_fd_cloexec(fd, on)
+  if not fd then return end
+  local flags = tonumber(C.fcntl(fd, F_GETFD))
+  if flags >= 0 then
+    local next_flags = on and bit.bor(flags, FD_CLOEXEC) or bit.band(flags, bit.bnot(FD_CLOEXEC))
+    C.fcntl(fd, F_SETFD, ffi.cast("int", next_flags))
+  end
+end
+
 local function default_spawn(endpoint, env, old_mask)
   if not posix.is_file(endpoint) or C.access(endpoint, 1) ~= 0 then
     error({ kind = "FileNotFoundError", message = "cannot execute " .. endpoint }, 0)
   end
+  local link_fd = parse_fd_env(env, "TAM_BALM_LINK_FD")
   local cmd = { "/usr/bin/env", "-i", "--" }
   for k, v in pairs(env) do cmd[#cmd + 1] = k .. "=" .. tostring(v) end
   cmd[#cmd + 1] = endpoint
@@ -139,6 +157,7 @@ local function default_spawn(endpoint, env, old_mask)
     C.signal(SIGTSTP, SIG_DFL)
     C.signal(SIGTTIN, SIG_DFL)
     C.signal(SIGTTOU, SIG_DFL)
+    if link_fd then set_fd_cloexec(link_fd, false) end
     local devnull = C.open("/dev/null", posix.O_RDONLY)
     if devnull >= 0 then
       C.dup2(devnull, 0)
@@ -148,6 +167,7 @@ local function default_spawn(endpoint, env, old_mask)
     C._exit(127)
   end
   if pid < 0 then error("fork failed: " .. posix.strerror(), 0) end
+  if link_fd then C.close(link_fd) end
 
   local child = { pid = pid, returncode = nil }
   function child:poll()
@@ -416,20 +436,12 @@ function M.guarded_session(endpoint, env, probe)
 end
 
 local function parse_report_fd(env)
-  local raw = env and env.TAM_BALM_REPORT_FD
-  if type(raw) ~= "string" or not raw:match("^%d+$") then return nil end
-  local fd = tonumber(raw)
-  if not fd or fd < 3 then return nil end
-  return fd
+  return parse_fd_env(env, "TAM_BALM_REPORT_FD")
 end
 
 local function set_report_cloexec(env)
-  local fd = parse_report_fd(env)
-  if not fd then return end
-  local flags = tonumber(C.fcntl(fd, F_GETFD))
-  if flags >= 0 then
-    C.fcntl(fd, F_SETFD, ffi.cast("int", bit.bor(flags, FD_CLOEXEC)))
-  end
+  set_fd_cloexec(parse_report_fd(env), true)
+  set_fd_cloexec(parse_fd_env(env, "TAM_BALM_LINK_FD"), true)
 end
 
 function M.report_error(msg, env)
