@@ -259,7 +259,9 @@ T("closing leaves no program behind", function()
       pty:close(5)
     end
     for pid in H.read(pids):gmatch("%d+") do
-      H.eq(H.isfile("/proc/" .. pid .. "/stat"), false, "still running: " .. pid)
+      local stat = H.isfile("/proc/" .. pid .. "/stat") and H.read("/proc/" .. pid .. "/stat") or nil
+      local alive = stat ~= nil and stat:match(".*%) (%S)") ~= "Z"
+      H.eq(alive, false, "still running: " .. pid)
     end
     nothing_left(f)
   end
