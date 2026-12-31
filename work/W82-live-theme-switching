@@ -1,0 +1,18 @@
+W82 LIVE THEME SWITCHING (0.3.47)
+
+Date: 2026-12-30
+AI harness: Antigravity CLI
+AI model: Gemini Neon (Medium)
+
+DONE
+
+  - Added src/desktop/assets/templates/atom.ini.tpl and tam-last.ini.tpl so
+    tam-theme-set-templates generates active theme files for tam-atom programs
+    and tam-last terminals alongside tam-pane.lua.
+  - Updated tam-restart-terminal to send SIGUSR1 to running tam-last processes.
+  - Added tests/test_theme_live_switch.lua (failed before fix, passes after).
+
+CHECKED
+
+  - tests/test_theme_live_switch.lua: 2/2 passed.
+  - tests/test_theme_ownership.lua: all 24 bundled themes generate cleanly.

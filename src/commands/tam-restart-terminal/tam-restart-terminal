@@ -16,3 +16,5 @@ fi
 if pgrep -x ghostty >/dev/null; then
   killall -SIGUSR2 ghostty
 fi
+
+pkill -USR1 -x tam-last >/dev/null 2>&1 || true
