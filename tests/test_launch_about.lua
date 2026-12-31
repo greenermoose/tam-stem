@@ -8,7 +8,7 @@ local ASSETS = H.ROOT .. "/src/desktop/assets"
 local function run_about(env)
   local merged = {
     HOME = env.HOME or "/tmp",
-    PATH = os.getenv("PATH"),
+    PATH = env.PATH or os.getenv("PATH"),
     XDG_CONFIG_HOME = env.XDG_CONFIG_HOME or "/tmp/tam-about-no-xdg",
     TAMLINUX_ASSETS_DIR = env.TAMLINUX_ASSETS_DIR,
     TAMLINUX_ROOT = env.TAMLINUX_ROOT,
@@ -113,4 +113,46 @@ T("resolves assets when copied outside the install tree (like /usr/bin/tamlinux)
   H.eq(r.code, 0, "copied binary failed: " .. r.err)
   H.contains(r.out, "Hardware")
   H.contains(r.out, "Software")
+end)
+
+T("without fastfetch the native fallback still shows the full About set", function()
+  -- fastfetch is in no rootstock seed, so a PATH without it is the normal
+  -- Alpine/Void/Gentoo case. Symlink just the tools the fallback needs.
+  local tmp = H.tmpdir("about-fallback")
+  local fakebin = tmp .. "/bin"
+  H.run({ "mkdir", "-p", fakebin })
+  local tools = { "sh", "env", "head", "sed", "awk", "grep", "stat", "date",
+    "df", "uname", "dirname", "readlink", "cat", "ls", "od", "wc", "sort",
+    "cut", "tr" }
+  local link = "for t in " .. table.concat(tools, " ") ..
+    "; do p=$(command -v $t); [ -n \"$p\" ] && ln -sf \"$p\" " .. fakebin .. "/$t; done"
+  local lr = H.run({ "sh", "-c", link })
+  H.eq(lr.code, 0, "linking fallback tools failed: " .. lr.err)
+  H.write(fakebin .. "/tam-theme-current", "#!/bin/bash\necho Gruvbox\n")
+  H.run({ "chmod", "755", fakebin .. "/tam-theme-current" })
+
+  local os_rel = tmp .. "/os-release"
+  H.write(os_rel, 'NAME="Alpine Linux"\nPRETTY_NAME="Alpine Linux v3.25"\nID=alpine\n')
+  local r = run_about({
+    HOME = tmp,
+    PATH = fakebin,
+    XDG_CONFIG_HOME = tmp .. "/xdg",
+    TAMLINUX_OS_RELEASE = os_rel,
+    TAMLINUX_INIT_OVERRIDE = "OpenRC",
+    TAMLINUX_PKG_MANAGER_OVERRIDE = "apk",
+    TAMLINUX_CULTIVAR = "Newport Beauty",
+    TAMLINUX_VERSION = "0.9.6",
+  })
+  H.eq(r.code, 0, "fallback exit code: " .. r.err)
+  H.contains(r.out, "Hardware")
+  H.contains(r.out, "CPU:")
+  H.contains(r.out, "Memory:")
+  H.contains(r.out, "Swap:")
+  H.contains(r.out, "Software")
+  H.contains(r.out, "Newport Beauty 0.9.6")
+  H.contains(r.out, "Alpine Linux v3.25 (OpenRC · apk)")
+  H.contains(r.out, "Kernel:")
+  H.contains(r.out, "Theme: Gruvbox")
+  H.contains(r.out, "Age / Uptime / Update")
+  H.contains(r.out, "Uptime:")
 end)

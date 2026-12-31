@@ -78,6 +78,8 @@ detect_rootstock_line() {
     [[ -n $distro ]] || distro=$(sed -n 's/^NAME=//p' "$os_release" | head -n 1)
     distro="${distro#\"}"
     distro="${distro%\"}"
+    distro="${distro#\'}"
+    distro="${distro%\'}"
   fi
   [[ -n $distro ]] || distro="Linux"
 
@@ -135,10 +137,319 @@ custom_fastfetch_config() {
   [[ -f ${XDG_CONFIG_HOME:-$HOME/.config}/fastfetch/config.jsonc ]]
 }
 
+# --- Native fallback -------------------------------------------------------
+# When fastfetch is absent (it is in no rootstock seed; bosgame has it only
+# as an explicit install), About must still be complete on every rootstock.
+# These helpers read only /proc, /sys, df and package-manager state, all of
+# which exist on Arch, Alpine, Void and Gentoo, and print the same box and
+# glyph format as assets/fastfetch.json so the menu parser is unchanged.
+# Display size comes from the EDID centimetre size (bytes 21-22); there is
+# no scale or refresh without the Wayland protocol, so those are omitted.
+
+GLYPH_SYSTEM='' GLYPH_CPU='' GLYPH_GPU='' GLYPH_DISPLAY='' GLYPH_DISK=''
+GLYPH_MEMORY='' GLYPH_SWAP='' GLYPH_TAMLINUX='' GLYPH_ROOTSTOCK=''
+GLYPH_KERNEL='' GLYPH_COMPOSITOR='' GLYPH_PACKAGES='' GLYPH_THEME=''
+GLYPH_OS_AGE='' GLYPH_UPTIME=''
+set_glyphs() {
+  # Octal UTF-8 escapes: locale-independent, unlike bash $'\uXXXX' under C.
+  printf -v GLYPH_SYSTEM '\357\204\211'      # U+F109
+  printf -v GLYPH_CPU '\357\222\274'         # U+F4BC
+  printf -v GLYPH_GPU '\356\211\246'         # U+E266
+  printf -v GLYPH_DISPLAY '\363\260\204\204' # U+F0104
+  printf -v GLYPH_DISK '\363\260\213\212'    # U+F02CA
+  printf -v GLYPH_MEMORY '\356\277\205'      # U+EFC5
+  printf -v GLYPH_SWAP '\363\260\223\241'    # U+F04E1
+  printf -v GLYPH_TAMLINUX '\363\260\214\252' # U+F032A
+  printf -v GLYPH_ROOTSTOCK '\357\205\274'   # U+F17C
+  printf -v GLYPH_KERNEL '\357\200\223'      # U+F013
+  printf -v GLYPH_COMPOSITOR '\357\222\210'  # U+F488
+  printf -v GLYPH_PACKAGES '\363\260\217\226' # U+F03D6
+  printf -v GLYPH_THEME '\363\260\270\214'   # U+F0E0C
+  printf -v GLYPH_OS_AGE '\363\261\246\237'  # U+F199F
+  printf -v GLYPH_UPTIME '\363\261\253\220'  # U+F1AD0
+}
+
+fact() { # glyph key value
+  [[ -n $3 ]] || return 0
+  printf '%s %s: %s\n' "$1" "$2" "$3"
+}
+
+box_head() {
+  printf '┌──%s──┐\n' "$1"
+}
+
+box_foot() {
+  printf '└──┴──┘\n'
+}
+
+gib() { # KiB -> "1.23 GiB", or "0 B"
+  awk -v kb="${1:-0}" 'BEGIN { if (kb <= 0) print "0 B"; else printf "%.2f GiB", kb / 1048576 }'
+}
+
+pct_of() { # usedKiB totalKiB -> rounded percent
+  awk -v u="$1" -v t="$2" 'BEGIN { if (t <= 0) print 0; else printf "%d", (u * 100 / t) + 0.5 }'
+}
+
+hw_system() {
+  local name version vendor value
+  name=$(read_trimmed /sys/devices/virtual/dmi/id/product_name || true)
+  version=$(read_trimmed /sys/devices/virtual/dmi/id/product_version || true)
+  vendor=$(read_trimmed /sys/devices/virtual/dmi/id/sys_vendor || true)
+  value="$name"
+  if [[ -n $version && $version != "$name" && $version != "None" && \
+        $version != "Not Applicable" && $version != "To be filled by O.E.M." ]]; then
+    value="$value ($version)"
+  fi
+  [[ -n $value ]] || value="$vendor"
+  fact "$GLYPH_SYSTEM" "System" "$value"
+}
+
+hw_cpu() {
+  local model count freq value
+  model=$(sed -n 's/^model name[[:space:]]*: *//p; s/^Model[[:space:]]*: *//p; s/^cpu model[[:space:]]*: *//p' /proc/cpuinfo 2>/dev/null | head -n 1)
+  model="${model%% with *Graphics*}"
+  model="${model%% with *graphics*}"
+  [[ -n $model ]] || return 0
+  count=$(grep -c '^processor' /proc/cpuinfo 2>/dev/null || true)
+  count="${count//[[:space:]]/}"
+  value="$model"
+  if [[ $count =~ ^[0-9]+$ ]] && (( count > 0 )); then
+    value="$value ($count)"
+  fi
+  freq=$(awk '/^cpu MHz/{ if ($4 > m) m = $4 } END { if (m > 0) printf "%.2f", m / 1000 }' /proc/cpuinfo 2>/dev/null)
+  if [[ -r /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq ]]; then
+    local khz
+    khz=$(read_trimmed /sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq || true)
+    if [[ $khz =~ ^[0-9]+$ ]] && (( khz > 0 )); then
+      freq=$(awk -v k="$khz" 'BEGIN { printf "%.2f", k / 1000000 }')
+    fi
+  fi
+  [[ -n $freq ]] && value="$value @ $freq GHz"
+  fact "$GLYPH_CPU" "CPU" "$value"
+}
+
+pci_name() { # vendor device (hex, no 0x) -> name from pci.ids, or empty
+  local vendor="$1" device="$2" file name tab
+  tab=$(printf '\t')
+  for file in /usr/share/hwdata/pci.ids /usr/share/misc/pci.ids; do
+    [[ -r $file ]] || continue
+    name=$(awk -v v="$vendor" -v d="$device" -v t="$tab" '
+      substr($0, 1, length(v)) == v && (substr($0, length(v) + 1, 1) == " " || substr($0, length(v) + 1, 1) == t) { inb = 1; next }
+      substr($0, 1, 1) ~ /[0-9a-fA-F]/ { inb = 0 }
+      inb && substr($0, 1, 1) == t && substr($0, 2, 4) == d { sub(/^[^ ]+[ ]+/, ""); print; exit }' "$file" 2>/dev/null)
+    if [[ -n $name ]]; then
+      name="${name%% \[*}"
+      printf '%s' "$name"
+      return 0
+    fi
+  done
+  return 0
+}
+
+hw_gpu() {
+  local card dev class vendor device name key seen=""
+  for card in /sys/class/drm/card[0-9]*; do
+    dev="$card/device"
+    [[ -r $dev/class && -r $dev/vendor && -r $dev/device ]] || continue
+    class=$(read_trimmed "$dev/class" || true)
+    [[ $class == 0x03* ]] || continue
+    vendor=$(read_trimmed "$dev/vendor" || true)
+    device=$(read_trimmed "$dev/device" || true)
+    vendor="${vendor#0x}"; device="${device#0x}"
+    [[ -n $vendor && -n $device ]] || continue
+    key="$vendor:$device"
+    case "|$seen|" in *"|$key|"*) continue ;; esac
+    seen="$seen|$key"
+    name=$(pci_name "$vendor" "$device")
+    [[ -n $name ]] || name="PCI $vendor:$device"
+    fact "$GLYPH_GPU" "GPU" "$name"
+  done
+}
+
+hw_display() {
+  local conn base name mode status edid value kind
+  for conn in /sys/class/drm/card*-*; do
+    [[ -d $conn ]] || continue
+    status=$(read_trimmed "$conn/status" || true)
+    [[ $status == "connected" ]] || continue
+    base="${conn##*/}"
+    name="${base#*-}"
+    mode=$(head -n 1 "$conn/modes" 2>/dev/null || true)
+    mode="${mode%% *}"
+    [[ -n $mode ]] || continue
+    value="$mode"
+    edid="$conn/edid"
+    if command -v od >/dev/null 2>&1 && [[ -r $edid ]]; then
+      local bytes wcm hcm inch
+      bytes=$(od -An -tu1 -j 21 -N 2 "$edid" 2>/dev/null || true)
+      read -r wcm hcm <<< "$bytes"
+      if [[ $wcm =~ ^[0-9]+$ && $hcm =~ ^[0-9]+$ ]] && (( wcm > 0 && hcm > 0 )); then
+        inch=$(awk -v w="$wcm" -v h="$hcm" 'BEGIN { printf "%d", (sqrt(w * w + h * h) * 10 / 25.4) + 0.5 }')
+        value="$value in ${inch}\""
+      fi
+    fi
+    case "$name" in
+      eDP*) kind="Internal" ;;
+      *) kind="External" ;;
+    esac
+    value="$value [$kind]"
+    fact "$GLYPH_DISPLAY" "Display" "$value"
+  done
+}
+
+hw_disk() {
+  local -a mounts=(/)
+  local m line dev type total used key seen=""
+  for m in /home /data /srv; do
+    [[ -d $m ]] && mounts+=("$m")
+  done
+  for m in /mnt/* /media/*; do
+    [[ -d $m ]] && mounts+=("$m")
+  done
+  for m in "${mounts[@]}"; do
+    line=$(df -kPT "$m" 2>/dev/null | awk 'NR == 2 { print $1, $2, $3, $4 }')
+    if [[ -z $line ]]; then
+      line=$(df -kP "$m" 2>/dev/null | awk -v t="$(stat -f -c %T "$m" 2>/dev/null)" 'NR == 2 { print $1, t, $2, $3 }')
+    fi
+    read -r dev type total used <<< "$line"
+    [[ $total =~ ^[0-9]+$ && $used =~ ^[0-9]+$ ]] || continue
+    [[ -n $type ]] || type="?"
+    key="$dev|$type"
+    case "|$seen|" in *"|$key|"*) continue ;; esac
+    seen="$seen|$key"
+    fact "$GLYPH_DISK" "Disk" "$(gib "$used") / $(gib "$total") ($(pct_of "$used" "$total")%) - $type"
+  done
+}
+
+hw_memory() {
+  local total avail used
+  total=$(awk '/^MemTotal:/ { print $2 }' /proc/meminfo 2>/dev/null)
+  avail=$(awk '/^MemAvailable:/ { print $2 }' /proc/meminfo 2>/dev/null)
+  [[ $total =~ ^[0-9]+$ ]] || return 0
+  [[ $avail =~ ^[0-9]+$ ]] || avail=0
+  used=$(( total - avail ))
+  fact "$GLYPH_MEMORY" "Memory" "$(gib "$used") / $(gib "$total") ($(pct_of "$used" "$total")%)"
+}
+
+hw_swap() {
+  local total free used
+  total=$(awk '/^SwapTotal:/ { print $2 }' /proc/meminfo 2>/dev/null)
+  free=$(awk '/^SwapFree:/ { print $2 }' /proc/meminfo 2>/dev/null)
+  [[ $total =~ ^[0-9]+$ ]] || return 0
+  [[ $free =~ ^[0-9]+$ ]] || free=0
+  used=$(( total - free ))
+  fact "$GLYPH_SWAP" "Swap" "$(gib "$used") / $(gib "$total") ($(pct_of "$used" "$total")%)"
+}
+
+sw_compositor() {
+  [[ -n ${WAYLAND_DISPLAY:-} ]] || return 0
+  local name
+  for name in tam-pane Hyprland sway labwc weston cage kwin_wayland mutter; do
+    if grep -l -x -m 1 "$name" /proc/[0-9]*/comm >/dev/null 2>&1; then
+      fact "$GLYPH_COMPOSITOR" "Compositor" "$name (Wayland)"
+      return 0
+    fi
+  done
+  return 0
+}
+
+sw_packages() {
+  local count=0 manager=""
+  if command -v pacman >/dev/null 2>&1 && [[ -d /var/lib/pacman/local ]]; then
+    count=$(ls -d /var/lib/pacman/local/*/ 2>/dev/null | wc -l)
+    manager="pacman"
+  elif command -v apk >/dev/null 2>&1 && [[ -r /lib/apk/db/installed ]]; then
+    count=$(grep -c '^P:' /lib/apk/db/installed 2>/dev/null || true)
+    manager="apk"
+  elif command -v xbps-query >/dev/null 2>&1; then
+    # /var/db/xbps holds repositories, not packages; ask xbps itself.
+    count=$(xbps-query -l 2>/dev/null | wc -l)
+    manager="xbps"
+  elif [[ -d /var/db/pkg ]]; then
+    if command -v qlist >/dev/null 2>&1; then
+      count=$(qlist -I 2>/dev/null | wc -l)
+    else
+      count=$(ls -d /var/db/pkg/*/*/ 2>/dev/null | wc -l)
+    fi
+    manager="portage"
+  fi
+  count="${count//[[:space:]]/}"
+  if [[ $count =~ ^[0-9]+$ ]] && (( count > 0 )); then
+    fact "$GLYPH_PACKAGES" "Packages" "$count ($manager)"
+  fi
+}
+
+sw_theme() {
+  local theme=""
+  if command -v tam-theme-current >/dev/null 2>&1; then
+    theme=$(tam-theme-current 2>/dev/null | head -n 1 || true)
+  fi
+  fact "$GLYPH_THEME" "Theme" "$theme"
+}
+
+age_os() {
+  local birth now days
+  birth=$(stat -c %W / 2>/dev/null || true)
+  [[ $birth =~ ^[0-9]+$ ]] && (( birth > 0 )) || return 0
+  now=$(date +%s)
+  days=$(( (now - birth) / 86400 ))
+  (( days >= 0 )) || return 0
+  fact "$GLYPH_OS_AGE" "OS Age" "$days days"
+}
+
+age_uptime() {
+  local secs days hours mins
+  secs=$(awk '{ printf "%d", $1 }' /proc/uptime 2>/dev/null)
+  [[ $secs =~ ^[0-9]+$ ]] || return 0
+  days=$(( secs / 86400 ))
+  hours=$(( (secs % 86400) / 3600 ))
+  mins=$(( (secs % 3600) / 60 ))
+  local value=""
+  if (( days > 0 )); then
+    value="$days days, $hours hours, $mins mins"
+  elif (( hours > 0 )); then
+    value="$hours hours, $mins mins"
+  elif (( mins > 0 )); then
+    value="$mins mins"
+  else
+    value="$((secs % 60)) secs"
+  fi
+  fact "$GLYPH_UPTIME" "Uptime" "$value"
+}
+
+render_fallback() {
+  set_glyphs
+  local hw sw age
+  hw=$(hw_system; hw_cpu; hw_gpu; hw_display; hw_disk; hw_memory; hw_swap)
+  sw=$(fact "$GLYPH_TAMLINUX" "Tamlinux" "$TAMLINUX_ABOUT_CULTIVAR"
+       fact "$GLYPH_ROOTSTOCK" "Rootstock" "$TAMLINUX_ABOUT_ROOTSTOCK"
+       fact "$GLYPH_KERNEL" "Kernel" "$(uname -s) $(uname -r)"
+       sw_compositor
+       sw_packages
+       sw_theme)
+  age=$(age_os; age_uptime)
+  if [[ -n $hw ]]; then
+    box_head "Hardware"
+    printf '%s\n' "$hw"
+    box_foot
+    printf '\n'
+  fi
+  if [[ -n $sw ]]; then
+    box_head "Software"
+    printf '%s\n' "$sw"
+    box_foot
+    printf '\n'
+  fi
+  if [[ -n $age ]]; then
+    box_head "Age / Uptime / Update"
+    printf '%s\n' "$age"
+    box_foot
+  fi
+}
+
 render_about() {
   if ! command -v fastfetch >/dev/null 2>&1; then
-    printf 'Tamlinux:  %s\nRootstock: %s\nKernel:    %s\n' \
-      "$TAMLINUX_ABOUT_CULTIVAR" "$TAMLINUX_ABOUT_ROOTSTOCK" "$(uname -r)"
+    render_fallback
     return 0
   fi
 
