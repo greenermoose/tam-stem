@@ -96,6 +96,7 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
     tam_meter_ticks_t prev_ticks = {0, 0, 0};
     tam_key_parser_t keys;
     tam_key_init(&keys);
+    bool guide = false;
     int64_t prev_ms = tam_monotonic_ms();
     tam_meter_read_stat(sensors, &prev_stat);
     tam_meter_read_ticks(sensors, &prev_ticks);
@@ -148,9 +149,13 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
 
         /* Render */
         tam_str_t scr = tam_str_new("\033[H");
-        scr = tam_str_cat_printf(scr, "\033[1;36mtam-meter top v%s\033[0m  |  Interval: \033[1m%.1fs\033[0m  |  q: quit  +/-: interval\033[K\r\n\r\n",
+        scr = tam_str_cat_printf(scr, "\033[1;36mtam-meter top v%s\033[0m  |  Interval: \033[1m%.1fs\033[0m  |  g: Guide  q: quit  +/-: interval\033[K\r\n\r\n",
             TAM_METER_VERSION, interval_seconds);
 
+        if (guide)
+            scr = tam_str_cat(scr, "  GUIDE  Live power and CPU use, with the busiest programs first.\033[K\r\n"
+                "  + / -  shorter or longer interval\033[K\r\n"
+                "  g, Ctrl+G or Escape  close this Guide; q quits\033[K\r\n\033[K\r\n");
         scr = tam_str_cat(scr, "  Power: ");
         if (has_power) {
             scr = tam_str_cat_printf(scr, "\033[1;32m%5.1f W\033[0m (PPT)  ", power_w);
@@ -237,13 +242,23 @@ int tam_meter_run_top(const tam_meter_sensors_t *sensors, double interval_second
                             interval_seconds += 0.5;
                             if (interval_seconds > 10.0) interval_seconds = 10.0;
                             changed = true;
+                        } else if (ev.type == TAM_KEY_CHAR && (ev.codepoint == 'g' || ev.codepoint == 'G')) {
+                            guide = !guide;
+                            changed = true;
+                        } else if (ev.type == TAM_KEY_ESC && guide) {
+                            guide = false;
+                            changed = true;
                         } else if (ev.type == TAM_KEY_ESC) {
                             g_stop = 1;
                         }
                     }
                 }
             } else if (tam_key_timeout(&keys, &ev) == 1 && ev.type == TAM_KEY_ESC) {
-                g_stop = 1;
+                if (guide) {
+                    guide = false;
+                    changed = true;
+                } else
+                    g_stop = 1;
             }
             ms_left -= chunk;
         }

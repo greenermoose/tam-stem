@@ -61,6 +61,7 @@ static void render_frame(char lines[MAX_LINES][LINE_CAP], size_t line_count,
 enum key_code {
     KEY_NONE = 0,
     KEY_QUIT,
+    KEY_GUIDE,
     KEY_UP_ITEM,
     KEY_DOWN_ITEM,
     KEY_REFRESH,
@@ -79,6 +80,7 @@ static enum key_code read_key(int fd)
     unsigned char ch = 0;
     if (read(fd, &ch, 1) != 1) return KEY_QUIT;
     if (ch == 'q' || ch == 'Q') return KEY_QUIT;
+    if (ch == 'g' || ch == 7) return KEY_GUIDE;
     if (ch == 'j' || ch == 'J') return KEY_DOWN_ITEM;
     if (ch == 'k' || ch == 'K') return KEY_UP_ITEM;
     if (ch == 'r' || ch == 'R') return KEY_REFRESH;
@@ -165,6 +167,7 @@ int tam_monitor_tui(void)
     char prev_lines[MAX_LINES][LINE_CAP];
     memset(prev_lines, 0, sizeof(prev_lines));
     size_t prev_count = 0;
+    bool guide = false;
     int prev_selected = -2, prev_rows = -1, prev_cols = -1;
     int exit_code = 0;
 
@@ -223,7 +226,14 @@ int tam_monitor_tui(void)
         snprintf(lines[lcount++], LINE_CAP,
             "s keep selected + shell  |  b blank all (15s max)  |  i cycle console idle");
         snprintf(lines[lcount++], LINE_CAP,
-            "+/- brightness  |  j/k/arrows select  |  r refresh  |  q quit");
+            "+/- brightness  |  j/k/arrows select  |  r refresh  |  g Guide  q quit");
+        if (guide) {
+            snprintf(lines[lcount++], LINE_CAP, "%s", "");
+            snprintf(lines[lcount++], LINE_CAP,
+                "GUIDE  Select a monitor, then blank it, keep it or set its brightness.");
+            snprintf(lines[lcount++], LINE_CAP,
+                "Blanking ends by itself after at most 15 s. g closes this Guide.");
+        }
         snprintf(lines[lcount++], LINE_CAP, "%s", "");
         tam_monitor_clean(message, lines[lcount++], LINE_CAP);
 
@@ -264,6 +274,11 @@ int tam_monitor_tui(void)
         if (!(fds[0].revents & (POLLIN | POLLHUP | POLLERR))) continue;
         enum key_code key = read_key(STDIN_FILENO);
         if (key == KEY_QUIT) break;
+        if (key == KEY_GUIDE) {
+            guide = !guide;
+            prev_rows = -1;
+            continue;
+        }
         if (key == KEY_DOWN_ITEM && count > 0) {
             index = (index + 1) % count;
         } else if (key == KEY_UP_ITEM && count > 0) {

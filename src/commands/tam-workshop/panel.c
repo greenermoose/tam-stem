@@ -604,6 +604,8 @@ int ws_panel_run(struct ws_catalog *catalog, const char *id)
 		return 1;
 	}
 	tam_tui_use(p->tui, actions, VIEW);
+	tam_tui_guide_context(p->tui, "Workshop",
+		"Choose a design or a part to work on. Ctrl+E lists every command.");
 	(void)tam_tty_write(&tty, "\033]2;Workshop\033\\", 13);
 
 	int keys_fd = tam_tui_keys_watch(actions);

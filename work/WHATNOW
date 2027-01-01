@@ -4,6 +4,9 @@ Updated: 2026-12-30, with W81
 
 STATE
 
+  0.3.48 on dev (W83): tam-meter and tam-monitor show a Guide on g or Ctrl+G;
+  the Workshop's Guide names the task (libtam 0.64.0).
+
   0.3.46 on dev (W81)
   Standalone installs leave the product version, cultivar and
   versioned greeting alone. Grow supplies the version for a delivery.
