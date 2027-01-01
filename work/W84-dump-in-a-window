@@ -1,0 +1,33 @@
+W84 DUMP IN A WINDOW, NB89 (0.3.49)
+
+Date: 2027-01-01
+AI harness: agy 1.6.7
+AI model: gemini-hydrogen-high
+Commits: pending commit on dev (Fred pushes)
+
+GUIDANCE
+
+  Fred: "/plan opencode started on the next work slice for tam-dump but ran
+  out of tokens before it could finish. Read its session, take over its work
+  claims, and finish up for it."
+
+DONE
+
+  - Updated tam-open (0.3.6) open_binary() in src/commands/tam-open/tam-open.c to
+    launch tam-dump via run_either("tam-dump", target), matching tam-view
+    and tam-file so desktop launches open tam-dump's window and consoles
+    stay in the terminal.
+  - Updated src/commands/tam-open/tests/test_cli.lua and README.
+  - Bumped VERSION to 0.3.49.
+
+CHECKED
+
+  - tam-open CLI test suite (test_cli.lua).
+
+FAILED
+
+  - Nothing.
+
+HANDOFF
+
+  - Installed tam-open via fred-install --only tam-open for Fred's trial.

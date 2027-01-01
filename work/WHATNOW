@@ -1,8 +1,12 @@
 WHATNOW
 
-Updated: 2026-12-30, with W81
+Updated: 2027-01-01, with W84
 
 STATE
+
+  0.3.49 on dev (W84, NB89; committed locally, Fred pushes): tam-open 0.3.6
+  opens tam-dump via run_either so desktop launches open the tam-dump
+  window and consoles stay text. Needs tam-dump 0.6.0.
 
   0.3.48 on dev (W83): tam-meter and tam-monitor show a Guide on g or Ctrl+G;
   the Workshop's Guide names the task (libtam 0.64.0).

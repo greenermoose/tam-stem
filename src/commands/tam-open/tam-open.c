@@ -277,7 +277,7 @@ static int open_binary(const char *target)
 		return 127;
 	}
 	if (tool_exists("tam-dump"))
-		return run_tool("tam-dump", target);
+		return run_either("tam-dump", target);
 	if (tool_exists("hexyl")) {
 		char *first[3];
 		char *second[3];

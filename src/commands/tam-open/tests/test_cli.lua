@@ -77,7 +77,7 @@ suite.test("version", function()
   with_fixture(function(f)
     local p = f.run({ "--version" })
     T.eq(p.code, 0)
-    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.5")
+    T.eq(p.stdout:match("^%s*(.-)%s*$"), "0.3.6")
   end)
 end)
 
@@ -366,9 +366,8 @@ local WANT = {
   binary = "tam-dump", folder = "tam-file",
 }
 
--- With no terminal on our side (the test runner's pipes), tam-view and
--- tam-file open a window on the desktop, and tam-dump goes through
--- tam-launch-tui.
+-- With no terminal on our side (the test runner's pipes), tam-view,
+-- tam-file, and tam-dump open a window on the desktop.
 for _, desktop in ipairs({ false, true }) do
   suite.test(desktop and "our programs on the desktop" or "our programs on a console", function()
     with_fixture(function(f)
@@ -386,7 +385,7 @@ for _, desktop in ipairs({ false, true }) do
           T.ok(wait_for_file(f.marker), kind)
           P.sleep(0.05)
           local expect = want .. "\n" .. path .. "\n"
-          if desktop and (want == "tam-view" or want == "tam-file") then
+          if desktop and (want == "tam-view" or want == "tam-file" or want == "tam-dump") then
             expect = want .. "\n--gui\n--\n" .. path .. "\n"
           elseif desktop and want ~= "tam-taos" then expect = "tam-launch-tui\n" .. expect end
           T.eq(H.read(f.marker), expect, kind)
@@ -449,9 +448,9 @@ end)
 
 suite.test("no terminal on the desktop is reported", function()
   with_fixture(function(f)
-    viewers(f, { "tam-dump" })
+    viewers(f, { "hexedit" })
     local path = samples(f).binary
-    local p = f.run({ path }, f.copy_env({ WAYLAND_DISPLAY = "wayland-1", PATH = f.bindir }))
+    local p = f.run({ "--edit", path }, f.copy_env({ WAYLAND_DISPLAY = "wayland-1", PATH = f.bindir }))
     T.eq(p.code, 127)
     T.contains(p.stderr, "tam-launch-tui is missing")
   end)
